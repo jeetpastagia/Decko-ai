@@ -17,9 +17,9 @@ export function createMockProvider(
 }
 
 function defaultResponder(input: StructuredRequest): unknown {
-  const user = input.user as { topic?: string; slideCount?: number; writeSlides?: { slideNumber: number; isFirstSlide: boolean; isLastSlide: boolean; title: string; keyPoints: string[] }[] };
+  const user = input.user as { topic?: string; slideCountRange?: { min: number; max: number }; writeSlides?: { slideNumber: number; isFirstSlide: boolean; isLastSlide: boolean; title: string; keyPoints: string[] }[] };
   if (input.task === "outline") {
-    const count = user.slideCount ?? 5;
+    const count = user.slideCountRange?.max ?? 5;
     return {
       title: `Sample deck: ${user.topic ?? "Topic"}`,
       slides: Array.from({ length: count }, (_, i) => ({
@@ -27,6 +27,16 @@ function defaultResponder(input: StructuredRequest): unknown {
         purpose: "Sample content from the offline mock provider.",
         keyPoints: ["First sample point", "Second sample point"]
       }))
+    };
+  }
+  if (input.task === "slide_regenerate") {
+    const r = input.user as { current: { title: string; bullets?: string[] }; instruction?: string };
+    return {
+      slide: {
+        layoutId: "bullets",
+        content: { title: `${r.current.title} (rewritten)`, bullets: r.current.bullets ?? ["Sample point"] },
+        speakerNotes: `Mock rewrite. Instruction: ${r.instruction || "none"}.`
+      }
     };
   }
   const layouts = ["title", "bullets", "two-column", "stat", "quote", "closing"];

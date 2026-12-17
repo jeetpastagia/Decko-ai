@@ -73,14 +73,14 @@ export default function Home() {
 
           {savedDeck ? (
             <>
-              <section className="projects-heading"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.</p></div><Link className="view-all no-underline" href="/deck">Open <ArrowRight size={14} /></Link></section>
+              <section className="projects-heading"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} /></Link></section>
               <DeckPreview deck={savedDeck} badge="AI GENERATED" />
             </>
           ) : (
             <DeckPreview deck={demoDeck} badge="DEMO DECK" />
           )}
 
-          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Early preview · Sprint 2</span></footer>
+          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Early preview · Sprint 3</span></footer>
         </div>
       </section>
 

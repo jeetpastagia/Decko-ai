@@ -6,7 +6,7 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 |---|---|---|---|
 | 1 | Foundation: schema, themes, layouts, renderer, tests | Demo deck renders in 8 themes | ✅ |
 | 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
-| 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ⬜ |
+| 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
 | 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ⬜ |
 | 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ⬜ |
 | 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ⬜ |
@@ -35,7 +35,47 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Live test with Gemini: 7-slide deck ≈ 7 s outline + 2–8 s slides.
 - Tests: 49 unit tests (adds orchestrator, guards, rate limit, API routes with mock provider).
 
+## Sprint 3 — done (2026-12-18)
+- `/editor`: slide rail (thumbnails, drag or buttons to reorder, duplicate, delete, add by layout), canvas (select, drag to move, corner-resize, double-click/Enter to edit text in place, arrow-key nudge, Delete), properties panel (text: content, size, weight, font, list, alignment, colour token; shapes: type, fill, border/line; X/Y/W/H; bring forward/send backward), speaker notes, deck title, theme, insert text/rectangle/ellipse/line/arrow.
+- Undo/redo (buttons + Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y), typing and dragging merged into single steps, 100-step limit.
+- Autosave to this browser (600 ms debounce) with Saving / Saved / Not saved + Retry states; save-on-leave.
+- Change a slide's layout while keeping its text and notes.
+- AI "Rewrite this slide" with an optional instruction — only that slide changes; undoable. `POST /api/generations/slide`.
+- Typed operations in `src/features/editing/operations.ts` (pure, ID-checked, bounds-normalised) — the same ops will back the server API (Sprint 5) and AI chat edits (P1).
+- After generating, the create flow now opens the editor.
+- Tests: 85 (adds operations, history, slideToContent, editor UI via Testing Library, regenerate API).
+
+### Sprint 3 follow-up — editor panel fixes (2026-12-18)
+- Fixed: buttons/inputs in the editor ignored their font sizes (legacy unlayered CSS overrode Tailwind; ADR-014).
+- Fixed: size and X/Y/W/H boxes snapped while typing (clearing jumped to 8, "48" became "84"→200). New `NumberField` keeps a draft while typing, applies valid values live, reverts invalid ones on blur; size has −/+ and arrow-key steps.
+- Fixed: cut-off fields (X/Y/W/H now a 2×2 grid; font select shows "Heading"/"Body").
+- New: custom colours for text, shape fill and border (picker + hex box), clear selected-swatch check mark, duplicate theme swatches hidden, low-contrast warning (ADR-013).
+- Verified in real Chromium via Playwright screenshots: size typing, custom colour, drag-to-move and corner-resize all work; no console errors.
+- Tests: 92.
+
+### Sprint 3 extras — more options and editor tools (2026-12-18)
+- Deck length: "Let AI decide", "By talk length" (minutes) or "Exact number".
+- Lists:
+  - 8 bullet styles: • ◦ ▪ – → ✓ ★ ◆
+  - 5 numbering styles: 1. 1) a. A. i.
+  - optional accent-coloured markers
+- Text:
+  - 12 fonts: theme Heading/Body plus Inter, Manrope, DM Sans, Poppins, Montserrat, Space Grotesk, Source Serif, Playfair, Lora, Merriweather, JetBrains Mono, Caveat
+  - weights Light to Black; italic and underline
+  - case: as typed / UPPERCASE / Title Case / lowercase
+  - line spacing and letter spacing
+- Shapes: added triangle, diamond, pentagon, hexagon and star. Triangle and star also have toolbar buttons.
+- Create form: 12 tones, plus suggestion lists for audience and language (including Hindi and Gujarati).
+- New editor features:
+  - Deck health check, in its own Check tab (ADR-016)
+  - snapping guides while dragging (hold Alt to turn them off)
+  - element copy, cut, paste and duplicate (Ctrl+C/X/V/D)
+  - keyboard shortcuts dialog (press `?`)
+- Verified in Chromium with Playwright: markers, fonts, snapping guides, copy/paste, overflow detected then fixed by "Shrink text to fit", shortcuts dialog. No console errors.
+- Tests: 121.
+
 ### Known issues
-- Vitest occasionally fails every file with `Cannot read properties of undefined (reading 'config')` (a second copy of Vitest gets loaded). It is intermittent and not caused by app code; re-running `npm test` passes. Root cause not found yet.
+- ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
+- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — becomes a proper E2E test in Sprint 6.
 - Generation is synchronous (one request per step). Fine for ≤12 slides; a DB-backed job table comes with Supabase in Sprint 5 (ADR-006).

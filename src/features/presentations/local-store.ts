@@ -74,3 +74,26 @@ export function useLocalDeck(): PresentationDocument | null | undefined {
     }
   }, [raw]);
 }
+
+// --- Generation context (topic/audience/tone/language), used by slide regeneration ---
+const CONTEXT_KEY = "decko:last-context:v1";
+export type GenerationContext = { topic: string; audience: string; tone: string; language: string };
+
+export function saveGenerationContext(context: GenerationContext) {
+  try {
+    localStorage.setItem(CONTEXT_KEY, JSON.stringify(context));
+  } catch {
+    /* non-critical */
+  }
+}
+
+export function loadGenerationContext(): Partial<GenerationContext> {
+  try {
+    const value = JSON.parse(localStorage.getItem(CONTEXT_KEY) ?? "{}");
+    if (!value || typeof value !== "object") return {};
+    const pick = (k: keyof GenerationContext, max: number) => (typeof value[k] === "string" ? value[k].slice(0, max) : undefined);
+    return { topic: pick("topic", 1000), audience: pick("audience", 100), tone: pick("tone", 60), language: pick("language", 40) };
+  } catch {
+    return {};
+  }
+}

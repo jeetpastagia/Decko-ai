@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, PencilLine, Plus } from "lucide-react";
 import { DeckPreview } from "@/components/slides/DeckPreview";
 import { saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
 
@@ -19,7 +19,10 @@ export default function DeckPage() {
       <div className="mx-auto max-w-[1080px] px-5 py-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6e6c80] no-underline hover:text-[#6246dc]"><ArrowLeft size={14} /> Home</Link>
-          <Link href="/create" className="generate-button no-underline"><Plus size={15} /> New presentation</Link>
+          <div className="flex gap-2">
+            {deck && <Link href="/editor" className="flex items-center gap-1.5 rounded-lg border border-[#d8ceff] bg-white px-3 py-2 text-[12px] font-semibold text-[#6246dc] no-underline"><PencilLine size={14} /> Edit deck</Link>}
+            <Link href="/create" className="generate-button no-underline"><Plus size={15} /> New presentation</Link>
+          </div>
         </div>
         {deck === undefined && <p role="status" className="text-[13px] text-[#6e6c80]">Loading your deck…</p>}
         {deck === null && (
@@ -32,7 +35,7 @@ export default function DeckPage() {
         {deck && (
           <>
             <DeckPreview deck={deck} badge="AI GENERATED" onThemeChange={changeTheme} />
-            <p className="mt-3 text-[11px] text-[#6e6c80]">Saved in this browser only. Editing, export and cloud saving arrive in the next sprints. AI-generated content may contain mistakes — review facts before presenting.</p>
+            <p className="mt-3 text-[11px] text-[#6e6c80]">Saved in this browser only. Export and cloud saving arrive in the next sprints. AI-generated content may contain mistakes — review facts before presenting.</p>
           </>
         )}
       </div>

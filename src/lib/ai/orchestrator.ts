@@ -4,14 +4,14 @@
  * The model chooses layouts and words; code builds all geometry.
  */
 import { z } from "zod";
-import { AIOutline, AISlide, AISlides, Outline, type GenerationRequest, type OutlineSlide } from "@/features/generation/schemas";
+import { AIOutline, AISlide, AISlides, Outline, slideRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { buildSlide } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
-import { PresentationDocument, SCHEMA_VERSION } from "@/slide-engine/schema";
+import { PresentationDocument, SCHEMA_VERSION, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { outlineSystemPrompt, PROMPT_VERSION, slidesSystemPrompt } from "./prompts";
+import { outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
 import { clip, fitContent, fitLayout, fitPosition } from "./fit-content";
 
 /** Slides written per model call; batches run in parallel to cut waiting time. */
@@ -38,8 +38,27 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
 }
 
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number): Promise<Outline> {
-  const raw = await callValidated(provider, { task: "outline", system: outlineSystemPrompt, user: request, timeoutMs }, AIOutline);
-  const slides: OutlineSlide[] = raw.slides.slice(0, request.slideCount).map((slide) => ({
+  const range = slideRange(request);
+  const raw = await callValidated(
+    provider,
+    {
+      task: "outline",
+      system: outlineSystemPrompt,
+      user: {
+        topic: request.topic,
+        audience: request.audience,
+        tone: request.tone,
+        language: request.language,
+        slideCountRange: range,
+        ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {})
+      },
+      timeoutMs
+    },
+    AIOutline,
+    // The model is held to the range by the response schema itself.
+    AIOutline.extend({ slides: AIOutline.shape.slides.min(range.min).max(range.max) })
+  );
+  const slides: OutlineSlide[] = raw.slides.slice(0, range.max).map((slide) => ({
     title: clip(slide.title, 120) ?? "Untitled",
     purpose: clip(slide.purpose, 240) ?? "",
     keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 160)).filter((p): p is string => Boolean(p)).slice(0, 6)
@@ -123,4 +142,32 @@ export async function generateDeck(
   const valid = PresentationDocument.safeParse(doc);
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The generated deck failed validation. Please try again.", true);
   return valid.data;
+}
+
+/**
+ * Regenerate a single slide. Returns a new Slide (fresh element IDs); the caller
+ * keeps the original slide ID via the `replace_slide` operation, so unrelated
+ * slides and user edits elsewhere are never touched.
+ */
+export async function regenerateSlide(provider: DeckoAIProvider, input: RegenerateSlideRequest, timeoutMs: number): Promise<Slide> {
+  const total = input.storyline.length;
+  const result = await callValidated(
+    provider,
+    {
+      task: "slide_regenerate",
+      system: regenerateSystemPrompt,
+      user: { ...input.context, deckTitle: input.deckTitle, storyline: input.storyline, slideNumber: input.index + 1, current: input.current, instruction: input.instruction },
+      timeoutMs
+    },
+    z.object({ slide: AISlide })
+  );
+  const c = input.current;
+  const sourceText = [input.context.topic, input.deckTitle, ...input.storyline, input.instruction, c.title, c.subtitle, c.stat, ...(c.bullets ?? []), ...(c.leftBullets ?? []), ...(c.rightBullets ?? [])]
+    .filter(Boolean)
+    .join("\n");
+  const placed = fitPosition(result.slide.layoutId, fitContent(result.slide.content), input.index, total);
+  const fitted = fitLayout(placed.layoutId, placed.content, input.index, sourceText);
+  const slide = buildSlide(fitted.layoutId, fitted.content, () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] });
+  slide.id = newId("sl");
+  return slide;
 }

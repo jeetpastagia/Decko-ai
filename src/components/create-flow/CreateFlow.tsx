@@ -5,15 +5,21 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
-import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
-import { saveLocalDeck } from "@/features/presentations/local-store";
+import { type GenerationRequest, type Outline } from "@/features/generation/schemas";
+import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
+import { SlideLengthPicker } from "./SlideLengthPicker";
 
 type Step = "details" | "outline";
 type Busy = null | "outline" | "slides";
 
-const tones = ["Clear and professional", "Friendly and simple", "Inspiring", "Academic", "Persuasive"];
+const tones = [
+  "Clear and professional", "Friendly and simple", "Inspiring", "Academic", "Persuasive",
+  "Storytelling", "Conversational", "Technical and detailed", "Executive and concise", "Motivational", "Formal", "Light-hearted and fun"
+];
+const audienceSuggestions = ["General audience", "Students", "Teachers", "Executives", "Investors", "Customers", "Team members", "New employees", "Conference audience", "Kids", "Engineers", "Healthcare professionals"];
+const languageSuggestions = ["English", "Hindi", "Gujarati", "Marathi", "Tamil", "Telugu", "Bengali", "Spanish", "French", "German", "Portuguese", "Arabic", "Japanese", "Chinese (Simplified)"];
 const field = "w-full rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
 const label = "mb-1 block text-[11px] font-bold tracking-wide text-[#6e6c80]";
 
@@ -39,7 +45,9 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     audience: "General audience",
     tone: tones[0],
     language: "English",
+    lengthMode: "auto",
     slideCount: 7,
+    durationMinutes: 10,
     themeId: defaultThemeId
   });
   const [outline, setOutline] = useState<Outline | null>(null);
@@ -82,13 +90,14 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   async function makeSlides() {
     if (!outline) return;
     const cleaned = cleanOutline(outline);
-    const deck = await run("slides", (signal) => requestDeck({ ...form, slideCount: cleaned.slides.length }, cleaned, signal));
+    const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: cleaned.slides.length }, cleaned, signal));
     if (deck) {
       if (!saveLocalDeck(deck)) {
         setError(new GenerationClientError("Your deck was created but couldn't be saved in this browser (storage full or blocked).", "STORAGE", false));
         return;
       }
-      router.push("/deck");
+      saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
+      router.push("/editor");
     }
   }
 
@@ -109,21 +118,19 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
 
       <section className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm" aria-busy={busy !== null}>
         {step === "details" && (
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
+          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
             <label className="block">
               <span className={label}>WHAT IS YOUR PRESENTATION ABOUT?</span>
               <textarea className={`${field} min-h-[110px] resize-y`} value={form.topic} maxLength={1000} autoFocus onChange={(e) => set("topic", e.target.value)} placeholder="e.g. How AI is changing education — benefits, risks and what teachers can do" />
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block"><span className={label}>AUDIENCE</span><input className={field} value={form.audience} maxLength={100} onChange={(e) => set("audience", e.target.value)} /></label>
+              <label className="block"><span className={label}>AUDIENCE</span><input className={field} list="audience-suggestions" value={form.audience} maxLength={100} onChange={(e) => set("audience", e.target.value)} /><datalist id="audience-suggestions">{audienceSuggestions.map((a) => <option key={a} value={a} />)}</datalist></label>
               <label className="block"><span className={label}>TONE</span>
                 <select className={field} value={form.tone} onChange={(e) => set("tone", e.target.value)}>{tones.map((t) => <option key={t}>{t}</option>)}</select>
               </label>
-              <label className="block"><span className={label}>LANGUAGE</span><input className={field} value={form.language} maxLength={40} onChange={(e) => set("language", e.target.value)} /></label>
-              <label className="block"><span className={label}>NUMBER OF SLIDES: {form.slideCount}</span>
-                <input type="range" className="mt-2 w-full accent-[#6a4ee6]" min={MIN_SLIDES} max={MAX_SLIDES} value={form.slideCount} onChange={(e) => set("slideCount", Number(e.target.value))} />
-              </label>
+              <label className="block"><span className={label}>LANGUAGE</span><input className={field} list="language-suggestions" value={form.language} maxLength={40} onChange={(e) => set("language", e.target.value)} /><datalist id="language-suggestions">{languageSuggestions.map((l) => <option key={l} value={l} />)}</datalist></label>
             </div>
+            <SlideLengthPicker value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
             <fieldset className="m-0 border-0 p-0">
               <legend className={label}>THEME</legend>
               <div className="flex flex-wrap gap-2">

@@ -34,6 +34,34 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 **Context:** The starter pinned Next 15 and Zod 3; `npm audit` reported a high-severity Zod memory-exhaustion issue (we validate untrusted AI/API input) and a PostCSS issue via Next 15.
 **Decision:** Upgrade to Next 16 and Zod 4 while the codebase is small.
 
+## ADR-013 — Custom colours (2026-12-18)
+**Context:** Users asked for colours beyond the 7 theme tokens.
+**Decision:** Additive, optional schema fields (no version bump; old decks stay valid): `TextStyle.customColor`, `ShapeElement.customFill`, `ShapeElement.customStroke`, each `#rrggbb`. A custom colour overrides the token and stays fixed when the theme changes; picking a theme colour clears it. The text panel warns when a colour fails WCAG contrast on the theme background (4.5:1, or 3:1 for text ≥ 32 units).
+**Consequences:** Exporters (Sprint 4) must read `custom*` before the token.
+
+## ADR-014 — CSS cascade layers (2026-12-18)
+**Context:** Unlayered legacy rules (e.g. `button, textarea { font: inherit }`) beat every Tailwind utility, so editor buttons and inputs ignored their text sizes.
+**Decision:** All hand-written CSS lives in `@layer base` (element rules) or `@layer components` (class rules); Tailwind utilities always win. Never add unlayered CSS.
+
+## ADR-015 — Richer text styles, fonts, lists and shapes (2026-12-18)
+**Context:** Users wanted more choice than Heading/Body fonts, three list options and five shapes.
+**Decision:** More optional schema fields, with no version bump, so old decks stay valid:
+- `TextStyle` gains `customFont` (one of 12 allowlisted fonts in `slide-engine/fonts.ts`), `italic`, `underline`, `textCase`, `letterSpacing` (em), `listAccent`, and weights 300 and 900.
+- `listStyle` gains 8 bullet and 5 numbering styles (`slide-engine/lists.ts`). Markers are drawn as real text, not with CSS `list-style`, so the editor and PowerPoint use the same characters.
+- Shapes gain triangle, diamond, pentagon, hexagon and star, drawn as SVG polygons.
+- Extra fonts are self-hosted by next/font with `preload: false`, so a font downloads only when a slide uses it. next/font needs each option written out in full, so options can't be shared through an object spread.
+**Consequences:** Exporters (Sprint 4) must read `customFont` (its `pptx` name), `listMarker()` for markers, and the polygon point lists in the renderer.
+
+## ADR-016 — Deck health check (2026-12-18)
+**Context:** The blueprint's P0 "basic layout QA". AI decks and user edits can leave text overflowing its box, unreadable colours or crowded slides.
+**Decision:**
+- `features/quality/health-check.ts` is a pure function `checkDeck(doc, theme, overflow)`.
+- Text overflow is measured in the browser: `OverflowProbe` renders every slide offscreen at 960px and compares text height with box height, allowing 2% for rounding.
+- Contrast is checked against the shape behind the text when there is one.
+- Results appear in the editor's Check tab, as dots on the slide rail, and as dashed red outlines on the canvas.
+- One-click fixes: shrink text to fit (estimated from the overflow ratio, since text area grows with size²) and remove empty boxes.
+**Consequences:** The same checks can gate export in Sprint 4 ("3 slides have text that doesn't fit — export anyway?").
+
 ## Open decisions
 - ADR-004 PDF export path (browser print vs. LibreOffice vs. server PDF lib) — decide in Sprint 4 after fidelity tests.
 - ADR-006 Long-running jobs — Sprint 2 uses synchronous requests (outline ≈ 2–7 s, slides in parallel batches ≈ 2–8 s). Move to a DB job table + polling with Supabase in Sprint 5.

@@ -22,9 +22,14 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - Font size unit: 1/1000 of slide width (renderer: `fontSize * 0.1cqw`; PPTX: `fontSize * 0.96` pt).
 - Provider keys and the Supabase service-role key are server-only. Never `NEXT_PUBLIC_` them.
 - API errors use the envelope `{ error: { code, message, requestId } }`; no stack traces.
+- CSS: hand-written styles must be inside `@layer base` or `@layer components` in globals.css (ADR-014) — unlayered CSS overrides Tailwind utilities.
+- Number inputs in the UI use `components/ui/NumberField` (draft-while-typing); colours use `components/ui/ColorPicker` (theme tokens + custom hex).
+- Fonts users can pick are allowlisted in `slide-engine/fonts.ts`. A new font needs an entry there plus a next/font loader in `app/layout.tsx` with options written out in full (no spread). List markers come only from `slide-engine/lists.ts` (`listMarker`).
+- Health checks live in `features/quality/health-check.ts` (pure, unit-tested). Text overflow is measured by `components/editor/OverflowProbe.tsx`.
 - No dead buttons: unbuilt features are disabled and labelled "Soon".
 - AI code lives in `src/lib/ai/` and is the only code that talks to model providers. Every model response is Zod-validated; correctness rules (no invented stats, slide order, layout positions, length budgets) are enforced in `fit-content.ts`/`orchestrator.ts`, not only in prompts. Bump `PROMPT_VERSION` when prompts change.
 - Never log prompt text, topics or deck content — metadata only (task, model, ms, tokens).
+- Every deck change goes through a typed `Operation` (`src/features/editing/operations.ts`) via the history reducer — never mutate a deck directly in components. New edit features = new operation + tests.
 
 ## Environment variables (`.env.local`, git-ignored)
 - `GOOGLE_GENERATIVE_AI_API_KEY` — required for real generation. `AI_PROVIDER=mock` works offline with sample content.
@@ -36,8 +41,9 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - `npm test` — Vitest unit tests (`tests/unit`)
 - `npm run typecheck`, `npm run lint`, `npm run build`
 - `npm run check` — all of the above; run before declaring a task done.
-- Known flaky: Vitest sometimes fails all files with "reading 'config'"; re-run `npm test` (see roadmap known issues).
+- Always run tests with `npm test`, never `npx vitest`. On Windows a lowercase drive letter in the working folder (`c:\`, as VS Code and Git Bash use) makes Vitest load twice, and every file fails with "reading 'config'" / "failed to find the runner". `scripts/vitest.mjs` upper-cases the drive letter first.
 
 ## Environment notes
+- GitHub: https://github.com/jeetpastagia/Decko-ai — one branch per sprint/feature (`feat/...`), merged into `main` when checks pass.
 - Windows; project lives at `C:\dev\decko-ai` (moved out of OneDrive on purpose — do not move it back).
 - Never commit `.env*` files. Do not add a Claude co-author line to commits.
