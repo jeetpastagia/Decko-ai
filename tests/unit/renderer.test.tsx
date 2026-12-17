@@ -18,7 +18,7 @@ describe("SlideRenderer", () => {
   it("renders bullets as list items", () => {
     const slide = buildSlide("bullets", { title: "T", bullets: ["First", "Second"] }, sequentialIds());
     render(<SlideRenderer slide={slide} theme={getTheme("ocean")} />);
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["First", "Second"]);
+    expect(screen.getAllByRole("listitem").map((li) => li.lastElementChild?.textContent)).toEqual(["First", "Second"]);
   });
 
   it("renders text as text, never as HTML", () => {

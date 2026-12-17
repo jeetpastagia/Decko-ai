@@ -13,9 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // The on-disk module cache intermittently served stale modules
-    // ("Cannot read properties of undefined (reading 'config')"). Tests are fast without it.
-    fsModuleCache: false,
+    // Run tests through `npm test` (scripts/vitest.mjs), not `npx vitest`, on Windows:
+    // see the note in that file about lowercase drive letters.
     include: ["tests/unit/**/*.test.{ts,tsx}"],
     setupFiles: ["tests/setup.ts"]
   }

@@ -7,6 +7,8 @@
  * (so fontSize 40 = 4% of the slide width).
  */
 import { z } from "zod";
+import { fontIds } from "../fonts";
+import { listStyles } from "../lists";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -25,6 +27,8 @@ const id = z.string().min(1).max(64);
 export const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be #rrggbb");
 const percent = z.number().finite().min(0).max(100);
 
+export const shapeKinds = ["rectangle", "roundedRectangle", "ellipse", "line", "arrow", "triangle", "diamond", "pentagon", "hexagon", "star"] as const;
+
 const BaseElement = z.object({
   id,
   x: percent,
@@ -39,15 +43,23 @@ const BaseElement = z.object({
 export const TextStyle = z.object({
   fontFamilyToken: FontToken,
   fontSize: z.number().finite().min(8).max(200),
-  fontWeight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]),
+  fontWeight: z.union([z.literal(300), z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800), z.literal(900)]),
   colorToken: ColorToken,
   /** Decko addition (ADR-013): custom colour overriding colorToken. */
   customColor: HexColor.optional(),
   align: z.enum(["left", "center", "right"]),
   verticalAlign: z.enum(["top", "middle", "bottom"]),
   lineHeight: z.number().finite().min(0.8).max(3).optional(),
-  /** Decko addition (ADR-001): render each line as a list item. */
-  listStyle: z.enum(["none", "bullet", "number"]).optional()
+  /** Decko addition (ADR-001/015): render each line as a list item with this marker. */
+  listStyle: z.enum(listStyles).optional(),
+  /** Decko additions (ADR-015), all optional. */
+  listAccent: z.boolean().optional(),
+  customFont: z.enum(fontIds).optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  textCase: z.enum(["none", "uppercase", "capitalize", "lowercase"]).optional(),
+  /** Extra space between letters, in em. */
+  letterSpacing: z.number().finite().min(-0.1).max(0.5).optional()
 });
 export type TextStyle = z.infer<typeof TextStyle>;
 
@@ -60,7 +72,7 @@ export const TextElement = BaseElement.extend({
 
 export const ShapeElement = BaseElement.extend({
   type: z.literal("shape"),
-  shape: z.enum(["rectangle", "roundedRectangle", "ellipse", "line", "arrow"]),
+  shape: z.enum(shapeKinds),
   fillToken: ColorToken.optional(),
   strokeToken: ColorToken.optional(),
   strokeWidth: z.number().finite().min(0).max(50).optional(),

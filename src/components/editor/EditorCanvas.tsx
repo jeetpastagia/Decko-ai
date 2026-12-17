@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { SlideRenderer, themeVariables } from "@/slide-engine/renderer/SlideRenderer";
+import { SlideRenderer, textCss, themeVariables } from "@/slide-engine/renderer/SlideRenderer";
 import type { Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
+import { snapMove, snapResize, type Guide } from "@/features/editing/snapping";
 
 type Props = {
   slide: Slide;
@@ -14,6 +15,8 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   dispatch: (op: Operation) => void;
+  /** Text elements whose content doesn't fit their box (from the health check). */
+  overflowIds?: ReadonlySet<string>;
 };
 
 type Drag = { kind: "move" | "resize"; id: string; startX: number; startY: number; orig: SlideElement; rect: DOMRect };
@@ -31,10 +34,11 @@ function describe(el: SlideElement) {
  * overlay of selectable boxes. Drag to move, corner handle to resize,
  * double-click (or Enter) to edit text in place.
  */
-export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSelect, dispatch }: Props) {
+export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSelect, dispatch, overflowIds }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [guides, setGuides] = useState<Guide[]>([]);
 
   // Leave text-editing mode when the slide or selection changes.
   const editing = editingId && editingId === selectedId ? (slide.elements.find((e) => e.id === editingId) as TextElement | undefined) : undefined;
@@ -55,12 +59,23 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
     const dy = ((event.clientY - drag.startY) / drag.rect.height) * 100;
     if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) return;
     const r = (v: number) => Math.round(v * 10) / 10;
-    if (drag.kind === "move") dispatch({ type: "move_element", slideId: slide.id, elementId: drag.id, x: r(drag.orig.x + dx), y: r(drag.orig.y + dy) });
-    else dispatch({ type: "resize_element", slideId: slide.id, elementId: drag.id, width: r(drag.orig.width + dx), height: r(drag.orig.height + dy) });
+    // Hold Alt to place freely; otherwise snap to slide edges/centre and other elements.
+    const others = event.altKey ? [] : slide.elements.filter((e) => e.id !== drag.id);
+    const threshold = event.altKey ? 0 : undefined;
+    if (drag.kind === "move") {
+      const snapped = snapMove({ ...drag.orig, x: drag.orig.x + dx, y: drag.orig.y + dy }, others, threshold);
+      setGuides(snapped.guides);
+      dispatch({ type: "move_element", slideId: slide.id, elementId: drag.id, x: r(snapped.x), y: r(snapped.y) });
+    } else {
+      const snapped = snapResize({ ...drag.orig, width: drag.orig.width + dx, height: drag.orig.height + dy }, others, threshold);
+      setGuides(snapped.guides);
+      dispatch({ type: "resize_element", slideId: slide.id, elementId: drag.id, width: r(snapped.width), height: r(snapped.height) });
+    }
   }
 
   const endDrag = () => {
     dragRef.current = null;
+    setGuides([]);
   };
 
   function onBoxKeyDown(event: KeyboardEvent, el: SlideElement) {
@@ -108,6 +123,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
         <div className="absolute inset-0" style={{ ...themeVariables(theme), containerType: "inline-size" }}>
           {slide.elements.map((el, i) => {
             const selected = el.id === selectedId;
+            const overflowing = overflowIds?.has(el.id) ?? false;
             return (
               <div
                 key={el.id}
@@ -119,7 +135,8 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
                 onDoubleClick={() => el.type === "text" && setEditingId(el.id)}
                 onFocus={() => onSelect(el.id)}
                 onKeyDown={(e) => onBoxKeyDown(e, el)}
-                className={`absolute outline-none ${selected ? "ring-2 ring-[#7c5cff]" : "hover:ring-1 hover:ring-[#7c5cff]/60 focus-visible:ring-2 focus-visible:ring-[#7c5cff]"} ${el.locked ? "cursor-default" : "cursor-move"}`}
+                title={overflowing ? "Text doesn't fit this box" : undefined}
+                className={`absolute ${overflowing ? "outline-2 outline-offset-1 outline-dashed outline-[#e0455f]" : "outline-none"} ${selected ? "ring-2 ring-[#7c5cff]" : "hover:ring-1 hover:ring-[#7c5cff]/60 focus-visible:ring-2 focus-visible:ring-[#7c5cff]"} ${el.locked ? "cursor-default" : "cursor-move"}`}
                 style={{ left: `${el.x}%`, top: `${el.y}%`, width: `${el.width}%`, height: `${el.height}%`, zIndex: (el.zIndex ?? i) + 1, touchAction: "none" }}
               >
                 {selected && !el.locked && !editing && (
@@ -132,6 +149,12 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
               </div>
             );
           })}
+
+          {guides.map((g) => (
+            <div key={`${g.axis}${g.position}`} aria-hidden data-snap-guide={g.axis}
+              className="pointer-events-none absolute bg-[#ff3d8b]"
+              style={g.axis === "x" ? { left: `${g.position}%`, top: 0, bottom: 0, width: 1, zIndex: 2000 } : { top: `${g.position}%`, left: 0, right: 0, height: 1, zIndex: 2000 }} />
+          ))}
 
           {editing && (
             <textarea
@@ -154,19 +177,15 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
                 width: `${editing.width}%`,
                 height: `${editing.height}%`,
                 zIndex: 1000,
-                fontFamily: `var(--deck-font-${editing.style.fontFamilyToken})`,
-                fontSize: `${editing.style.fontSize * 0.1}cqw`,
-                fontWeight: editing.style.fontWeight,
-                lineHeight: editing.style.lineHeight ?? 1.3,
-                textAlign: editing.style.align,
-                color: editing.style.customColor ?? `var(--deck-${editing.style.colorToken})`
+                ...textCss(editing.style),
+                margin: 0
               }}
             />
           )}
         </div>
       </div>
       <p className="mt-2 text-[11px] text-[#6e6c80]">
-        Click to select · drag to move · corner to resize · double-click or Enter to edit text · arrows nudge (Shift = bigger) · Delete removes
+        Click to select · drag to move (snaps to guides; hold Alt for free placement) · corner to resize · double-click to edit text · press ? for all shortcuts
       </p>
     </div>
   );

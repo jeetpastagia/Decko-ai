@@ -9,6 +9,8 @@
 import type { CSSProperties } from "react";
 import type { ColorToken, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
 import type { Theme } from "../themes";
+import { fonts } from "../fonts";
+import { isListStyle, isNumbered, listMarker } from "../lists";
 
 const color = (token: ColorToken | undefined) => (token ? `var(--deck-${token})` : "transparent");
 
@@ -34,26 +36,42 @@ function boxStyle(element: SlideElement, index: number): CSSProperties {
 
 const justify = { top: "flex-start", middle: "center", bottom: "flex-end" } as const;
 
-function TextBox({ element }: { element: TextElement }) {
-  const { style } = element;
-  const lines = element.content.split("\n").filter((line) => line.trim());
-  const textStyle: CSSProperties = {
-    fontFamily: `var(--deck-font-${style.fontFamilyToken})`,
+/** CSS for a text element's style (shared with the editor's in-place text box). */
+export function textCss(style: TextElement["style"]): CSSProperties {
+  return {
+    fontFamily: style.customFont ? fonts[style.customFont].css : `var(--deck-font-${style.fontFamilyToken})`,
     fontSize: `${style.fontSize * 0.1}cqw`,
     fontWeight: style.fontWeight,
+    fontStyle: style.italic ? "italic" : undefined,
+    textDecoration: style.underline ? "underline" : undefined,
+    textTransform: style.textCase && style.textCase !== "none" ? style.textCase : undefined,
+    letterSpacing: style.letterSpacing ? `${style.letterSpacing}em` : undefined,
     color: style.customColor ?? color(style.colorToken),
     textAlign: style.align,
     lineHeight: style.lineHeight ?? 1.3,
     margin: 0,
     overflowWrap: "anywhere"
   };
-  const List = style.listStyle === "number" ? "ol" : "ul";
+}
+
+function TextBox({ element }: { element: TextElement }) {
+  const { style } = element;
+  const textStyle = textCss(style);
+  const listStyle = style.listStyle;
+  const markerColor = style.listAccent ? "var(--deck-accent)" : undefined;
+  const numbered = isNumbered(listStyle);
+  const List = numbered ? "ol" : "ul";
   return (
-    <div style={{ display: "flex", flexDirection: "column", justifyContent: justify[style.verticalAlign], height: "100%" }}>
-      {style.listStyle === "bullet" || style.listStyle === "number" ? (
-        <List style={{ ...textStyle, paddingLeft: "1.1em", listStyleType: style.listStyle === "number" ? "decimal" : "disc" }}>
-          {lines.map((line, i) => (
-            <li key={i} style={{ marginBottom: "0.35em" }}>{line}</li>
+    <div data-text-box style={{ display: "flex", flexDirection: "column", justifyContent: justify[style.verticalAlign], height: "100%" }}>
+      {isListStyle(listStyle) ? (
+        <List style={{ ...textStyle, listStyle: "none", padding: 0 }}>
+          {element.content.split("\n").filter((line) => line.trim()).map((line, i) => (
+            <li key={i} style={{ display: "flex", gap: "0.45em", marginBottom: "0.35em" }}>
+              <span aria-hidden style={{ flexShrink: 0, minWidth: numbered ? "1.3em" : "0.8em", color: markerColor, fontWeight: numbered ? undefined : 700, textAlign: numbered ? "right" : "center" }}>
+                {listMarker(listStyle, i)}
+              </span>
+              <span style={{ minWidth: 0, flex: 1 }}>{line}</span>
+            </li>
           ))}
         </List>
       ) : (
@@ -62,6 +80,15 @@ function TextBox({ element }: { element: TextElement }) {
     </div>
   );
 }
+
+/** Polygon outlines in a 0..100 box, stretched to the element. */
+const polygons: Partial<Record<ShapeElement["shape"], string>> = {
+  triangle: "50,0 100,100 0,100",
+  diamond: "50,0 100,50 50,100 0,50",
+  pentagon: "50,0 100,38 81,100 19,100 0,38",
+  hexagon: "25,0 75,0 100,50 75,100 25,100 0,50",
+  star: "50,0 61,35 98,35 68,57 79,91 50,70 21,91 32,57 2,35 39,35"
+};
 
 function ShapeBox({ element }: { element: ShapeElement }) {
   const strokeColor = element.customStroke ?? (element.strokeToken ? color(element.strokeToken) : undefined);
@@ -73,6 +100,14 @@ function ShapeBox({ element }: { element: ShapeElement }) {
       <svg width="100%" height="100%" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden>
         <line x1="0" y1="5" x2={element.shape === "arrow" ? 94 : 100} y2="5" stroke={lineColor} strokeWidth={element.strokeWidth ?? 2} vectorEffect="non-scaling-stroke" />
         {element.shape === "arrow" && <polygon points="92,0 100,5 92,10" fill={lineColor} />}
+      </svg>
+    );
+  }
+  const points = polygons[element.shape];
+  if (points) {
+    return (
+      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible" }}>
+        <polygon points={points} fill={fillColor} stroke={strokeColor ?? "none"} strokeWidth={strokeColor ? element.strokeWidth ?? 2 : 0} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
     );
   }

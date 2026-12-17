@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, Loader2, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
-import { type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
+import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, Italic, Loader2, ShieldCheck, Sparkles, Trash2, Underline } from "lucide-react";
+import { shapeKinds, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
 import { layouts, layoutIds, slideToContent, type LayoutId } from "@/slide-engine/layouts";
 import type { Theme } from "@/slide-engine/themes";
+import { fontIds, fonts, type FontId } from "@/slide-engine/fonts";
+import { bulletStyles, isListStyle, listStyleLabels, numberStyles, type ListStyle } from "@/slide-engine/lists";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { NumberField } from "@/components/ui/NumberField";
 import { ColorPicker } from "@/components/ui/ColorPicker";
@@ -60,8 +62,27 @@ function GeometryFields({ el, slideId, dispatch }: { el: SlideElement; slideId: 
   );
 }
 
+const weightLabels: Record<TextStyle["fontWeight"], string> = { 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra bold", 900: "Black" };
+const lineSpacings = [1, 1.15, 1.3, 1.5, 1.75, 2];
+const letterSpacings: [number, string][] = [[-0.02, "Tight"], [0, "Normal"], [0.05, "Wide"], [0.12, "Extra wide"]];
+const fontCategories = ["Sans serif", "Serif", "Monospace", "Handwriting"] as const;
+
+function ToggleButton({ label, pressed, onClick, children }: { label: string; pressed: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}
+      className={`grid h-7 w-9 place-items-center rounded-md border ${pressed ? "border-[#6246dc] bg-[#f4f1ff] text-[#6246dc]" : "border-[#e4e1ee] bg-white"}`}>{children}</button>
+  );
+}
+
 function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; slideId: string; theme: Theme; dispatch: (op: Operation) => void }) {
   const style = (patch: Partial<TextStyle>) => dispatch({ type: "update_text_style", slideId, elementId: el.id, style: patch });
+  const fontValue = el.style.customFont ? `font:${el.style.customFont}` : el.style.fontFamilyToken;
+  const onFont = (value: string) => {
+    if (value.startsWith("font:")) style({ customFont: value.slice(5) as FontId });
+    else style({ fontFamilyToken: value as TextStyle["fontFamilyToken"], customFont: undefined });
+  };
+  const listOn = isListStyle(el.style.listStyle);
+  const letterValue = String(letterSpacings.reduce((best, [v]) => Math.abs(v - (el.style.letterSpacing ?? 0)) < Math.abs(best - (el.style.letterSpacing ?? 0)) ? v : best, 0));
   return (
     <div className="space-y-3">
       <label className="block">
@@ -69,41 +90,89 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
         <textarea className={`${field} min-h-[80px] resize-y`} value={el.content} maxLength={5000}
           onChange={(e) => dispatch({ type: "update_text", slideId, elementId: el.id, content: e.target.value })} />
       </label>
+      <label className="block">
+        <span className={labelCls}>FONT</span>
+        <select className={field} value={fontValue} onChange={(e) => onFont(e.target.value)}
+          style={{ fontFamily: el.style.customFont ? fonts[el.style.customFont].css : undefined }}>
+          <optgroup label="Theme fonts">
+            <option value="heading">Heading — {theme.fonts.heading.pptx}</option>
+            <option value="body">Body — {theme.fonts.body.pptx}</option>
+          </optgroup>
+          {fontCategories.map((cat) => (
+            <optgroup key={cat} label={cat}>
+              {fontIds.filter((id) => fonts[id].category === cat).map((id) => <option key={id} value={`font:${id}`}>{fonts[id].label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <div className="grid grid-cols-2 gap-2">
         <NumberField label="SIZE" value={el.style.fontSize} min={8} max={200} step={2} stepper onChange={(fontSize) => style({ fontSize })} />
         <label>
           <span className={labelCls}>WEIGHT</span>
           <select className={field} value={el.style.fontWeight} onChange={(e) => style({ fontWeight: Number(e.target.value) as TextStyle["fontWeight"] })}>
-            {[400, 500, 600, 700, 800].map((w) => <option key={w} value={w}>{w === 400 ? "Regular" : w === 700 ? "Bold" : w === 800 ? "Extra bold" : w}</option>)}
+            {([300, 400, 500, 600, 700, 800, 900] as const).map((w) => <option key={w} value={w}>{weightLabels[w]}</option>)}
           </select>
         </label>
-        <label>
-          <span className={labelCls}>FONT</span>
-          <select className={field} value={el.style.fontFamilyToken} onChange={(e) => style({ fontFamilyToken: e.target.value as TextStyle["fontFamilyToken"] })}>
-            <option value="heading" title={theme.fonts.heading.pptx}>Heading</option>
-            <option value="body" title={theme.fonts.body.pptx}>Body</option>
+      </div>
+      <div>
+        <span className={labelCls}>STYLE</span>
+        <div className="flex gap-1" role="group" aria-label="Text style">
+          <ToggleButton label="Italic" pressed={Boolean(el.style.italic)} onClick={() => style({ italic: !el.style.italic })}><Italic size={14} /></ToggleButton>
+          <ToggleButton label="Underline" pressed={Boolean(el.style.underline)} onClick={() => style({ underline: !el.style.underline })}><Underline size={14} /></ToggleButton>
+          <select aria-label="Letter case" className={`${field} ml-1 w-auto flex-1`} value={el.style.textCase ?? "none"} onChange={(e) => style({ textCase: e.target.value as TextStyle["textCase"] })}>
+            <option value="none">Aa As typed</option>
+            <option value="uppercase">AA UPPERCASE</option>
+            <option value="capitalize">Aa Title Case</option>
+            <option value="lowercase">aa lowercase</option>
           </select>
-        </label>
-        <label>
-          <span className={labelCls}>LIST</span>
-          <select className={field} value={el.style.listStyle ?? "none"} onChange={(e) => style({ listStyle: e.target.value as TextStyle["listStyle"] })}>
-            <option value="none">None</option>
-            <option value="bullet">Bullets</option>
-            <option value="number">Numbered</option>
-          </select>
-        </label>
+        </div>
       </div>
       <div>
         <span className={labelCls}>ALIGN</span>
         <div className="flex gap-1" role="group" aria-label="Text alignment">
           {([["left", AlignLeft], ["center", AlignCenter], ["right", AlignRight]] as const).map(([value, Icon]) => (
-            <button key={value} type="button" aria-label={`Align ${value}`} aria-pressed={el.style.align === value} onClick={() => style({ align: value })}
-              className={`grid h-7 w-9 place-items-center rounded-md border ${el.style.align === value ? "border-[#6246dc] bg-[#f4f1ff] text-[#6246dc]" : "border-[#e4e1ee] bg-white"}`}><Icon size={14} /></button>
+            <ToggleButton key={value} label={`Align ${value}`} pressed={el.style.align === value} onClick={() => style({ align: value })}><Icon size={14} /></ToggleButton>
           ))}
-          <select aria-label="Vertical alignment" className={`${field} ml-1 w-auto`} value={el.style.verticalAlign} onChange={(e) => style({ verticalAlign: e.target.value as TextStyle["verticalAlign"] })}>
+          <select aria-label="Vertical alignment" className={`${field} ml-1 w-auto flex-1`} value={el.style.verticalAlign} onChange={(e) => style({ verticalAlign: e.target.value as TextStyle["verticalAlign"] })}>
             <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option>
           </select>
         </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label>
+          <span className={labelCls}>LINE SPACING</span>
+          <select className={field} value={String(el.style.lineHeight ?? 1.3)} onChange={(e) => style({ lineHeight: Number(e.target.value) })}>
+            {!lineSpacings.includes(el.style.lineHeight ?? 1.3) && <option value={String(el.style.lineHeight)}>{el.style.lineHeight}</option>}
+            {lineSpacings.map((v) => <option key={v} value={String(v)}>{v.toFixed(2).replace(/0$/, "")}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className={labelCls}>LETTER SPACING</span>
+          <select className={field} value={letterValue} onChange={(e) => style({ letterSpacing: Number(e.target.value) })}>
+            {letterSpacings.map(([v, label]) => <option key={v} value={String(v)}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div>
+        <label className="block">
+          <span className={labelCls}>LIST</span>
+          <select className={field} value={el.style.listStyle ?? "none"} onChange={(e) => style({ listStyle: e.target.value as ListStyle })}>
+            <option value="none">None</option>
+            <optgroup label="Bullets">
+              {bulletStyles.map((s) => <option key={s} value={s}>{listStyleLabels[s]}</option>)}
+            </optgroup>
+            <optgroup label="Numbered">
+              {numberStyles.map((s) => <option key={s} value={s}>{listStyleLabels[s]}</option>)}
+            </optgroup>
+          </select>
+        </label>
+        {listOn && (
+          <label className="mt-1.5 flex items-center gap-2 text-[11px] text-[#4a4860]">
+            <input type="checkbox" checked={Boolean(el.style.listAccent)} onChange={(e) => style({ listAccent: e.target.checked })} />
+            Colour markers with the accent colour
+          </label>
+        )}
+        {listOn && <p className="m-0 mt-1 text-[10px] text-[#8a889c]">Each line of text becomes one item.</p>}
       </div>
       <ColorPicker label="COLOUR" theme={theme} value={{ token: el.style.colorToken, custom: el.style.customColor }}
         onChange={(v) => style({ colorToken: v.token ?? el.style.colorToken, customColor: v.custom })} />
@@ -111,6 +180,11 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
     </div>
   );
 }
+
+const shapeLabels: Record<ShapeElement["shape"], string> = {
+  rectangle: "Rectangle", roundedRectangle: "Rounded rectangle", ellipse: "Ellipse", line: "Line", arrow: "Arrow",
+  triangle: "Triangle", diamond: "Diamond", pentagon: "Pentagon", hexagon: "Hexagon", star: "Star"
+};
 
 function ShapeProperties({ el, slideId, theme, dispatch }: { el: ShapeElement; slideId: string; theme: Theme; dispatch: (op: Operation) => void }) {
   const patch = (p: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">>) =>
@@ -121,7 +195,7 @@ function ShapeProperties({ el, slideId, theme, dispatch }: { el: ShapeElement; s
       <label className="block">
         <span className={labelCls}>SHAPE</span>
         <select className={field} value={el.shape} onChange={(e) => patch({ shape: e.target.value as ShapeElement["shape"] })}>
-          <option value="rectangle">Rectangle</option><option value="roundedRectangle">Rounded rectangle</option><option value="ellipse">Ellipse</option><option value="line">Line</option><option value="arrow">Arrow</option>
+          {shapeKinds.map((k) => <option key={k} value={k}>{shapeLabels[k]}</option>)}
         </select>
       </label>
       {!isLine && (

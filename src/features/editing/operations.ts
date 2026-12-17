@@ -226,3 +226,13 @@ export function newShapeElement(shape: ShapeElement["shape"], fillToken: ColorTo
     strokeWidth: line ? 3 : undefined
   };
 }
+
+/** Copy of an element with a fresh id, nudged by `offset`% so it doesn't sit exactly on the original. */
+export function cloneElement<T extends SlideElement>(el: T, offset = 2): T {
+  const copy = structuredClone(el);
+  copy.id = newId("el");
+  copy.x = Math.min(Math.max(0, 100 - copy.width), copy.x + offset);
+  copy.y = Math.min(Math.max(0, 100 - copy.height), copy.y + offset);
+  delete copy.locked;
+  return copy;
+}

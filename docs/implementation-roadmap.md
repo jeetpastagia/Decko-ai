@@ -53,8 +53,29 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Verified in real Chromium via Playwright screenshots: size typing, custom colour, drag-to-move and corner-resize all work; no console errors.
 - Tests: 92.
 
+### Sprint 3 extras — more options and editor tools (2026-12-18)
+- Deck length: "Let AI decide", "By talk length" (minutes) or "Exact number".
+- Lists:
+  - 8 bullet styles: • ◦ ▪ – → ✓ ★ ◆
+  - 5 numbering styles: 1. 1) a. A. i.
+  - optional accent-coloured markers
+- Text:
+  - 12 fonts: theme Heading/Body plus Inter, Manrope, DM Sans, Poppins, Montserrat, Space Grotesk, Source Serif, Playfair, Lora, Merriweather, JetBrains Mono, Caveat
+  - weights Light to Black; italic and underline
+  - case: as typed / UPPERCASE / Title Case / lowercase
+  - line spacing and letter spacing
+- Shapes: added triangle, diamond, pentagon, hexagon and star. Triangle and star also have toolbar buttons.
+- Create form: 12 tones, plus suggestion lists for audience and language (including Hindi and Gujarati).
+- New editor features:
+  - Deck health check, in its own Check tab (ADR-016)
+  - snapping guides while dragging (hold Alt to turn them off)
+  - element copy, cut, paste and duplicate (Ctrl+C/X/V/D)
+  - keyboard shortcuts dialog (press `?`)
+- Verified in Chromium with Playwright: markers, fonts, snapping guides, copy/paste, overflow detected then fixed by "Shrink text to fit", shortcuts dialog. No console errors.
+- Tests: 121.
+
 ### Known issues
-- Vitest occasionally fails every file with `Cannot read properties of undefined (reading 'config')` / "Vitest failed to find the runner" (the test file gets a second, uninitialised copy of Vitest). Intermittent, seen right after bursts of file changes; never reproducible on demand; not caused by app code. `npm run check` uses `test:ci`, which re-runs once — a genuinely failing test still fails both runs. Root cause not found yet.
+- ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — becomes a proper E2E test in Sprint 6.
 - Generation is synchronous (one request per step). Fine for ≤12 slides; a DB-backed job table comes with Supabase in Sprint 5 (ADR-006).

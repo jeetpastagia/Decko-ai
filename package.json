@@ -8,10 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
     "check": "npm run typecheck && npm run lint && npm run test:ci && npm run build",
-    "test:ci": "vitest run || (echo Retrying once - known intermittent Vitest runner glitch, see docs/implementation-roadmap.md && vitest run)"
+    "test:ci": "node scripts/vitest.mjs run"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

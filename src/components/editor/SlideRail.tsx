@@ -7,6 +7,7 @@ import { layouts, type LayoutId } from "@/slide-engine/layouts";
 import type { Slide } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
+import type { IssueSeverity } from "@/features/quality/health-check";
 
 type Props = {
   slides: Slide[];
@@ -14,12 +15,14 @@ type Props = {
   theme: Theme;
   onActivate: (index: number) => void;
   dispatch: (op: Operation) => void;
+  /** Worst health-check severity per slide id, shown as a dot. */
+  flags?: ReadonlyMap<string, IssueSeverity>;
 };
 
 const iconButton = "grid h-6 w-6 place-items-center rounded border border-[#e4e1ee] bg-white text-[#55536a] hover:text-[#6246dc] disabled:opacity-30";
 
 /** Left rail: thumbnails, drag or buttons to reorder, duplicate, delete, add. */
-export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch }: Props) {
+export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, flags }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
 
@@ -53,7 +56,13 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch }: 
             className={`group rounded-lg ${dragId === slide.id ? "opacity-40" : ""}`}
           >
             <div className="flex gap-1.5">
-              <span className="w-4 pt-1 text-right text-[10px] font-bold text-[#8a88a0]">{i + 1}</span>
+              <span className="flex w-4 flex-col items-end gap-1 pt-1 text-[10px] font-bold text-[#8a88a0]">
+                {i + 1}
+                {flags?.get(slide.id) && (
+                  <span role="img" aria-label={flags.get(slide.id) === "error" ? "Has problems" : "Has warnings"} title={flags.get(slide.id) === "error" ? "Has problems — see the Check tab" : "Has warnings — see the Check tab"}
+                    className={`h-2 w-2 rounded-full ${flags.get(slide.id) === "error" ? "bg-[#e0455f]" : "bg-[#f0a020]"}`} />
+                )}
+              </span>
               <div className="min-w-0 flex-1">
                 <button
                   type="button"
