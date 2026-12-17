@@ -21,6 +21,8 @@ export const FontToken = z.enum(fontTokens);
 export type FontToken = z.infer<typeof FontToken>;
 
 const id = z.string().min(1).max(64);
+/** Custom colour, used only when the user picks one; overrides the theme token. */
+export const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Colour must be #rrggbb");
 const percent = z.number().finite().min(0).max(100);
 
 const BaseElement = z.object({
@@ -39,6 +41,8 @@ export const TextStyle = z.object({
   fontSize: z.number().finite().min(8).max(200),
   fontWeight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]),
   colorToken: ColorToken,
+  /** Decko addition (ADR-013): custom colour overriding colorToken. */
+  customColor: HexColor.optional(),
   align: z.enum(["left", "center", "right"]),
   verticalAlign: z.enum(["top", "middle", "bottom"]),
   lineHeight: z.number().finite().min(0.8).max(3).optional(),
@@ -59,7 +63,10 @@ export const ShapeElement = BaseElement.extend({
   shape: z.enum(["rectangle", "roundedRectangle", "ellipse", "line", "arrow"]),
   fillToken: ColorToken.optional(),
   strokeToken: ColorToken.optional(),
-  strokeWidth: z.number().finite().min(0).max(50).optional()
+  strokeWidth: z.number().finite().min(0).max(50).optional(),
+  /** Decko addition (ADR-013): custom colours overriding fillToken/strokeToken. */
+  customFill: HexColor.optional(),
+  customStroke: HexColor.optional()
 });
 
 export const ImageElement = BaseElement.extend({

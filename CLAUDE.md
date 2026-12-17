@@ -22,6 +22,8 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - Font size unit: 1/1000 of slide width (renderer: `fontSize * 0.1cqw`; PPTX: `fontSize * 0.96` pt).
 - Provider keys and the Supabase service-role key are server-only. Never `NEXT_PUBLIC_` them.
 - API errors use the envelope `{ error: { code, message, requestId } }`; no stack traces.
+- CSS: hand-written styles must be inside `@layer base` or `@layer components` in globals.css (ADR-014) — unlayered CSS overrides Tailwind utilities.
+- Number inputs in the UI use `components/ui/NumberField` (draft-while-typing); colours use `components/ui/ColorPicker` (theme tokens + custom hex).
 - No dead buttons: unbuilt features are disabled and labelled "Soon".
 - AI code lives in `src/lib/ai/` and is the only code that talks to model providers. Every model response is Zod-validated; correctness rules (no invented stats, slide order, layout positions, length budgets) are enforced in `fit-content.ts`/`orchestrator.ts`, not only in prompts. Bump `PROMPT_VERSION` when prompts change.
 - Never log prompt text, topics or deck content — metadata only (task, model, ms, tokens).

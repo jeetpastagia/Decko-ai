@@ -36,6 +36,7 @@ function mergeKey(op: Operation): string | null {
   switch (op.type) {
     case "update_text":
     case "update_text_style":
+    case "update_shape":
     case "move_element":
     case "resize_element":
       return `${op.type}:${op.slideId}:${op.elementId}`;

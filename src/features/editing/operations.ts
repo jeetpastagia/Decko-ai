@@ -17,7 +17,7 @@ export type Operation =
   | { type: "change_theme"; themeId: string }
   | { type: "update_text"; slideId: string; elementId: string; content: string }
   | { type: "update_text_style"; slideId: string; elementId: string; style: Partial<TextStyle> }
-  | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth">> }
+  | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">> }
   | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
   | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
   | { type: "add_element"; slideId: string; element: SlideElement }

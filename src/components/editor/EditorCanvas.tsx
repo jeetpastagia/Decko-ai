@@ -159,7 +159,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
                 fontWeight: editing.style.fontWeight,
                 lineHeight: editing.style.lineHeight ?? 1.3,
                 textAlign: editing.style.align,
-                color: `var(--deck-${editing.style.colorToken})`
+                color: editing.style.customColor ?? `var(--deck-${editing.style.colorToken})`
               }}
             />
           )}

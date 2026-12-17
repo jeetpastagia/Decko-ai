@@ -41,7 +41,7 @@ function TextBox({ element }: { element: TextElement }) {
     fontFamily: `var(--deck-font-${style.fontFamilyToken})`,
     fontSize: `${style.fontSize * 0.1}cqw`,
     fontWeight: style.fontWeight,
-    color: color(style.colorToken),
+    color: style.customColor ?? color(style.colorToken),
     textAlign: style.align,
     lineHeight: style.lineHeight ?? 1.3,
     margin: 0,
@@ -64,17 +64,20 @@ function TextBox({ element }: { element: TextElement }) {
 }
 
 function ShapeBox({ element }: { element: ShapeElement }) {
-  const stroke = element.strokeToken ? `${(element.strokeWidth ?? 1) * 0.1}cqw solid ${color(element.strokeToken)}` : undefined;
+  const strokeColor = element.customStroke ?? (element.strokeToken ? color(element.strokeToken) : undefined);
+  const fillColor = element.customFill ?? color(element.fillToken);
+  const stroke = strokeColor ? `${(element.strokeWidth ?? 1) * 0.1}cqw solid ${strokeColor}` : undefined;
+  const lineColor = element.customStroke ?? element.customFill ?? color(element.strokeToken ?? element.fillToken ?? "accent");
   if (element.shape === "line" || element.shape === "arrow") {
     return (
       <svg width="100%" height="100%" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden>
-        <line x1="0" y1="5" x2={element.shape === "arrow" ? 94 : 100} y2="5" stroke={color(element.strokeToken ?? element.fillToken ?? "accent")} strokeWidth={element.strokeWidth ?? 2} vectorEffect="non-scaling-stroke" />
-        {element.shape === "arrow" && <polygon points="92,0 100,5 92,10" fill={color(element.strokeToken ?? element.fillToken ?? "accent")} />}
+        <line x1="0" y1="5" x2={element.shape === "arrow" ? 94 : 100} y2="5" stroke={lineColor} strokeWidth={element.strokeWidth ?? 2} vectorEffect="non-scaling-stroke" />
+        {element.shape === "arrow" && <polygon points="92,0 100,5 92,10" fill={lineColor} />}
       </svg>
     );
   }
   const radius = element.shape === "ellipse" ? "50%" : element.shape === "roundedRectangle" ? "1.6cqw" : 0;
-  return <div style={{ width: "100%", height: "100%", background: color(element.fillToken), border: stroke, borderRadius: radius }} />;
+  return <div style={{ width: "100%", height: "100%", background: fillColor, border: stroke, borderRadius: radius }} />;
 }
 
 /** Placeholder for element types whose renderer lands in a later sprint. */

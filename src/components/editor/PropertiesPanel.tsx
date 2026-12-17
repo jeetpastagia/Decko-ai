@@ -1,10 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, Loader2, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
-import { colorTokens, type ColorToken, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
+import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, Loader2, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
 import { layouts, layoutIds, slideToContent, type LayoutId } from "@/slide-engine/layouts";
 import type { Theme } from "@/slide-engine/themes";
+import { contrastRatio } from "@/slide-engine/validation/contrast";
+import { NumberField } from "@/components/ui/NumberField";
+import { ColorPicker } from "@/components/ui/ColorPicker";
 import type { Operation } from "@/features/editing/operations";
 import { GenerationClientError, requestSlideRegeneration } from "@/features/generation/client";
 import { loadGenerationContext } from "@/features/presentations/local-store";
@@ -22,7 +25,6 @@ type Props = {
 
 const field = "w-full rounded-md border border-[#e4e1ee] bg-white px-2 py-1.5 text-[12px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
 const labelCls = "mb-1 block text-[10px] font-bold tracking-wide text-[#6e6c80]";
-const tokenLabels: Record<ColorToken, string> = { background: "Background", surface: "Surface", text: "Text", muted: "Muted", accent: "Accent", accent2: "Accent 2", onAccent: "On accent" };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -33,39 +35,27 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function ColorPicker({ value, theme, onChange, label, allowNone }: { value?: ColorToken; theme: Theme; onChange: (t: ColorToken | undefined) => void; label: string; allowNone?: boolean }) {
+/** Warn when text would be hard to read on the slide background (WCAG AA). */
+function ContrastHint({ color, background, large }: { color: string; background: string; large: boolean }) {
+  const ratio = contrastRatio(color, background);
+  const needed = large ? 3 : 4.5;
+  if (ratio >= needed) return null;
   return (
-    <fieldset className="m-0 border-0 p-0">
-      <legend className={labelCls}>{label}</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {allowNone && (
-          <button type="button" aria-label="No colour" aria-pressed={value === undefined} onClick={() => onChange(undefined)}
-            className={`h-6 w-6 rounded-full border-2 bg-[linear-gradient(135deg,#fff_45%,#e23_45%,#e23_55%,#fff_55%)] ${value === undefined ? "border-[#6246dc]" : "border-[#e4e1ee]"}`} />
-        )}
-        {colorTokens.map((t) => (
-          <button key={t} type="button" title={tokenLabels[t]} aria-label={tokenLabels[t]} aria-pressed={value === t} onClick={() => onChange(t)}
-            className={`h-6 w-6 rounded-full border-2 ${value === t ? "border-[#6246dc]" : "border-[#e4e1ee]"}`} style={{ background: theme.colors[t] }} />
-        ))}
-      </div>
-    </fieldset>
+    <p role="status" className="m-0 flex items-start gap-1.5 rounded-md bg-[#fff8e6] px-2 py-1.5 text-[11px] text-[#7a5200]">
+      <AlertTriangle size={13} className="mt-px shrink-0" /> Low contrast ({ratio.toFixed(1)}:1) on this theme&apos;s background — may be hard to read. Aim for {needed}:1 or more.
+    </p>
   );
 }
 
 function GeometryFields({ el, slideId, dispatch }: { el: SlideElement; slideId: string; dispatch: (op: Operation) => void }) {
-  const num = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const move = (x: number, y: number) => dispatch({ type: "move_element", slideId, elementId: el.id, x, y });
+  const size = (width: number, height: number) => dispatch({ type: "resize_element", slideId, elementId: el.id, width, height });
   return (
-    <div className="grid grid-cols-4 gap-1.5">
-      {(["x", "y", "width", "height"] as const).map((k) => (
-        <label key={k}>
-          <span className={labelCls}>{k === "width" ? "W" : k === "height" ? "H" : k.toUpperCase()} %</span>
-          <input type="number" step={0.5} className={field} value={Math.round(el[k] * 10) / 10} disabled={el.locked}
-            onChange={(e) =>
-              dispatch(k === "x" || k === "y"
-                ? { type: "move_element", slideId, elementId: el.id, x: k === "x" ? num(e.target.value) : el.x, y: k === "y" ? num(e.target.value) : el.y }
-                : { type: "resize_element", slideId, elementId: el.id, width: k === "width" ? num(e.target.value) : el.width, height: k === "height" ? num(e.target.value) : el.height })
-            } />
-        </label>
-      ))}
+    <div className="grid grid-cols-2 gap-2">
+      <NumberField label="X %" value={el.x} min={0} max={100} step={0.5} disabled={el.locked} onChange={(x) => move(x, el.y)} />
+      <NumberField label="Y %" value={el.y} min={0} max={100} step={0.5} disabled={el.locked} onChange={(y) => move(el.x, y)} />
+      <NumberField label="Width %" value={el.width} min={1} max={100} step={0.5} disabled={el.locked} onChange={(w) => size(w, el.height)} />
+      <NumberField label="Height %" value={el.height} min={1} max={100} step={0.5} disabled={el.locked} onChange={(h) => size(el.width, h)} />
     </div>
   );
 }
@@ -80,10 +70,7 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
           onChange={(e) => dispatch({ type: "update_text", slideId, elementId: el.id, content: e.target.value })} />
       </label>
       <div className="grid grid-cols-2 gap-2">
-        <label>
-          <span className={labelCls}>SIZE</span>
-          <input type="number" min={8} max={200} className={field} value={el.style.fontSize} onChange={(e) => style({ fontSize: Number(e.target.value) || 8 })} />
-        </label>
+        <NumberField label="SIZE" value={el.style.fontSize} min={8} max={200} step={2} stepper onChange={(fontSize) => style({ fontSize })} />
         <label>
           <span className={labelCls}>WEIGHT</span>
           <select className={field} value={el.style.fontWeight} onChange={(e) => style({ fontWeight: Number(e.target.value) as TextStyle["fontWeight"] })}>
@@ -93,8 +80,8 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
         <label>
           <span className={labelCls}>FONT</span>
           <select className={field} value={el.style.fontFamilyToken} onChange={(e) => style({ fontFamilyToken: e.target.value as TextStyle["fontFamilyToken"] })}>
-            <option value="heading">Heading ({theme.fonts.heading.pptx})</option>
-            <option value="body">Body ({theme.fonts.body.pptx})</option>
+            <option value="heading" title={theme.fonts.heading.pptx}>Heading</option>
+            <option value="body" title={theme.fonts.body.pptx}>Body</option>
           </select>
         </label>
         <label>
@@ -118,13 +105,15 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
           </select>
         </div>
       </div>
-      <ColorPicker label="COLOUR" value={el.style.colorToken} theme={theme} onChange={(t) => t && style({ colorToken: t })} />
+      <ColorPicker label="COLOUR" theme={theme} value={{ token: el.style.colorToken, custom: el.style.customColor }}
+        onChange={(v) => style({ colorToken: v.token ?? el.style.colorToken, customColor: v.custom })} />
+      <ContrastHint color={el.style.customColor ?? theme.colors[el.style.colorToken]} background={theme.colors.background} large={el.style.fontSize >= 32} />
     </div>
   );
 }
 
 function ShapeProperties({ el, slideId, theme, dispatch }: { el: ShapeElement; slideId: string; theme: Theme; dispatch: (op: Operation) => void }) {
-  const patch = (p: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth">>) =>
+  const patch = (p: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">>) =>
     dispatch({ type: "update_shape", slideId, elementId: el.id, patch: p });
   const isLine = el.shape === "line" || el.shape === "arrow";
   return (
@@ -135,9 +124,16 @@ function ShapeProperties({ el, slideId, theme, dispatch }: { el: ShapeElement; s
           <option value="rectangle">Rectangle</option><option value="roundedRectangle">Rounded rectangle</option><option value="ellipse">Ellipse</option><option value="line">Line</option><option value="arrow">Arrow</option>
         </select>
       </label>
-      {!isLine && <ColorPicker label="FILL" value={el.fillToken} theme={theme} allowNone onChange={(t) => patch({ fillToken: t })} />}
-      <ColorPicker label={isLine ? "COLOUR" : "BORDER"} value={el.strokeToken} theme={theme} allowNone={!isLine} onChange={(t) => patch({ strokeToken: t, strokeWidth: t ? el.strokeWidth ?? 2 : undefined })} />
-      {el.strokeToken && (
+      {!isLine && (
+        <ColorPicker label="FILL" theme={theme} allowNone value={{ token: el.fillToken, custom: el.customFill }}
+          onChange={(v) => patch({ fillToken: v.token, customFill: v.custom })} />
+      )}
+      <ColorPicker label={isLine ? "COLOUR" : "BORDER"} theme={theme} allowNone={!isLine} value={{ token: el.strokeToken, custom: el.customStroke }}
+        onChange={(v) => {
+          const has = Boolean(v.token || v.custom);
+          patch({ strokeToken: v.token ?? (isLine && v.custom ? el.strokeToken : undefined), customStroke: v.custom, strokeWidth: has ? el.strokeWidth ?? 2 : undefined });
+        }} />
+      {(el.strokeToken || el.customStroke) && (
         <label className="block">
           <span className={labelCls}>{isLine ? "THICKNESS" : "BORDER WIDTH"}</span>
           <input type="range" min={1} max={12} className="w-full accent-[#6a4ee6]" value={el.strokeWidth ?? 2} onChange={(e) => patch({ strokeWidth: Number(e.target.value) })} />

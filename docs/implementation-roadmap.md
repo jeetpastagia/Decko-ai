@@ -45,8 +45,16 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - After generating, the create flow now opens the editor.
 - Tests: 85 (adds operations, history, slideToContent, editor UI via Testing Library, regenerate API).
 
+### Sprint 3 follow-up — editor panel fixes (2026-12-18)
+- Fixed: buttons/inputs in the editor ignored their font sizes (legacy unlayered CSS overrode Tailwind; ADR-014).
+- Fixed: size and X/Y/W/H boxes snapped while typing (clearing jumped to 8, "48" became "84"→200). New `NumberField` keeps a draft while typing, applies valid values live, reverts invalid ones on blur; size has −/+ and arrow-key steps.
+- Fixed: cut-off fields (X/Y/W/H now a 2×2 grid; font select shows "Heading"/"Body").
+- New: custom colours for text, shape fill and border (picker + hex box), clear selected-swatch check mark, duplicate theme swatches hidden, low-contrast warning (ADR-013).
+- Verified in real Chromium via Playwright screenshots: size typing, custom colour, drag-to-move and corner-resize all work; no console errors.
+- Tests: 92.
+
 ### Known issues
 - Vitest occasionally fails every file with `Cannot read properties of undefined (reading 'config')` / "Vitest failed to find the runner" (the test file gets a second, uninitialised copy of Vitest). Intermittent, seen right after bursts of file changes; never reproducible on demand; not caused by app code. `npm run check` uses `test:ci`, which re-runs once — a genuinely failing test still fails both runs. Root cause not found yet.
 - Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
-- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not covered by automated tests (jsdom has no layout) — verified manually only.
+- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — becomes a proper E2E test in Sprint 6.
 - Generation is synchronous (one request per step). Fine for ≤12 slides; a DB-backed job table comes with Supabase in Sprint 5 (ADR-006).

@@ -70,9 +70,9 @@ describe("Editor", () => {
     render(<Editor initialDeck={createDemoDeck()} />);
     const box = screen.getByRole("button", { name: /Select title/ });
     fireEvent.focus(box);
-    const x = Number((screen.getByLabelText("X %") as HTMLInputElement).value);
+    const x = Number((screen.getByRole("textbox", { name: "X %" }) as HTMLInputElement).value);
     fireEvent.keyDown(box, { key: "ArrowRight", shiftKey: true });
-    expect(Number((screen.getByLabelText("X %") as HTMLInputElement).value)).toBeCloseTo(x + 2, 1);
+    expect(Number((screen.getByRole("textbox", { name: "X %" }) as HTMLInputElement).value)).toBeCloseTo(x + 2, 1);
   });
 
   it("autosaves a valid deck to the browser after edits", () => {

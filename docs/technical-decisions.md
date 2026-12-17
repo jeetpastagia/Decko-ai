@@ -34,6 +34,15 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 **Context:** The starter pinned Next 15 and Zod 3; `npm audit` reported a high-severity Zod memory-exhaustion issue (we validate untrusted AI/API input) and a PostCSS issue via Next 15.
 **Decision:** Upgrade to Next 16 and Zod 4 while the codebase is small.
 
+## ADR-013 — Custom colours (2026-12-18)
+**Context:** Users asked for colours beyond the 7 theme tokens.
+**Decision:** Additive, optional schema fields (no version bump; old decks stay valid): `TextStyle.customColor`, `ShapeElement.customFill`, `ShapeElement.customStroke`, each `#rrggbb`. A custom colour overrides the token and stays fixed when the theme changes; picking a theme colour clears it. The text panel warns when a colour fails WCAG contrast on the theme background (4.5:1, or 3:1 for text ≥ 32 units).
+**Consequences:** Exporters (Sprint 4) must read `custom*` before the token.
+
+## ADR-014 — CSS cascade layers (2026-12-18)
+**Context:** Unlayered legacy rules (e.g. `button, textarea { font: inherit }`) beat every Tailwind utility, so editor buttons and inputs ignored their text sizes.
+**Decision:** All hand-written CSS lives in `@layer base` (element rules) or `@layer components` (class rules); Tailwind utilities always win. Never add unlayered CSS.
+
 ## Open decisions
 - ADR-004 PDF export path (browser print vs. LibreOffice vs. server PDF lib) — decide in Sprint 4 after fidelity tests.
 - ADR-006 Long-running jobs — Sprint 2 uses synchronous requests (outline ≈ 2–7 s, slides in parallel batches ≈ 2–8 s). Move to a DB job table + polling with Supabase in Sprint 5.
