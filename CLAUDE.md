@@ -27,6 +27,7 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - Fonts users can pick are allowlisted in `slide-engine/fonts.ts`. A new font needs an entry there plus a next/font loader in `app/layout.tsx` with options written out in full (no spread). List markers come only from `slide-engine/lists.ts` (`listMarker`).
 - Exports: anything new in the schema must be handled in `features/export/pptx.ts` (`planDeck`, with a test). The PDF comes free from the renderer via `/print`.
 - Presenting: `/present` (audience) and `/present/notes` (speaker) share state through `features/present/state.ts` and BroadcastChannel. Keep the reducer pure.
+- Accounts: deck data goes through `/api/presentations/*` (`lib/api/with-user.ts`: auth via `getClaims`, owner filter, same-site check, rate limit) and `features/presentations/repository.ts` (Zod-validated, revision-checked). Never query Supabase tables directly from the browser. Schema changes = a new numbered file in `supabase/migrations/`, with RLS on every table.
 - Health checks live in `features/quality/health-check.ts` (pure, unit-tested). Text overflow is measured by `components/editor/OverflowProbe.tsx`.
 - No dead buttons: unbuilt features are disabled and labelled "Soon".
 - AI code lives in `src/lib/ai/` and is the only code that talks to model providers. Every model response is Zod-validated; correctness rules (no invented stats, slide order, layout positions, length budgets) are enforced in `fit-content.ts`/`orchestrator.ts`, not only in prompts. Bump `PROMPT_VERSION` when prompts change.
@@ -36,6 +37,7 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 ## Environment variables (`.env.local`, git-ignored)
 - `GOOGLE_GENERATIVE_AI_API_KEY` — required for real generation. `AI_PROVIDER=mock` works offline with sample content.
 - Optional: `GEMINI_MODEL` (default `gemini-flash-lite-latest`), `GEMINI_THINKING_LEVEL`, `AI_TIMEOUT_MS`.
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: accounts. Leave empty to run in browser-only mode. Setup: `docs/supabase-setup.md`. Never add the Supabase secret/service-role key unless a server-only admin feature truly needs it.
 - `.env.example` must only ever contain empty values.
 
 ## Commands

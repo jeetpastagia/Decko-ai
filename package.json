@@ -14,6 +14,8 @@
     "test:ci": "node scripts/vitest.mjs run"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^0.468.0",
     "next": "^16.5.3",
     "pptxgenjs": "4.0.1",

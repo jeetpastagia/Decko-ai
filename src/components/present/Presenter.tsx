@@ -12,15 +12,17 @@ const IDLE_MS = 2500;
 const controlBtn = "grid h-9 w-9 place-items-center rounded-full border-0 bg-white/10 text-white hover:bg-white/25";
 
 /** Opens the speaker's window (notes, next slide, timer). */
-export function openSpeakerView() {
-  window.open("/present/notes", "decko-speaker-view", "popup,width=1200,height=760");
+export function openSpeakerView(cloudId?: string) {
+  const url = cloudId ? `/present/notes?id=${encodeURIComponent(cloudId)}` : "/present/notes";
+  window.open(url, "decko-speaker-view", "popup,width=1200,height=760");
 }
 
 /**
  * Audience view: one slide, scaled to fill the screen. Keyboard, click and
  * on-screen controls; F for full screen, S for speaker view, Esc to exit.
  */
-export function Presenter({ deck, exitHref = "/editor" }: { deck: PresentationDocument; exitHref?: string }) {
+export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloudId?: string }) {
+  const exitHref = cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor";
   const total = deck.slides.length;
   const theme = getTheme(deck.themeId);
   const [initialIndex] = useState(() => startIndexFromSearch(window.location.search, total));
@@ -53,7 +55,7 @@ export function Presenter({ deck, exitHref = "/editor" }: { deck: PresentationDo
       const action = keyToAction(e.key);
       if (action) { e.preventDefault(); dispatch(action); return; }
       if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
-      else if (e.key === "s" || e.key === "S") { e.preventDefault(); openSpeakerView(); }
+      else if (e.key === "s" || e.key === "S") { e.preventDefault(); openSpeakerView(cloudId); }
       else if (e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); exit(); }
     };
     window.addEventListener("keydown", onKey);
@@ -111,7 +113,7 @@ export function Presenter({ deck, exitHref = "/editor" }: { deck: PresentationDo
         <span className="min-w-[64px] text-center text-[13px] tabular-nums">{Math.min(state.index + 1, total)} / {total}</span>
         <button type="button" className={controlBtn} aria-label="Next slide" onClick={() => dispatch({ type: "next" })}><ChevronRight size={18} /></button>
         <span className="mx-1 h-5 w-px bg-white/25" />
-        <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={openSpeakerView}><NotebookText size={16} /></button>
+        <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(cloudId)}><NotebookText size={16} /></button>
         <button type="button" className={controlBtn} aria-label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
         <button type="button" className={controlBtn} aria-label="Exit presentation (Esc)" onClick={exit}><X size={16} /></button>
       </div>

@@ -7,6 +7,8 @@ import { ArrowLeft, ArrowRight, Loader2, RotateCcw, ShieldCheck, Sparkles, WandS
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
+import { cloud } from "@/features/presentations/cloud-client";
+import { useAuth } from "@/features/auth/useAuth";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
@@ -39,6 +41,7 @@ function useElapsed(active: boolean) {
 
 export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   const router = useRouter();
+  const auth = useAuth();
   const [step, setStep] = useState<Step>("details");
   const [form, setForm] = useState<GenerationRequest>({
     topic: initialTopic.slice(0, 1000),
@@ -92,11 +95,21 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     const cleaned = cleanOutline(outline);
     const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: cleaned.slides.length }, cleaned, signal));
     if (deck) {
+      saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
+      // Signed in: save straight to the account. If that fails, fall back to this browser so nothing is lost.
+      if (auth.status === "signed-in") {
+        try {
+          const created = await cloud.create(deck);
+          router.push(`/editor?id=${created.id}`);
+          return;
+        } catch {
+          /* fall through to the browser copy */
+        }
+      }
       if (!saveLocalDeck(deck)) {
         setError(new GenerationClientError("Your deck was created but couldn't be saved in this browser (storage full or blocked).", "STORAGE", false));
         return;
       }
-      saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
       router.push("/editor");
     }
   }

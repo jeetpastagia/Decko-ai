@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowRight, CircleHelp, Clock3, FilePlus2, FileText, LayoutDashboard,
+  ArrowRight, CircleHelp, Clock3, FilePlus2, FileText, LayoutDashboard, LogIn,
   MessageSquareText, Presentation, Search, Settings2, Sparkles, WandSparkles
 } from "lucide-react";
 import { DeckPreview } from "@/components/slides/DeckPreview";
 import { createDemoDeck } from "@/slide-engine/fixtures/demo-deck";
 import { useLocalDeck } from "@/features/presentations/local-store";
+import { signOut, useAuth } from "@/features/auth/useAuth";
+import { Library } from "@/components/library/Library";
 
 /** Navigation entry that is not built yet: visibly disabled, never a dead click. */
 function SoonItem({ icon, label }: { icon: React.ReactNode; label: string }) {
@@ -25,6 +27,8 @@ export default function Home() {
   const demoDeck = useMemo(() => createDemoDeck(), []);
   const savedDeck = useLocalDeck();
   const [prompt, setPrompt] = useState("");
+  const auth = useAuth();
+  const initial = auth.status === "signed-in" ? (auth.email[0] ?? "D").toUpperCase() : "D";
 
   const openCreate = (topic = prompt) => router.push(topic.trim() ? `/create?topic=${encodeURIComponent(topic.trim().slice(0, 1000))}` : "/create");
 
@@ -43,7 +47,17 @@ export default function Home() {
         <div className="sidebar-bottom">
           <SoonItem icon={<CircleHelp size={17} />} label="Help & feedback" />
           <SoonItem icon={<Settings2 size={17} />} label="Settings" />
-          <div className="profile"><div className="profile-avatar">D</div><span><b>Decko Creator</b><small>Local preview · not signed in</small></span></div>
+          {auth.status === "signed-in" ? (
+            <div className="profile">
+              <div className="profile-avatar">{initial}</div>
+              <span className="min-w-0"><b className="block truncate" title={auth.email}>{auth.email}</b><small><button type="button" onClick={() => void signOut().then(() => router.refresh())} className="border-0 bg-transparent p-0 text-inherit underline">Sign out</button></small></span>
+            </div>
+          ) : (
+            <div className="profile">
+              <div className="profile-avatar">D</div>
+              <span><b>{auth.status === "disabled" ? "Decko Creator" : "Guest"}</b><small>{auth.status === "disabled" ? "Local preview · no accounts" : <Link href="/login" className="text-inherit underline">Sign in</Link>}</small></span>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -52,7 +66,11 @@ export default function Home() {
           <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>Home</b></div>
           <div className="top-actions">
             <button className="icon-button" disabled aria-label="Search (coming soon)" title="Search — coming soon" style={{ opacity: 0.5 }}><Search size={17} /></button>
-            <div className="top-avatar" aria-hidden>D</div>
+            {auth.status === "signed-out" ? (
+              <Link href="/login" className="generate-button no-underline" style={{ padding: "7px 14px" }}><LogIn size={15} /> Sign in</Link>
+            ) : (
+              <div className="top-avatar" aria-hidden>{initial}</div>
+            )}
           </div>
         </header>
         <div className="page-content">
@@ -71,16 +89,18 @@ export default function Home() {
             <button onClick={() => openCreate("Create a visual report with key insights and charts")}><div className="quick-icon orange"><MessageSquareText size={18} /></div><span><b>Report</b><small>Make data make sense</small></span><ArrowRight size={15} /></button>
           </section>
 
-          {savedDeck ? (
+          {auth.status === "signed-in" ? (
+            <Library localDeck={savedDeck} />
+          ) : savedDeck ? (
             <>
-              <section className="projects-heading"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} /></Link></section>
+              <section className="projects-heading"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.{auth.status === "signed-out" && <> <Link href="/login?mode=sign-up" className="font-semibold text-[#7658e7]">Create a free account</Link> to keep it safe and open it anywhere.</>}</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} /></Link></section>
               <DeckPreview deck={savedDeck} badge="AI GENERATED" />
             </>
           ) : (
             <DeckPreview deck={demoDeck} badge="DEMO DECK" />
           )}
 
-          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Early preview · Sprint 3</span></footer>
+          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Early preview · Sprint 5</span></footer>
         </div>
       </section>
 

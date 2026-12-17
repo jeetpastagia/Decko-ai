@@ -83,7 +83,7 @@ describe("Editor", () => {
     const saved = loadLocalDeck();
     expect(saved?.slides[0].speakerNotes).toBe("New notes");
     expect(parsePresentation(saved).success).toBe(true);
-    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(screen.getByText("Saved in this browser")).toBeInTheDocument();
   });
 
   it("changes the theme and layout", () => {

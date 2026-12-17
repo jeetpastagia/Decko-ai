@@ -80,5 +80,18 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 **Consequences:** The limitations are listed in the roadmap (Sprint 4). Charts, images and diagrams export as labelled placeholders until they exist in the editor.
 
 
-- ADR-006 Long-running jobs — Sprint 2 uses synchronous requests (outline ≈ 2–7 s, slides in parallel batches ≈ 2–8 s). Move to a DB job table + polling with Supabase in Sprint 5.
+## ADR-018 — Accounts and cloud saving (2026-12-18)
+**Decision:**
+- Supabase Auth with email and password, with sessions in cookies via `@supabase/ssr`.
+- All deck reads and writes go through our API routes using the user's own session. RLS applies, and the routes also filter by owner and Zod-validate documents. No direct table writes from the browser, so nothing unvalidated reaches the database.
+- No service-role key in the app.
+- Saves use optimistic concurrency (`revision`): a save must name the revision it started from, otherwise it gets 409. This protects against two tabs overwriting each other.
+- Versions are full snapshots (decks are small JSON): automatic at most every 10 minutes, named on demand, newest 50 kept.
+- The app keeps working without Supabase configured (browser-only mode).
+**Consequences:**
+- The free tier's email sending is rate-limited; set up custom SMTP before launch (Sprint 6).
+- Account deletion needs an admin call (service role on the server only); planned for Sprint 6.
+
+## Open decisions
+- ADR-006 Long-running jobs — still synchronous (outline ≈ 2–7 s, slides ≈ 2–8 s), which is fine for ≤12 slides. Revisit in Sprint 6 if generation gets slower or longer.
 - ADR-008 Free-plan usage limits — Sprint 6.

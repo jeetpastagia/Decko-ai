@@ -8,7 +8,7 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 | 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
 | 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
 | 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ✅ |
-| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ⬜ |
+| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | 🟡 code done — waiting for the Supabase project |
 | 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ⬜ |
 
 After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
@@ -103,8 +103,30 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Extra fonts (e.g. Poppins) look right only if the font is installed on the viewer's computer. Otherwise PowerPoint substitutes one. The PDF always embeds fonts.
 - PDF export needs the user to pick "Save as PDF" in the print window. A one-click server-generated PDF can come later.
 
+## Sprint 5 — code done, waiting for the Supabase project (2026-12-18)
+- **Accounts:** email and password sign up (with email confirmation), sign in, sign out, forgot/reset password (`/login`, `/auth/callback`, `/account/password`).
+  - The session is refreshed by `src/proxy.ts` (Next 16's renamed middleware).
+- **Database:** `supabase/migrations/0001_accounts_and_presentations.sql` creates `profiles`, `presentations` and `presentation_versions`.
+  - Row Level Security on every table; owners can't be changed; size limits.
+  - A profile is created automatically at sign-up.
+- **API:** `/api/presentations` (list, create), `/:id` (get, save, delete), `/:id/versions` (list, save named), `/:id/versions/:vid/restore`.
+  - Every request checks sign-in (`getClaims`), the owner, a per-user rate limit, and blocks requests from other websites.
+  - Decks are Zod-validated on the way in and out.
+- **Saving to the account:**
+  - Autosave every 1.2 s after edits, one request at a time.
+  - If the deck was saved in another tab or device, autosave pauses and offers "Load the latest" or "Keep mine", instead of silently overwriting.
+  - Offline: shows "Offline — not saved" and retries when the connection returns.
+  - Warns before closing with unsaved changes.
+- **Version history:** automatic snapshot at most every 10 minutes while editing, "Save version" with a name, and restore (current state saved first, so a restore can be undone). The newest 50 versions are kept.
+- **Library on Home:** "Your presentations" with thumbnails, open, present, delete. A deck that is only in this browser can be moved into the account ("Save to my account").
+- New AI decks go straight into the account when signed in. Present, speaker view and PDF work with cloud decks (`?id=`).
+- Without Supabase settings the app runs exactly as before (browser-only mode); verified in Chromium.
+- The Supabase secret / service-role key is **not** used anywhere. Everything runs as the signed-in user under RLS.
+- Tests: 161, including an in-memory Supabase stand-in (`tests/helpers/fake-supabase.ts`) that enforces ownership like RLS.
+- **To finish:** follow `docs/supabase-setup.md` (about 15 minutes), then do a live check of sign-up, save, reopen, conflict and restore.
 
+### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — becomes a proper E2E test in Sprint 6.
-- Generation is synchronous (one request per step). Fine for ≤12 slides; a DB-backed job table comes with Supabase in Sprint 5 (ADR-006).
+- Generation is synchronous (one request per step). Fine for ≤12 slides; revisit in Sprint 6 (ADR-006).

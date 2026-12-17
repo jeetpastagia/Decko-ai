@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Download, FileText, Loader2, Presentation } from "lucide-react";
 import type { PresentationDocument } from "@/slide-engine/schema";
-import { saveLocalDeck } from "@/features/presentations/local-store";
 
 type Format = "pptx" | "pdf";
 
@@ -12,10 +11,14 @@ type Props = {
   /** Number of health-check problems (e.g. text that doesn't fit). */
   problemCount: number;
   onReview: () => void;
+  /** Saves pending changes (the print view loads the saved deck). Defaults to a no-op. */
+  prepare?: () => Promise<boolean>;
+  /** Extra query for the print view, e.g. "&id=…" for a cloud deck. */
+  printQuery?: string;
 };
 
 /** Export button + menu: PowerPoint (built in the browser) or PDF (print view). */
-export function ExportMenu({ doc, problemCount, onReview }: Props) {
+export function ExportMenu({ doc, problemCount, onReview, prepare = async () => true, printQuery = "" }: Props) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Format | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,10 +42,14 @@ export function ExportMenu({ doc, problemCount, onReview }: Props) {
 
   async function run(format: Format) {
     setError(null);
-    saveLocalDeck(doc); // the print view reads the saved copy
     if (format === "pdf") {
-      window.open("/print?auto=1", "_blank", "noopener");
-      close();
+      // Open the tab right away (inside the click, so it isn't popup-blocked), then point it at the print view once saved.
+      const tab = window.open("", "_blank");
+      const saved = await prepare();
+      const url = `/print?auto=1${printQuery}`;
+      if (tab) { tab.opener = null; tab.location.href = url; } else window.open(url, "_blank", "noopener");
+      if (!saved) setError("Your latest changes aren't saved yet, so the PDF may be missing them.");
+      else close();
       return;
     }
     setBusy(true);

@@ -1,13 +1,9 @@
-"use client";
+import { PrintRoute } from "@/components/present/routes";
 
-import { LocalDeckGate } from "@/components/present/LocalDeckGate";
-import { PrintDeck } from "@/components/present/PrintDeck";
+type Props = { searchParams: Promise<{ id?: string; auto?: string }> };
 
 /** Print / "Save as PDF" view. `?auto=1` opens the print dialog once fonts load. */
-export default function PrintPage() {
-  return (
-    <LocalDeckGate>
-      {(deck) => <PrintDeck key={deck.id} deck={deck} autoPrint={new URLSearchParams(window.location.search).get("auto") === "1"} />}
-    </LocalDeckGate>
-  );
+export default async function PrintPage({ searchParams }: Props) {
+  const { id, auto } = await searchParams;
+  return <PrintRoute id={typeof id === "string" && id ? id : undefined} autoPrint={auto === "1"} />;
 }

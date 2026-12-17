@@ -2,33 +2,47 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, Keyboard, Loader2, Minus, Play, Redo2, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, History, Keyboard, Loader2, Minus, Play, Redo2, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newShapeElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
-import { saveLocalDeck } from "@/features/presentations/local-store";
 import { getTheme, themes } from "@/slide-engine/themes";
 import type { PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
 import { EditorCanvas } from "./EditorCanvas";
 import { ExportMenu } from "./ExportMenu";
+import { useDeckPersistence, type SaveTarget } from "./useDeckPersistence";
+import { VersionsDialog } from "./VersionsDialog";
 import { HealthPanel } from "./HealthPanel";
 import { OverflowProbe } from "./OverflowProbe";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { SlideRail } from "./SlideRail";
 
-type SaveState = "saved" | "saving" | "error";
-const AUTOSAVE_DELAY_MS = 600;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
 
-export function Editor({ initialDeck }: { initialDeck: PresentationDocument }) {
+type EditorProps = {
+  initialDeck: PresentationDocument;
+  /** Where autosave writes: this browser (default) or the signed-in user's account. */
+  target?: SaveTarget;
+  /** Cloud decks: called after a version is restored, with the restored deck. */
+  onRestored?: (deck: PresentationDocument, revision: number) => void;
+  /** Browser-only decks of a signed-in user: move this deck into their account. */
+  saveToAccount?: (deck: PresentationDocument) => Promise<void>;
+  /** Browser-only decks when signed out: suggest signing in. */
+  signInHint?: boolean;
+};
+
+const LOCAL: SaveTarget = { kind: "local" };
+
+export function Editor({ initialDeck, target = LOCAL, onRestored, saveToAccount, signInHint = false }: EditorProps) {
   const [history, send] = useReducer(historyReducer, initialDeck, initHistory);
   const doc = history.doc;
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [showVersions, setShowVersions] = useState(false);
+  const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
   const [sideTab, setSideTab] = useState<"design" | "check">("design");
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
@@ -76,37 +90,19 @@ export function Editor({ initialDeck }: { initialDeck: PresentationDocument }) {
     setSelectedId(null);
   }, []);
 
-  // --- Autosave (debounced) -------------------------------------------------
-  const firstRender = useRef(true);
-  const pendingRef = useRef(false);
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    pendingRef.current = true;
-    setSaveState("saving");
-    const timer = setTimeout(() => {
-      const ok = saveLocalDeck(doc);
-      pendingRef.current = !ok;
-      setSaveState(ok ? "saved" : "error");
-    }, AUTOSAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [doc]);
+  // --- Saving ------------------------------------------------------------------
+  const persistence = useDeckPersistence(doc, target);
+  const saveState = persistence.state;
+  const cloudId = target.kind === "cloud" ? target.id : null;
+  const idQuery = cloudId ? `&id=${encodeURIComponent(cloudId)}` : "";
 
-  const retrySave = () => setSaveState(saveLocalDeck(doc) ? "saved" : "error");
-
-  // Warn before leaving with unsaved changes.
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pendingRef.current) {
-        saveLocalDeck(doc);
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [doc]);
+  /** Save first (so the other page sees the latest), then go. */
+  async function present(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    const href = e.currentTarget.href;
+    await persistence.saveNow();
+    window.location.assign(href);
+  }
 
   // --- Keyboard shortcuts ---------------------------------------------------
   useEffect(() => {
@@ -183,16 +179,47 @@ export function Editor({ initialDeck }: { initialDeck: PresentationDocument }) {
 
         <span role="status" className="flex min-w-[92px] items-center gap-1 text-[11px] text-[#6e6c80]">
           {saveState === "saving" && <><Loader2 size={12} className="animate-spin" /> Saving…</>}
-          {saveState === "saved" && <><Check size={12} className="text-[#2f7d4a]" /> Saved</>}
-          {saveState === "error" && <><CloudOff size={12} className="text-[#a3123a]" /> Not saved <button type="button" onClick={retrySave} className="underline">Retry</button></>}
+          {saveState === "saved" && <><Check size={12} className="text-[#2f7d4a]" /> {cloudId ? "Saved to your account" : "Saved in this browser"}</>}
+          {(saveState === "error" || saveState === "offline") && <><CloudOff size={12} className="text-[#a3123a]" /> {saveState === "offline" ? "Offline — not saved" : "Not saved"} <button type="button" onClick={persistence.retry} className="underline">Retry</button></>}
+          {(saveState === "conflict" || saveState === "signed-out") && <><AlertTriangle size={12} className="text-[#a3123a]" /> Not saved</>}
         </span>
 
         <button type="button" className={toolButton} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" onClick={() => setShowShortcuts(true)}><Keyboard size={15} /></button>
-        <a href={`/present?slide=${index + 1}`} onClick={() => saveLocalDeck(doc)} title="Present from this slide (opens full screen view)"
+        <a href={`/present?slide=${index + 1}${idQuery}`} onClick={present} title="Present from this slide (opens full screen view)"
           className="flex items-center gap-1 rounded-md border-0 bg-[#6246dc] px-3 py-1.5 text-[12px] font-semibold text-white no-underline hover:bg-[#5236c8]"><Play size={13} /> Present</a>
-        <ExportMenu doc={doc} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")} />
+        {cloudId && <button type="button" className={toolButton} aria-label="Version history" title="Version history" onClick={() => setShowVersions(true)}><History size={15} /></button>}
+        <ExportMenu doc={doc} prepare={persistence.saveNow} printQuery={idQuery} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")} />
       </header>
 
+      {target.kind === "local" && (saveToAccount || signInHint) && (
+        <div className="flex flex-wrap items-center gap-2 bg-[#f4f1ff] px-4 py-1.5 text-[12px] text-[#3b3392]">
+          <CloudOff size={13} /> This presentation is only saved in this browser.
+          {saveToAccount ? (
+            <button type="button" disabled={importState === "busy"}
+              onClick={() => { setImportState("busy"); saveToAccount(doc).catch(() => setImportState("error")); }}
+              className="rounded-md border-0 bg-[#6246dc] px-2.5 py-0.5 font-semibold text-white disabled:opacity-60">
+              {importState === "busy" ? "Saving…" : "Save to my account"}
+            </button>
+          ) : (
+            <a href="/login?next=%2Feditor" className="font-semibold text-[#6246dc] underline">Sign in to save it to your account</a>
+          )}
+          {importState === "error" && <span className="text-[#8a1f35]">Couldn&apos;t save it — please try again.</span>}
+        </div>
+      )}
+      {saveState === "conflict" && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 bg-[#fff8e6] px-4 py-2 text-[12px] text-[#7a5200]">
+          <AlertTriangle size={13} /> This presentation was changed in another tab or on another device. Autosave is paused so nothing is lost.
+          <button type="button" onClick={() => window.location.reload()} className="rounded-md border border-[#e8c97a] bg-white px-2 py-0.5">Load the latest version</button>
+          <button type="button" onClick={() => void persistence.overwrite()} className="rounded-md border border-[#e8c97a] bg-white px-2 py-0.5">Keep my version</button>
+        </div>
+      )}
+      {saveState === "signed-out" && (
+        <div role="alert" className="flex items-center gap-2 bg-[#fff5f7] px-4 py-2 text-[12px] text-[#8a1f35]">
+          <AlertTriangle size={13} /> You&apos;ve been signed out, so changes aren&apos;t being saved.
+          <a href={`/login?next=${encodeURIComponent(`/editor?id=${cloudId ?? ""}`)}`} target="_blank" rel="noopener" className="font-semibold underline">Sign in again</a>
+          <span>then</span><button type="button" onClick={persistence.resume} className="rounded-md border border-[#f3c1cc] bg-white px-2 py-0.5">Retry saving</button>
+        </div>
+      )}
       {history.error && (
         <div role="alert" className="flex items-center justify-between gap-2 bg-[#fff5f7] px-4 py-1.5 text-[12px] text-[#8a1f35]">
           <span className="flex items-center gap-1.5"><AlertTriangle size={13} /> {history.error}</span>
@@ -219,7 +246,7 @@ export function Editor({ initialDeck }: { initialDeck: PresentationDocument }) {
               <textarea value={slide.speakerNotes} maxLength={10000} onChange={(e) => dispatch({ type: "update_notes", slideId: slide.id, speakerNotes: e.target.value })}
                 placeholder="What will you say on this slide?" className="min-h-[90px] w-full resize-y rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] focus:border-[#8c72ff] focus:outline-none" />
             </label>
-            <p className="mt-2 text-[10px] text-[#8a88a0]">Saved in this browser only. Cloud saving arrives with accounts (Sprint 5). Press ? for keyboard shortcuts.</p>
+            <p className="mt-2 text-[10px] text-[#8a88a0]">{cloudId ? "Saved to your account automatically. " : "Saved in this browser only — sign in to keep it in your account. "}Press ? for keyboard shortcuts.</p>
           </div>
         </main>
 
@@ -241,6 +268,10 @@ export function Editor({ initialDeck }: { initialDeck: PresentationDocument }) {
         </div>
       </div>
       <OverflowProbe slides={doc.slides} theme={theme} onMeasure={setOverflow} />
+      {cloudId && showVersions && (
+        <VersionsDialog presentationId={cloudId} onClose={() => setShowVersions(false)} beforeAction={persistence.saveNow} currentRevision={persistence.revision}
+          onRestored={(deck, revision) => { setShowVersions(false); onRestored?.(deck, revision); }} />
+      )}
       <ShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
     </div>
   );

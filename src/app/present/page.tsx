@@ -1,9 +1,9 @@
-"use client";
+import { PresentRoute } from "@/components/present/routes";
 
-import { LocalDeckGate } from "@/components/present/LocalDeckGate";
-import { Presenter } from "@/components/present/Presenter";
+type Props = { searchParams: Promise<{ id?: string }> };
 
-/** Full-screen audience view. `?slide=N` starts at slide N. */
-export default function PresentPage() {
-  return <LocalDeckGate dark>{(deck) => <Presenter key={deck.id} deck={deck} />}</LocalDeckGate>;
+/** Full-screen audience view. `?slide=N` starts at slide N; `?id=` opens a deck from your account. */
+export default async function PresentPage({ searchParams }: Props) {
+  const { id } = await searchParams;
+  return <PresentRoute id={typeof id === "string" && id ? id : undefined} />;
 }
