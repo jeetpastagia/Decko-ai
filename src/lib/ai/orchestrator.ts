@@ -4,7 +4,7 @@
  * The model chooses layouts and words; code builds all geometry.
  */
 import { z } from "zod";
-import { AIOutline, AISlide, AISlides, Outline, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
+import { AIOutline, AISlide, AISlides, Outline, slideRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { buildSlide } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
@@ -38,8 +38,27 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
 }
 
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number): Promise<Outline> {
-  const raw = await callValidated(provider, { task: "outline", system: outlineSystemPrompt, user: request, timeoutMs }, AIOutline);
-  const slides: OutlineSlide[] = raw.slides.slice(0, request.slideCount).map((slide) => ({
+  const range = slideRange(request);
+  const raw = await callValidated(
+    provider,
+    {
+      task: "outline",
+      system: outlineSystemPrompt,
+      user: {
+        topic: request.topic,
+        audience: request.audience,
+        tone: request.tone,
+        language: request.language,
+        slideCountRange: range,
+        ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {})
+      },
+      timeoutMs
+    },
+    AIOutline,
+    // The model is held to the range by the response schema itself.
+    AIOutline.extend({ slides: AIOutline.shape.slides.min(range.min).max(range.max) })
+  );
+  const slides: OutlineSlide[] = raw.slides.slice(0, range.max).map((slide) => ({
     title: clip(slide.title, 120) ?? "Untitled",
     purpose: clip(slide.purpose, 240) ?? "",
     keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 160)).filter((p): p is string => Boolean(p)).slice(0, 6)

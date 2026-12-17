@@ -10,10 +10,40 @@ export const GenerationRequest = z.object({
   audience: z.string().trim().max(100).default("General audience"),
   tone: z.string().trim().max(60).default("Clear and professional"),
   language: z.string().trim().min(2).max(40).default("English"),
+  /**
+   * How the deck length is chosen:
+   * - "auto": the AI picks what the topic needs (AUTO_RANGE)
+   * - "duration": derived from talk length in minutes
+   * - "exact": exactly slideCount
+   */
+  lengthMode: z.enum(["auto", "duration", "exact"]).default("exact"),
   slideCount: z.number().int().min(MIN_SLIDES).max(MAX_SLIDES).default(7),
+  durationMinutes: z.number().int().min(1).max(120).default(10),
   themeId: z.string().max(64).optional()
 });
 export type GenerationRequest = z.infer<typeof GenerationRequest>;
+
+export const AUTO_RANGE = { min: 5, max: 10 } as const;
+export const DURATION_PRESETS = [5, 10, 15, 20, 30] as const;
+
+const clampSlides = (n: number) => Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, n));
+
+/**
+ * Slide range for a request. Talk length uses roughly 1–2 minutes per slide,
+ * capped at MAX_SLIDES (free-plan limit).
+ */
+export function slideRange(request: Pick<GenerationRequest, "lengthMode" | "slideCount" | "durationMinutes">): { min: number; max: number } {
+  switch (request.lengthMode) {
+    case "exact":
+      return { min: request.slideCount, max: request.slideCount };
+    case "duration": {
+      const min = clampSlides(Math.round(request.durationMinutes * 0.45) + 2);
+      return { min, max: clampSlides(min + 2) };
+    }
+    case "auto":
+      return { ...AUTO_RANGE };
+  }
+}
 
 export const OutlineSlide = z.object({
   title: z.string().trim().min(1).max(120),

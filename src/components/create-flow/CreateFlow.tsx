@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
-import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
+import { type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
+import { SlideLengthPicker } from "./SlideLengthPicker";
 
 type Step = "details" | "outline";
 type Busy = null | "outline" | "slides";
@@ -39,7 +40,9 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     audience: "General audience",
     tone: tones[0],
     language: "English",
+    lengthMode: "auto",
     slideCount: 7,
+    durationMinutes: 10,
     themeId: defaultThemeId
   });
   const [outline, setOutline] = useState<Outline | null>(null);
@@ -82,7 +85,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   async function makeSlides() {
     if (!outline) return;
     const cleaned = cleanOutline(outline);
-    const deck = await run("slides", (signal) => requestDeck({ ...form, slideCount: cleaned.slides.length }, cleaned, signal));
+    const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: cleaned.slides.length }, cleaned, signal));
     if (deck) {
       if (!saveLocalDeck(deck)) {
         setError(new GenerationClientError("Your deck was created but couldn't be saved in this browser (storage full or blocked).", "STORAGE", false));
@@ -110,7 +113,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
 
       <section className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm" aria-busy={busy !== null}>
         {step === "details" && (
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
+          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
             <label className="block">
               <span className={label}>WHAT IS YOUR PRESENTATION ABOUT?</span>
               <textarea className={`${field} min-h-[110px] resize-y`} value={form.topic} maxLength={1000} autoFocus onChange={(e) => set("topic", e.target.value)} placeholder="e.g. How AI is changing education — benefits, risks and what teachers can do" />
@@ -121,10 +124,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
                 <select className={field} value={form.tone} onChange={(e) => set("tone", e.target.value)}>{tones.map((t) => <option key={t}>{t}</option>)}</select>
               </label>
               <label className="block"><span className={label}>LANGUAGE</span><input className={field} value={form.language} maxLength={40} onChange={(e) => set("language", e.target.value)} /></label>
-              <label className="block"><span className={label}>NUMBER OF SLIDES: {form.slideCount}</span>
-                <input type="range" className="mt-2 w-full accent-[#6a4ee6]" min={MIN_SLIDES} max={MAX_SLIDES} value={form.slideCount} onChange={(e) => set("slideCount", Number(e.target.value))} />
-              </label>
             </div>
+            <SlideLengthPicker value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
             <fieldset className="m-0 border-0 p-0">
               <legend className={label}>THEME</legend>
               <div className="flex flex-wrap gap-2">
