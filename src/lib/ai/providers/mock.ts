@@ -29,6 +29,16 @@ function defaultResponder(input: StructuredRequest): unknown {
       }))
     };
   }
+  if (input.task === "slide_regenerate") {
+    const r = input.user as { current: { title: string; bullets?: string[] }; instruction?: string };
+    return {
+      slide: {
+        layoutId: "bullets",
+        content: { title: `${r.current.title} (rewritten)`, bullets: r.current.bullets ?? ["Sample point"] },
+        speakerNotes: `Mock rewrite. Instruction: ${r.instruction || "none"}.`
+      }
+    };
+  }
   const layouts = ["title", "bullets", "two-column", "stat", "quote", "closing"];
   return {
     slides: (user.writeSlides ?? []).map((slide) => ({

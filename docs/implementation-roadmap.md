@@ -6,7 +6,7 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 |---|---|---|---|
 | 1 | Foundation: schema, themes, layouts, renderer, tests | Demo deck renders in 8 themes | ✅ |
 | 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
-| 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ⬜ |
+| 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
 | 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ⬜ |
 | 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ⬜ |
 | 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ⬜ |
@@ -35,7 +35,18 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Live test with Gemini: 7-slide deck ≈ 7 s outline + 2–8 s slides.
 - Tests: 49 unit tests (adds orchestrator, guards, rate limit, API routes with mock provider).
 
+## Sprint 3 — done (2026-12-18)
+- `/editor`: slide rail (thumbnails, drag or buttons to reorder, duplicate, delete, add by layout), canvas (select, drag to move, corner-resize, double-click/Enter to edit text in place, arrow-key nudge, Delete), properties panel (text: content, size, weight, font, list, alignment, colour token; shapes: type, fill, border/line; X/Y/W/H; bring forward/send backward), speaker notes, deck title, theme, insert text/rectangle/ellipse/line/arrow.
+- Undo/redo (buttons + Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y), typing and dragging merged into single steps, 100-step limit.
+- Autosave to this browser (600 ms debounce) with Saving / Saved / Not saved + Retry states; save-on-leave.
+- Change a slide's layout while keeping its text and notes.
+- AI "Rewrite this slide" with an optional instruction — only that slide changes; undoable. `POST /api/generations/slide`.
+- Typed operations in `src/features/editing/operations.ts` (pure, ID-checked, bounds-normalised) — the same ops will back the server API (Sprint 5) and AI chat edits (P1).
+- After generating, the create flow now opens the editor.
+- Tests: 85 (adds operations, history, slideToContent, editor UI via Testing Library, regenerate API).
+
 ### Known issues
-- Vitest occasionally fails every file with `Cannot read properties of undefined (reading 'config')` (a second copy of Vitest gets loaded). It is intermittent and not caused by app code; re-running `npm test` passes. Root cause not found yet.
+- Vitest occasionally fails every file with `Cannot read properties of undefined (reading 'config')` / "Vitest failed to find the runner" (the test file gets a second, uninitialised copy of Vitest). Intermittent, seen right after bursts of file changes; never reproducible on demand; not caused by app code. `npm run check` uses `test:ci`, which re-runs once — a genuinely failing test still fails both runs. Root cause not found yet.
 - Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
+- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not covered by automated tests (jsdom has no layout) — verified manually only.
 - Generation is synchronous (one request per step). Fine for ≤12 slides; a DB-backed job table comes with Supabase in Sprint 5 (ADR-006).

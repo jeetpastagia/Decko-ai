@@ -162,3 +162,65 @@ export function buildSlide(
   const parsed = SlideContent.parse(content);
   return { id: makeId(), layoutId, elements: layouts[layoutId].build(parsed, makeId), ...extras };
 }
+
+/**
+ * Best-effort inverse of `build`: recover structured content from a slide's text
+ * elements so a slide can switch layouts or be regenerated without losing text.
+ * Elements are read in their layout order; user-added extra text boxes are kept
+ * as extra bullets so nothing silently disappears.
+ */
+export function slideToContent(slide: Slide): SlideContent {
+  const texts = slide.elements.filter((e): e is TextElement => e.type === "text" && e.content.trim() !== "");
+  const lines = (value: string) => value.split("\n").map((l) => l.trim()).filter(Boolean);
+  const content: SlideContent = { title: "" };
+  const bodies: TextElement[] = [];
+  const subtitles: TextElement[] = [];
+
+  for (const el of texts) {
+    if (el.role === "title" && !content.title) content.title = el.content.trim();
+    else if (el.role === "label" && !content.eyebrow && el.content.trim().length <= 60 && el.content.trim() !== "\u201C") content.eyebrow = el.content.trim();
+    else if (el.role === "subtitle") subtitles.push(el);
+    else if (el.role === "body") bodies.push(el);
+    else if (el.role === "caption") content.attribution = el.content.replace(/^\u2014\s*/, "").trim();
+  }
+
+  switch (slide.layoutId) {
+    case "two-column":
+      content.leftHeading = subtitles[0]?.content.trim();
+      content.rightHeading = subtitles[1]?.content.trim();
+      content.leftBullets = bodies[0] ? lines(bodies[0].content) : undefined;
+      content.rightBullets = bodies[1] ? lines(bodies[1].content) : undefined;
+      content.bullets = [...(content.leftBullets ?? []), ...(content.rightBullets ?? [])];
+      break;
+    case "stat": {
+      // stat layout: big number is the "title" role, headline is a subtitle
+      content.stat = content.title;
+      content.title = subtitles[0]?.content.trim() || content.title;
+      content.subtitle = bodies[0]?.content.trim();
+      break;
+    }
+    default:
+      content.subtitle = subtitles[0]?.content.trim();
+      content.bullets = bodies.flatMap((b) => lines(b.content));
+  }
+
+  if (!content.title) content.title = content.subtitle ?? content.bullets?.[0] ?? "Untitled slide";
+  // Respect content budgets so the result always passes SlideContent validation.
+  const cut = (v: string | undefined, max: number) => (v === undefined ? undefined : v.slice(0, max).trim() || undefined);
+  const list = (v: string[] | undefined, items: number, max: number) => {
+    const out = (v ?? []).map((x) => x.slice(0, max).trim()).filter(Boolean).slice(0, items);
+    return out.length ? out : undefined;
+  };
+  return {
+    eyebrow: cut(content.eyebrow, 60),
+    title: cut(content.title, 120) ?? "Untitled slide",
+    subtitle: cut(content.subtitle, 240),
+    bullets: list(content.bullets, 6, 160),
+    leftHeading: cut(content.leftHeading, 60),
+    leftBullets: list(content.leftBullets, 5, 120),
+    rightHeading: cut(content.rightHeading, 60),
+    rightBullets: list(content.rightBullets, 5, 120),
+    stat: cut(content.stat, 16),
+    attribution: cut(content.attribution, 120)
+  };
+}

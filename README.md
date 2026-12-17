@@ -4,7 +4,7 @@ AI-powered presentation platform: turn an idea into an editable, beautiful deck.
 
 ## Status
 
-Sprints 1–2 of 6 are done: slide schema, 8 themes, 7 layouts, live renderer, and AI deck generation with Google Gemini (prompt → editable outline → slides). Editing, export and accounts come in later sprints.
+Sprints 1–3 of 6 are done: slide schema, 8 themes, 7 layouts, AI deck generation with Google Gemini (prompt → editable outline → slides), and a full slide editor with undo/redo, autosave and AI slide rewrite. Presenting/export and accounts come next.
 
 Setup: copy `.env.example` to `.env.local` and add a Gemini API key (or set `AI_PROVIDER=mock`). See `docs/implementation-roadmap.md`.
 

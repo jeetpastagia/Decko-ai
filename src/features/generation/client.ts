@@ -1,6 +1,7 @@
 /** Browser-side calls to the generation API, with friendly error handling. */
-import type { PresentationDocument } from "@/slide-engine/schema";
-import type { GenerationRequest, Outline } from "./schemas";
+import type { PresentationDocument, Slide } from "@/slide-engine/schema";
+import type { z } from "zod";
+import type { GenerationRequest, Outline, RegenerateSlideRequest as RegenerateSlideRequestSchema } from "./schemas";
 
 export class GenerationClientError extends Error {
   constructor(message: string, public readonly code: string, public readonly retryable: boolean) {
@@ -31,3 +32,6 @@ export const requestOutline = (request: GenerationRequest, signal?: AbortSignal)
 
 export const requestDeck = (request: GenerationRequest, outline: Outline, signal?: AbortSignal) =>
   post<{ deck: PresentationDocument }>("/api/generations/slides", { request, outline }, signal).then((r) => r.deck);
+
+export const requestSlideRegeneration = (body: z.input<typeof RegenerateSlideRequestSchema>, signal?: AbortSignal) =>
+  post<{ slide: Slide }>("/api/generations/slide", body, signal).then((r) => r.slide);

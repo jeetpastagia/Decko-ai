@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
-import { saveLocalDeck } from "@/features/presentations/local-store";
+import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 
@@ -88,7 +88,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         setError(new GenerationClientError("Your deck was created but couldn't be saved in this browser (storage full or blocked).", "STORAGE", false));
         return;
       }
-      router.push("/deck");
+      saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
+      router.push("/editor");
     }
   }
 

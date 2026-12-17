@@ -185,6 +185,23 @@ describe("API routes", () => {
     expect(parsePresentation(deck).success).toBe(true);
   });
 
+  it("regenerates a single slide with the mock provider", async () => {
+    vi.stubEnv("AI_PROVIDER", "mock");
+    const { POST } = await import("@/app/api/generations/slide/route");
+    const res = await POST(post({ context: { topic: "Water" }, deckTitle: "Water", storyline: ["A", "B", "C"], index: 1, current: { title: "B", bullets: ["x"] }, instruction: "shorter" }));
+    expect(res.status).toBe(200);
+    const { slide } = await res.json();
+    expect(slide.layoutId).toBe("bullets");
+    expect(slide.speakerNotes).toContain("shorter");
+  });
+
+  it("rejects a regenerate index outside the storyline", async () => {
+    vi.stubEnv("AI_PROVIDER", "mock");
+    const { POST } = await import("@/app/api/generations/slide/route");
+    const res = await POST(post({ context: {}, deckTitle: "x", storyline: ["A"], index: 3, current: { title: "A" } }));
+    expect(res.status).toBe(400);
+  });
+
   it("reports a missing API key as not configured (503), without details", async () => {
     vi.stubEnv("AI_PROVIDER", "gemini");
     vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "");

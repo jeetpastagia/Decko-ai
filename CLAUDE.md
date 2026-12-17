@@ -25,6 +25,7 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - No dead buttons: unbuilt features are disabled and labelled "Soon".
 - AI code lives in `src/lib/ai/` and is the only code that talks to model providers. Every model response is Zod-validated; correctness rules (no invented stats, slide order, layout positions, length budgets) are enforced in `fit-content.ts`/`orchestrator.ts`, not only in prompts. Bump `PROMPT_VERSION` when prompts change.
 - Never log prompt text, topics or deck content — metadata only (task, model, ms, tokens).
+- Every deck change goes through a typed `Operation` (`src/features/editing/operations.ts`) via the history reducer — never mutate a deck directly in components. New edit features = new operation + tests.
 
 ## Environment variables (`.env.local`, git-ignored)
 - `GOOGLE_GENERATIVE_AI_API_KEY` — required for real generation. `AI_PROVIDER=mock` works offline with sample content.
@@ -36,8 +37,9 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - `npm test` — Vitest unit tests (`tests/unit`)
 - `npm run typecheck`, `npm run lint`, `npm run build`
 - `npm run check` — all of the above; run before declaring a task done.
-- Known flaky: Vitest sometimes fails all files with "reading 'config'"; re-run `npm test` (see roadmap known issues).
+- Known flaky: Vitest sometimes fails all files with "reading 'config'" / "failed to find the runner"; `npm run check` retries once (`test:ci`). Don't treat that specific error as a code bug.
 
 ## Environment notes
+- GitHub: https://github.com/jeetpastagia/Decko-ai — one branch per sprint/feature (`feat/...`), merged into `main` when checks pass.
 - Windows; project lives at `C:\dev\decko-ai` (moved out of OneDrive on purpose — do not move it back).
 - Never commit `.env*` files. Do not add a Claude co-author line to commits.

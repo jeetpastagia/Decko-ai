@@ -1,0 +1,228 @@
+/**
+ * Typed editing operations (docs/blueprint/04_SLIDE_SCHEMA.md, "Editing operations").
+ * `applyOperation` is pure: it never mutates its input, verifies that every
+ * referenced ID exists in the document, and keeps elements inside the canvas.
+ * The same operations will later be sent to the server (Sprint 5) and proposed
+ * by AI chat editing (P1), so they must stay serialisable.
+ */
+import { buildSlide, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
+import { newId } from "@/slide-engine/ids";
+import { normalizeElement } from "@/slide-engine/schema/normalize";
+import type { ColorToken, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement, TextStyle } from "@/slide-engine/schema";
+
+export const MAX_SLIDES = 100;
+
+export type Operation =
+  | { type: "rename_deck"; title: string }
+  | { type: "change_theme"; themeId: string }
+  | { type: "update_text"; slideId: string; elementId: string; content: string }
+  | { type: "update_text_style"; slideId: string; elementId: string; style: Partial<TextStyle> }
+  | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth">> }
+  | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
+  | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
+  | { type: "add_element"; slideId: string; element: SlideElement }
+  | { type: "delete_element"; slideId: string; elementId: string }
+  | { type: "reorder_element"; slideId: string; elementId: string; direction: "forward" | "backward" }
+  | { type: "insert_slide"; index: number; layoutId: LayoutId; content?: SlideContent }
+  | { type: "duplicate_slide"; slideId: string }
+  | { type: "delete_slide"; slideId: string }
+  | { type: "reorder_slide"; slideId: string; targetIndex: number }
+  | { type: "change_layout"; slideId: string; layoutId: LayoutId }
+  | { type: "replace_slide"; slideId: string; slide: Slide }
+  | { type: "update_notes"; slideId: string; speakerNotes: string };
+
+export class OperationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OperationError";
+  }
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+function findSlideIndex(doc: PresentationDocument, slideId: string) {
+  const index = doc.slides.findIndex((s) => s.id === slideId);
+  if (index === -1) throw new OperationError(`Slide ${slideId} not found`);
+  return index;
+}
+
+function withSlide(doc: PresentationDocument, slideId: string, update: (slide: Slide) => Slide): PresentationDocument {
+  const index = findSlideIndex(doc, slideId);
+  const slides = [...doc.slides];
+  slides[index] = update(doc.slides[index]);
+  return { ...doc, slides };
+}
+
+function withElement(doc: PresentationDocument, slideId: string, elementId: string, update: (el: SlideElement) => SlideElement) {
+  return withSlide(doc, slideId, (slide) => {
+    const i = slide.elements.findIndex((e) => e.id === elementId);
+    if (i === -1) throw new OperationError(`Element ${elementId} not found on slide ${slideId}`);
+    const elements = [...slide.elements];
+    elements[i] = update(slide.elements[i]);
+    return { ...slide, elements };
+  });
+}
+
+function asText(el: SlideElement): TextElement {
+  if (el.type !== "text") throw new OperationError(`Element ${el.id} is not a text element`);
+  return el;
+}
+
+/** Fresh IDs for a copied slide so duplicates never share element IDs. */
+function cloneSlide(slide: Slide): Slide {
+  return { ...structuredClone(slide), id: newId("sl"), elements: slide.elements.map((e) => ({ ...structuredClone(e), id: newId("el") })) };
+}
+
+function applyInner(doc: PresentationDocument, op: Operation): PresentationDocument {
+  switch (op.type) {
+    case "rename_deck":
+      return { ...doc, title: op.title.slice(0, 200) || "Untitled presentation" };
+
+    case "change_theme":
+      return { ...doc, themeId: op.themeId };
+
+    case "update_text":
+      return withElement(doc, op.slideId, op.elementId, (el) => ({ ...asText(el), content: op.content.slice(0, 5000) }));
+
+    case "update_text_style":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        const text = asText(el);
+        const style = { ...text.style, ...op.style };
+        style.fontSize = clamp(style.fontSize, 8, 200);
+        return { ...text, style };
+      });
+
+    case "update_shape":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.type !== "shape") throw new OperationError(`Element ${el.id} is not a shape`);
+        return { ...el, ...op.patch };
+      });
+
+    case "move_element":
+      return withElement(doc, op.slideId, op.elementId, (el) => (el.locked ? el : normalizeElement({ ...el, x: op.x, y: op.y })));
+
+    case "resize_element":
+      return withElement(doc, op.slideId, op.elementId, (el) => (el.locked ? el : normalizeElement({ ...el, width: op.width, height: op.height })));
+
+    case "add_element":
+      return withSlide(doc, op.slideId, (slide) => {
+        if (slide.elements.some((e) => e.id === op.element.id)) throw new OperationError(`Element ${op.element.id} already exists`);
+        if (slide.elements.length >= 100) throw new OperationError("A slide can hold at most 100 elements");
+        return { ...slide, elements: [...slide.elements, normalizeElement(op.element)] };
+      });
+
+    case "delete_element":
+      return withSlide(doc, op.slideId, (slide) => {
+        if (!slide.elements.some((e) => e.id === op.elementId)) throw new OperationError(`Element ${op.elementId} not found`);
+        return { ...slide, elements: slide.elements.filter((e) => e.id !== op.elementId) };
+      });
+
+    case "reorder_element": {
+      const current = doc.slides[findSlideIndex(doc, op.slideId)];
+      const at = current.elements.findIndex((e) => e.id === op.elementId);
+      if (at === -1) throw new OperationError(`Element ${op.elementId} not found`);
+      const to = op.direction === "forward" ? at + 1 : at - 1;
+      if (to < 0 || to >= current.elements.length) return doc; // already at the edge: no-op
+      return withSlide(doc, op.slideId, (slide) => {
+        const i = at;
+        const target = to;
+        const elements = [...slide.elements];
+        [elements[i], elements[target]] = [elements[target], elements[i]];
+        // Paint order follows array order; drop explicit zIndex so it can't fight it.
+        return {
+          ...slide,
+          elements: elements.map((e) => {
+            const copy = { ...e };
+            delete copy.zIndex;
+            return copy;
+          })
+        };
+      });
+    }
+
+    case "insert_slide": {
+      if (doc.slides.length >= MAX_SLIDES) throw new OperationError(`A deck can have at most ${MAX_SLIDES} slides`);
+      const slide = buildSlide(op.layoutId, op.content ?? { title: "New slide" }, () => newId("el"));
+      slide.id = newId("sl");
+      const slides = [...doc.slides];
+      slides.splice(clamp(op.index, 0, slides.length), 0, slide);
+      return { ...doc, slides };
+    }
+
+    case "duplicate_slide": {
+      if (doc.slides.length >= MAX_SLIDES) throw new OperationError(`A deck can have at most ${MAX_SLIDES} slides`);
+      const index = findSlideIndex(doc, op.slideId);
+      const slides = [...doc.slides];
+      slides.splice(index + 1, 0, cloneSlide(doc.slides[index]));
+      return { ...doc, slides };
+    }
+
+    case "delete_slide": {
+      findSlideIndex(doc, op.slideId);
+      if (doc.slides.length <= 1) throw new OperationError("A deck needs at least one slide");
+      return { ...doc, slides: doc.slides.filter((s) => s.id !== op.slideId) };
+    }
+
+    case "reorder_slide": {
+      const from = findSlideIndex(doc, op.slideId);
+      const to = clamp(Math.round(op.targetIndex), 0, doc.slides.length - 1);
+      if (from === to) return doc;
+      const slides = [...doc.slides];
+      const [moved] = slides.splice(from, 1);
+      slides.splice(to, 0, moved);
+      return { ...doc, slides };
+    }
+
+    case "change_layout":
+      return withSlide(doc, op.slideId, (slide) => {
+        if (slide.layoutId === op.layoutId) return slide;
+        const rebuilt = buildSlide(op.layoutId, slideToContent(slide), () => newId("el"));
+        // Keep identity, notes and sources; only geometry/text boxes change.
+        return { ...rebuilt, id: slide.id, speakerNotes: slide.speakerNotes, sources: slide.sources };
+      });
+
+    case "replace_slide":
+      return withSlide(doc, op.slideId, () => ({ ...op.slide, id: op.slideId, elements: op.slide.elements.map(normalizeElement) }));
+
+    case "update_notes":
+      return withSlide(doc, op.slideId, (slide) => ({ ...slide, speakerNotes: op.speakerNotes.slice(0, 10000) }));
+  }
+}
+
+export function applyOperation(doc: PresentationDocument, op: Operation): PresentationDocument {
+  const next = applyInner(doc, op);
+  return next === doc ? doc : { ...next, updatedAt: new Date().toISOString() };
+}
+
+// --- Element factories for the editor toolbar ---------------------------------
+
+export function newTextElement(overrides: Partial<TextElement> = {}): TextElement {
+  return {
+    id: newId("el"),
+    type: "text",
+    role: "body",
+    content: "New text",
+    x: 30,
+    y: 40,
+    width: 40,
+    height: 14,
+    style: { fontFamilyToken: "body", fontSize: 24, fontWeight: 400, colorToken: "text", align: "left", verticalAlign: "top", lineHeight: 1.35 },
+    ...overrides
+  };
+}
+
+export function newShapeElement(shape: ShapeElement["shape"], fillToken: ColorToken = "accent"): ShapeElement {
+  const line = shape === "line" || shape === "arrow";
+  return {
+    id: newId("el"),
+    type: "shape",
+    shape,
+    x: 35,
+    y: line ? 48 : 30,
+    width: 30,
+    height: line ? 4 : 40,
+    fillToken: line ? undefined : fillToken,
+    strokeToken: line ? fillToken : undefined,
+    strokeWidth: line ? 3 : undefined
+  };
+}
