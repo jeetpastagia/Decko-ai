@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, Download, Keyboard, Loader2, Minus, Play, Redo2, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, Keyboard, Loader2, Minus, Play, Redo2, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newShapeElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
@@ -10,6 +10,7 @@ import { saveLocalDeck } from "@/features/presentations/local-store";
 import { getTheme, themes } from "@/slide-engine/themes";
 import type { PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
 import { EditorCanvas } from "./EditorCanvas";
+import { ExportMenu } from "./ExportMenu";
 import { HealthPanel } from "./HealthPanel";
 import { OverflowProbe } from "./OverflowProbe";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -187,8 +188,9 @@ export function Editor({ initialDeck }: { initialDeck: PresentationDocument }) {
         </span>
 
         <button type="button" className={toolButton} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" onClick={() => setShowShortcuts(true)}><Keyboard size={15} /></button>
-        <button type="button" disabled title="Presenter mode arrives in Sprint 4" className="flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2.5 py-1.5 text-[12px] opacity-50"><Play size={13} /> Present <span className="soon">Soon</span></button>
-        <button type="button" disabled title="PPTX/PDF export arrives in Sprint 4" className="flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2.5 py-1.5 text-[12px] opacity-50"><Download size={13} /> Export <span className="soon">Soon</span></button>
+        <a href={`/present?slide=${index + 1}`} onClick={() => saveLocalDeck(doc)} title="Present from this slide (opens full screen view)"
+          className="flex items-center gap-1 rounded-md border-0 bg-[#6246dc] px-3 py-1.5 text-[12px] font-semibold text-white no-underline hover:bg-[#5236c8]"><Play size={13} /> Present</a>
+        <ExportMenu doc={doc} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")} />
       </header>
 
       {history.error && (

@@ -62,7 +62,23 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - One-click fixes: shrink text to fit (estimated from the overflow ratio, since text area grows with size²) and remove empty boxes.
 **Consequences:** The same checks can gate export in Sprint 4 ("3 slides have text that doesn't fit — export anyway?").
 
-## Open decisions
-- ADR-004 PDF export path (browser print vs. LibreOffice vs. server PDF lib) — decide in Sprint 4 after fidelity tests.
+## ADR-004 — PDF export via the browser's print (2026-12-18)
+**Context:** The options were browser print, LibreOffice converting the PPTX, or a server-side PDF library/headless browser.
+**Decision:** A `/print` view renders every slide with the same `SlideRenderer` at 13.333×7.5 in pages (`@page`, `print-color-adjust: exact`). The browser saves it as PDF.
+- Pixel-identical to the editor, with selectable text and embedded fonts.
+- No server cost, and deck content never leaves the browser.
+**Consequences:**
+- It takes one extra click ("Save as PDF").
+- If one-click download becomes important, run the same `/print` page in headless Chromium on the server (`page.pdf`, verified to produce correct pages).
+
+## ADR-017 — PowerPoint export in the browser with pptxgenjs (2026-12-18)
+**Decision:**
+- Exporting runs in two steps: `planDeck` (pure: inches, points, font names, bullet codes, shape types) then `buildPptx` (pptxgenjs, loaded with a dynamic import).
+- Text boxes have zero inset so positions match the editor.
+- Lists use native PowerPoint bullets and numbering, so they stay editable.
+- Lines are horizontal through their box's centre, as in the renderer.
+**Consequences:** The limitations are listed in the roadmap (Sprint 4). Charts, images and diagrams export as labelled placeholders until they exist in the editor.
+
+
 - ADR-006 Long-running jobs — Sprint 2 uses synchronous requests (outline ≈ 2–7 s, slides in parallel batches ≈ 2–8 s). Move to a DB job table + polling with Supabase in Sprint 5.
 - ADR-008 Free-plan usage limits — Sprint 6.

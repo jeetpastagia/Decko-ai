@@ -7,7 +7,7 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 | 1 | Foundation: schema, themes, layouts, renderer, tests | Demo deck renders in 8 themes | ✅ |
 | 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
 | 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
-| 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ⬜ |
+| 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ✅ |
 | 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ⬜ |
 | 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ⬜ |
 
@@ -74,7 +74,36 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Verified in Chromium with Playwright: markers, fonts, snapping guides, copy/paste, overflow detected then fixed by "Shrink text to fit", shortcuts dialog. No console errors.
 - Tests: 121.
 
-### Known issues
+## Sprint 4 — done (2026-12-18)
+- **Presenter mode** (`/present`): full-screen audience view of the deck.
+  - Next slide: → / Space / click. Previous: ←. Home and End jump to the first and last slide.
+  - B: black screen. F: full screen. Esc: exit.
+  - The cursor and controls hide when the mouse is idle; there's an end screen after the last slide.
+  - "Present" in the editor starts from the current slide (`?slide=N`).
+- **Speaker view** (`/present/notes`, press S): current and next slide, speaker notes (resizable text), a timer you can pause and reset, the clock, and a black-screen toggle.
+  - Synced with the audience window both ways over BroadcastChannel (same browser; no server needed).
+- **PowerPoint export** (pptxgenjs, in the browser, loaded only when exporting).
+  - Native, editable text boxes and shapes, and real PowerPoint bullets and numbering.
+  - Theme and custom fonts, colours, speaker notes, stacking order.
+  - The mapping is a pure, unit-tested "plan" step (`features/export/pptx.ts`).
+- **PDF export** (`/print`): the browser's "Save as PDF" on a print view, using the same renderer as the editor (ADR-004).
+- The Export menu warns when the health check found problems ("Export anyway" / "Review issues").
+- Security: pptxgenjs 4.0.1 pulls in `image-size` 1.x, which has a high-severity advisory. pptxgenjs never actually loads it (verified), but we pin the fixed 2.x with npm `overrides`; `npm audit` is clean.
+  - It also depends on an empty npm package called `https`, which was inspected: package.json only, no code or install scripts.
+- Verified in Chromium:
+  - Present → speaker window sync in both directions.
+  - The downloaded .pptx, read back with python-pptx: 13.333×7.5 in, fonts, sizes, positions, ✓ bullets, notes.
+  - The PDF: 5 pages of 13.333×7.5 in, backgrounds kept, selectable text.
+- Tests: 138.
+
+**Export limitations (documented, acceptable for MVP)**
+- PowerPoint can't colour bullet markers separately, so "accent markers" use the text colour there.
+- PowerPoint has only regular and bold, so weights 300–500 become regular and 600–900 become bold.
+- Line spacing is converted approximately (PowerPoint's single spacing ≈ 1.2× font size).
+- Extra fonts (e.g. Poppins) look right only if the font is installed on the viewer's computer. Otherwise PowerPoint substitutes one. The PDF always embeds fonts.
+- PDF export needs the user to pick "Save as PDF" in the print window. A one-click server-generated PDF can come later.
+
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — becomes a proper E2E test in Sprint 6.
