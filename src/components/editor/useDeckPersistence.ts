@@ -74,11 +74,11 @@ export function useDeckPersistence(doc: PresentationDocument, target: SaveTarget
     }
   }, [kind, cloudId]);
 
-  // Debounced autosave after each change.
-  const firstRender = useRef(true);
+  // Debounced autosave after each change. Comparing with the last saved state
+  // (not "skip the first run") stays correct when React runs effects twice in dev.
   useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; return; }
     if (blockedRef.current) return;
+    if (doc === savedDocRef.current) { setState("saved"); return; } // e.g. undo back to the saved state
     setState("saving");
     timerRef.current = window.setTimeout(() => void saveNow(), kind === "local" ? LOCAL_DELAY_MS : CLOUD_DELAY_MS);
     return () => window.clearTimeout(timerRef.current);

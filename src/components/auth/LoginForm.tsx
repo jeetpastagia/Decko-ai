@@ -16,7 +16,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = fal
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(linkError ? "That link has expired or was already used. Please try again." : null);
+  const [error, setError] = useState<string | null>(linkError ? "We couldn't sign you in from that link — it may have expired, or it was opened in a different browser. If you just confirmed your email, it worked: simply sign in below." : null);
   const [sent, setSent] = useState<null | "confirm" | "reset">(null);
   const supabase = getBrowserSupabase();
   const target = safeNext(next);

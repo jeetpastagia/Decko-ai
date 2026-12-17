@@ -123,7 +123,13 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Without Supabase settings the app runs exactly as before (browser-only mode); verified in Chromium.
 - The Supabase secret / service-role key is **not** used anywhere. Everything runs as the signed-in user under RLS.
 - Tests: 161, including an in-memory Supabase stand-in (`tests/helpers/fake-supabase.ts`) that enforces ownership like RLS.
-- **To finish:** follow `docs/supabase-setup.md` (about 15 minutes), then do a live check of sign-up, save, reopen, conflict and restore.
+- **Live check (2026-12-18), real Supabase project:**
+  - Setup verified: correct publishable key; email sign-in on; all tables exist; RLS blocks anonymous reads and writes (insert rejected with 42501).
+  - Passed: moving a browser deck into the account; the two-tab conflict warning; "Load the latest version"; presenting from the account; the library; delete, confirmed gone on the server (404).
+  - Not yet confirmed live: "survives a reload" and "restore version". The test waited on text that also appears in the footer, so it reloaded before the save finished. The test now checks the server directly; re-run it next session (`live-accounts.cjs` in the scratchpad; the user signs in once in the test window).
+  - Found and fixed: right after opening a deck the status showed "Saving…" (React dev mode runs effects twice). Autosave now compares with the last saved state.
+- **Email:** Supabase's built-in email only delivers to the project's own team addresses (and only a few per hour), so the confirmation email never arrived. For development, "Confirm email" is turned OFF in Supabase. **Before launch (Sprint 6):** add a real email service (e.g. Resend SMTP) and turn "Confirm email" back ON.
+- **Next session:** re-run the live check → merge `feat/present-export` (Sprint 4) and `feat/accounts` (Sprint 5) → start Sprint 6.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.

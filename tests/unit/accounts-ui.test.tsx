@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDemoDeck } from "@/slide-engine/fixtures/demo-deck";
@@ -128,6 +129,28 @@ describe("Editor cloud autosave", () => {
     fireEvent.change(notes, { target: { value: "Third edit" } });
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
     expect(sent).toEqual([3, 4]);
+  });
+
+  it("doesn't save (or claim to) just because a deck was opened, even in React StrictMode", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = mockFetch(() => ({ status: 200, body: { revision: 2, updatedAt: new Date().toISOString() } }));
+    render(<StrictMode><Editor initialDeck={createDemoDeck()} target={{ kind: "cloud", id: A, revision: 1 }} /></StrictMode>);
+    expect(screen.getByText("Saved to your account")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText("Saving…")).not.toBeInTheDocument();
+  });
+
+  it("goes back to Saved when an edit is undone before it was sent", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = mockFetch(() => ({ status: 200, body: { revision: 2, updatedAt: new Date().toISOString() } }));
+    render(<Editor initialDeck={createDemoDeck()} target={{ kind: "cloud", id: A, revision: 1 }} />);
+    fireEvent.change(screen.getByLabelText(/Speaker notes/i), { target: { value: "Oops" } });
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByText("Saved to your account")).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("shows offline and retries when the connection returns", async () => {
