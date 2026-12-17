@@ -1,0 +1,113 @@
+import "server-only";
+import { AIError, type DeckoAIProvider, type StructuredRequest, type StructuredResult } from "../types";
+
+const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+const MAX_ATTEMPTS = 3;
+
+type GeminiOptions = { apiKey: string; model: string; thinkingLevel?: string };
+
+type GeminiResponse = {
+  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+  modelVersion?: string;
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+  error?: { code?: number; status?: string; message?: string };
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Google Gemini adapter using the REST API directly (no SDK dependency).
+ * The key is sent in a header, never in the URL, so it cannot leak into logs.
+ */
+export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOptions): DeckoAIProvider {
+  async function callOnce(input: StructuredRequest, deadline: number): Promise<StructuredResult> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
+
+    const body = {
+      systemInstruction: { parts: [{ text: input.system }] },
+      contents: [{ role: "user", parts: [{ text: JSON.stringify(input.user) }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseJsonSchema: input.schema,
+        temperature: 0.7,
+        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {})
+      }
+    };
+
+    let response: Response;
+    try {
+      response = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(remaining)
+      });
+    } catch (error) {
+      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+        throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", false);
+      }
+      throw new AIError("AI_UNAVAILABLE", "Could not reach the AI service.", true);
+    }
+
+    const json = (await response.json().catch(() => ({}))) as GeminiResponse;
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        throw new AIError("AI_RATE_LIMITED", "The AI service is busy or the free quota is used up. Please try again shortly.", true, 30);
+      }
+      if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
+        // Configuration problem (bad key/model). Log status only, never the key.
+        console.error(`[ai] gemini config error status=${response.status} apiStatus=${json.error?.status ?? "?"}`);
+        throw new AIError("AI_NOT_CONFIGURED", "The AI service is not configured correctly.", false);
+      }
+      throw new AIError("AI_UNAVAILABLE", "The AI service had a temporary problem.", response.status >= 500);
+    }
+
+    if (json.promptFeedback?.blockReason) {
+      throw new AIError("AI_BLOCKED", "The AI declined this request. Try rephrasing the topic.", false);
+    }
+    const candidate = json.candidates?.[0];
+    const text = candidate?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+    if (!text) {
+      const blocked = candidate?.finishReason === "SAFETY" || candidate?.finishReason === "PROHIBITED_CONTENT";
+      throw blocked
+        ? new AIError("AI_BLOCKED", "The AI declined this request. Try rephrasing the topic.", false)
+        : new AIError("AI_BAD_RESPONSE", "The AI returned an empty response.", true);
+    }
+
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new AIError("AI_BAD_RESPONSE", "The AI returned malformed data.", true);
+    }
+    return {
+      data,
+      provider: "gemini",
+      model: json.modelVersion ?? model,
+      usage: { inputTokens: json.usageMetadata?.promptTokenCount, outputTokens: json.usageMetadata?.candidatesTokenCount }
+    };
+  }
+
+  return {
+    id: "gemini",
+    getCapabilities: () => ({ structuredOutput: true, vision: true, toolCalling: true }),
+    async generateStructured(input) {
+      const deadline = Date.now() + input.timeoutMs;
+      let lastError: AIError | undefined;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        try {
+          return await callOnce(input, deadline);
+        } catch (error) {
+          lastError = error instanceof AIError ? error : new AIError("AI_UNAVAILABLE", "Unexpected AI error.", false);
+          // Quota errors won't clear in seconds; retry only short transient failures.
+          if (!lastError.retryable || lastError.code === "AI_RATE_LIMITED" || attempt === MAX_ATTEMPTS) break;
+          await sleep(800 * 2 ** (attempt - 1));
+        }
+      }
+      throw lastError!;
+    }
+  };
+}

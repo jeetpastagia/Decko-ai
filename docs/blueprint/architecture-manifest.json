@@ -1,0 +1,32 @@
+{
+  "product": "Decko AI",
+  "version": "1.0",
+  "artifact_type": "architecture_blueprint",
+  "status": "planning_documentation",
+  "documents": [
+    "README.md",
+    "01_PRODUCT_REQUIREMENTS.md",
+    "02_SYSTEM_ARCHITECTURE.md",
+    "03_REPOSITORY_STRUCTURE.md",
+    "04_SLIDE_SCHEMA.md",
+    "05_AI_PIPELINE.md",
+    "06_DATA_MODEL_AND_SECURITY.md",
+    "07_API_CONTRACTS.md",
+    "08_EXPORT_ENGINE.md",
+    "09_UI_UX_AND_DESIGN_SYSTEM.md",
+    "10_ROADMAP_AND_TEAM.md",
+    "11_TEST_STRATEGY.md",
+    "12_ENVIRONMENT_AND_DEPLOYMENT.md",
+    "13_RISKS_AND_DECISIONS.md",
+    "14_AI_CODING_WORKFLOW.md",
+    "15_GLOSSARY.md"
+  ],
+  "core_principles": [
+    "canonical versioned slide schema",
+    "schema-validated AI output",
+    "provider-independent AI adapter",
+    "editable native PowerPoint exports",
+    "secure-by-default data access",
+    "progressive feature delivery"
+  ]
+}

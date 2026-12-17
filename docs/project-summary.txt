@@ -1,0 +1,41 @@
+:rocket: Decko AI: Project Blueprint & Conversation Summary
+
+We're building Decko AI, an AI-powered web presentation platform with the goal of bringing the best presentation-creation capabilities into one easy-to-use product for everyone. The team is two developers using AI coding tools, and we want to start with a free-first approach.
+
+Project goals
+• Turn a topic, prompt, notes, or uploaded content into a polished presentation..
+• Help users create, edit, redesign, and present slides with less manual work..
+• Prioritize visual quality, ease of use, reliable exports, and a practical roadmap for a small team..
+
+Feature areas to plan for
+• AI presentation generation and slide-by-slide content planning.
+• Themes, layouts, typography, color palettes, and visual consistency.
+• Editable slide canvas, text and element editing, reordering, and regeneration.
+• Images and visual assets, charts, diagrams, tables, and data storytelling.
+• Rewrite, summarize, expand, translate, and adjust tone/audience/length.
+• Speaker notes, presenter-friendly content, and presentation mode.
+• Importing source material and exporting/sharing presentations.
+• Templates, autosave, project library, collaboration, and accessibility.
+• Usage limits, privacy/security, error handling, and a free-first product model.
+
+Architecture package
+The complete blueprint package covers product requirements, system architecture, repository structure, slide schema, AI pipeline, data model and security, API contracts, export engine, UI/UX design system, roadmap and team workflow, test strategy, environment/deployment, risks and decisions, AI coding workflow, and glossary.
+
+Recommended implementation approach
+1. Review the product requirements, architecture, and slide schema first..
+2. Build a small but complete MVP: prompt → outline → slide generation → editable preview → save → export..
+3. Keep slide content structured and separate from rendering so themes and exports remain consistent..
+4. Add more advanced features in stages, guided by tests and real user feedback..
+5. Use AI coding tools for small, reviewable tasks rather than asking them to build the entire app in one pass..
+
+Important scope note: This is a planning and architecture blueprint, not a claim that the application has already been implemented. We should validate tool/API pricing, free-tier limits, export fidelity, and security choices before committing to them.
+
+Files
+• Architecture ZIP: sandbox:/mnt/data/Decko_AI_Full_Architecture_Blueprint.zip.
+• Full architecture document: sandbox:/mnt/data/Decko_AI_Complete_Architecture.md.
+
+Those sandbox paths are local to ChatGPT and may not open from Slack. The files are available in this chat; if we want them as Slack attachments, they need to be uploaded to Slack separately.
+
+Next step: Use the architecture docs to agree on the MVP scope, divide ownership between the two developers, then implement the first end-to-end generation and export flow.
+
+Sent using @ChatGPT

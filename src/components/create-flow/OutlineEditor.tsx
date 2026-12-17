@@ -1,0 +1,69 @@
+"use client";
+
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { MAX_SLIDES, MIN_SLIDES, type Outline } from "@/features/generation/schemas";
+
+const input = "w-full rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
+
+/** Edit the AI outline before slides are written: titles, points, order, count. */
+export function OutlineEditor({ outline, onChange }: { outline: Outline; onChange: (outline: Outline) => void }) {
+  const slides = outline.slides;
+  const update = (index: number, patch: Partial<Outline["slides"][number]>) =>
+    onChange({ ...outline, slides: slides.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+  const move = (index: number, delta: number) => {
+    const next = [...slides];
+    const [item] = next.splice(index, 1);
+    next.splice(index + delta, 0, item);
+    onChange({ ...outline, slides: next });
+  };
+  const remove = (index: number) => onChange({ ...outline, slides: slides.filter((_, i) => i !== index) });
+  const add = () => onChange({ ...outline, slides: [...slides, { title: "New slide", purpose: "", keyPoints: [] }] });
+
+  return (
+    <div className="space-y-3">
+      <label className="block">
+        <span className="mb-1 block text-[11px] font-bold tracking-wide text-[#6e6c80]">DECK TITLE</span>
+        <input className={`${input} font-semibold`} value={outline.title} maxLength={120} onChange={(e) => onChange({ ...outline, title: e.target.value })} />
+      </label>
+      <ol className="m-0 list-none space-y-2.5 p-0" aria-label="Outline slides">
+        {slides.map((slide, i) => (
+          <li key={i} className="rounded-xl border border-[#ebe8f3] bg-[#fcfbfe] p-3">
+            <div className="flex items-start gap-2">
+              <span className="mt-2 w-6 shrink-0 text-center text-[12px] font-bold text-[#8c72ff]">{i + 1}</span>
+              <div className="min-w-0 flex-1 space-y-2">
+                <input aria-label={`Slide ${i + 1} title`} className={`${input} font-semibold`} value={slide.title} maxLength={120} onChange={(e) => update(i, { title: e.target.value })} />
+                <textarea
+                  aria-label={`Slide ${i + 1} key points, one per line`}
+                  className={`${input} min-h-[64px] resize-y`}
+                  value={slide.keyPoints.join("\n")}
+                  placeholder="Key points, one per line"
+                  onChange={(e) => update(i, { keyPoints: e.target.value.split("\n").slice(0, 6).map((p) => p.slice(0, 160)) })}
+                />
+              </div>
+              <div className="flex shrink-0 flex-col gap-1">
+                <button type="button" aria-label={`Move slide ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white disabled:opacity-30"><ArrowUp size={14} /></button>
+                <button type="button" aria-label={`Move slide ${i + 1} down`} disabled={i === slides.length - 1} onClick={() => move(i, 1)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white disabled:opacity-30"><ArrowDown size={14} /></button>
+                <button type="button" aria-label={`Delete slide ${i + 1}`} disabled={slides.length <= MIN_SLIDES} onClick={() => remove(i)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white text-[#b4324a] disabled:opacity-30"><Trash2 size={14} /></button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <button type="button" onClick={add} disabled={slides.length >= MAX_SLIDES} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfc6f5] bg-transparent px-3 py-2 text-[12px] font-semibold text-[#6246dc] disabled:opacity-40">
+        <Plus size={14} /> Add slide <span className="font-normal text-[#8a88a0]">({slides.length}/{MAX_SLIDES})</span>
+      </button>
+    </div>
+  );
+}
+
+/** Remove blank lines/titles before sending the outline to the server. */
+export function cleanOutline(outline: Outline): Outline {
+  return {
+    title: outline.title.trim() || "Untitled presentation",
+    slides: outline.slides.map((s) => ({
+      title: s.title.trim() || "Untitled slide",
+      purpose: s.purpose,
+      keyPoints: s.keyPoints.map((p) => p.trim()).filter(Boolean)
+    }))
+  };
+}

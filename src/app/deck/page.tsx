@@ -1,0 +1,41 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft, Plus } from "lucide-react";
+import { DeckPreview } from "@/components/slides/DeckPreview";
+import { saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
+
+/** Shows the most recent generated deck (stored in this browser until Sprint 5). */
+export default function DeckPage() {
+  const deck = useLocalDeck();
+
+  function changeTheme(themeId: string) {
+    if (!deck) return;
+    saveLocalDeck({ ...deck, themeId, updatedAt: new Date().toISOString() });
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f8f8fc]">
+      <div className="mx-auto max-w-[1080px] px-5 py-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6e6c80] no-underline hover:text-[#6246dc]"><ArrowLeft size={14} /> Home</Link>
+          <Link href="/create" className="generate-button no-underline"><Plus size={15} /> New presentation</Link>
+        </div>
+        {deck === undefined && <p role="status" className="text-[13px] text-[#6e6c80]">Loading your deck…</p>}
+        {deck === null && (
+          <section className="rounded-2xl border border-dashed border-[#d8d3ea] bg-white p-10 text-center">
+            <h1 className="m-0 font-[family-name:var(--font-manrope)] text-[20px] font-extrabold">No deck yet</h1>
+            <p className="text-[13px] text-[#6e6c80]">Create your first AI presentation and it will appear here.</p>
+            <Link href="/create" className="generate-button mx-auto mt-2 inline-flex no-underline">Create with AI</Link>
+          </section>
+        )}
+        {deck && (
+          <>
+            <DeckPreview deck={deck} badge="AI GENERATED" onThemeChange={changeTheme} />
+            <p className="mt-3 text-[11px] text-[#6e6c80]">Saved in this browser only. Editing, export and cloud saving arrive in the next sprints. AI-generated content may contain mistakes — review facts before presenting.</p>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

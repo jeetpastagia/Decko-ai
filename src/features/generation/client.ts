@@ -1,0 +1,33 @@
+/** Browser-side calls to the generation API, with friendly error handling. */
+import type { PresentationDocument } from "@/slide-engine/schema";
+import type { GenerationRequest, Outline } from "./schemas";
+
+export class GenerationClientError extends Error {
+  constructor(message: string, public readonly code: string, public readonly retryable: boolean) {
+    super(message);
+  }
+}
+
+async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw new GenerationClientError("Cancelled.", "CANCELLED", true);
+    throw new GenerationClientError("Network problem — check your connection and try again.", "NETWORK", true);
+  }
+  const json = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = json?.error;
+    const code = typeof error?.code === "string" ? error.code : "UNKNOWN";
+    const message = typeof error?.message === "string" ? error.message : "Something went wrong. Please try again.";
+    throw new GenerationClientError(message, code, code !== "AI_NOT_CONFIGURED" && code !== "INVALID_REQUEST");
+  }
+  return json as T;
+}
+
+export const requestOutline = (request: GenerationRequest, signal?: AbortSignal) =>
+  post<{ outline: Outline }>("/api/generations/outline", request, signal).then((r) => r.outline);
+
+export const requestDeck = (request: GenerationRequest, outline: Outline, signal?: AbortSignal) =>
+  post<{ deck: PresentationDocument }>("/api/generations/slides", { request, outline }, signal).then((r) => r.deck);

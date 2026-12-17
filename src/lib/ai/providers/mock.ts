@@ -1,0 +1,50 @@
+import type { DeckoAIProvider, StructuredRequest } from "../types";
+
+/**
+ * Deterministic fake provider for tests and offline development
+ * (AI_PROVIDER=mock). Its output is clearly marked as sample content.
+ */
+export function createMockProvider(
+  respond: (input: StructuredRequest) => unknown = defaultResponder
+): DeckoAIProvider {
+  return {
+    id: "mock",
+    getCapabilities: () => ({ structuredOutput: true, vision: false, toolCalling: false }),
+    async generateStructured(input) {
+      return { data: respond(input), provider: "mock", model: "mock-1" };
+    }
+  };
+}
+
+function defaultResponder(input: StructuredRequest): unknown {
+  const user = input.user as { topic?: string; slideCount?: number; writeSlides?: { slideNumber: number; isFirstSlide: boolean; isLastSlide: boolean; title: string; keyPoints: string[] }[] };
+  if (input.task === "outline") {
+    const count = user.slideCount ?? 5;
+    return {
+      title: `Sample deck: ${user.topic ?? "Topic"}`,
+      slides: Array.from({ length: count }, (_, i) => ({
+        title: i === 0 ? `About ${user.topic ?? "the topic"}` : `Sample point ${i}`,
+        purpose: "Sample content from the offline mock provider.",
+        keyPoints: ["First sample point", "Second sample point"]
+      }))
+    };
+  }
+  const layouts = ["title", "bullets", "two-column", "stat", "quote", "closing"];
+  return {
+    slides: (user.writeSlides ?? []).map((slide) => ({
+      layoutId: slide.isFirstSlide ? "title" : slide.isLastSlide ? "closing" : layouts[1 + ((slide.slideNumber - 2) % 4)],
+      content: {
+        title: slide.title,
+        subtitle: "Sample content (mock provider)",
+        bullets: slide.keyPoints,
+        leftHeading: "Option A",
+        leftBullets: slide.keyPoints,
+        rightHeading: "Option B",
+        rightBullets: slide.keyPoints,
+        stat: "42%", // only kept when "42" is in the topic/outline
+        attribution: "Mock provider"
+      },
+      speakerNotes: `Sample notes for "${slide.title}".`
+    }))
+  };
+}

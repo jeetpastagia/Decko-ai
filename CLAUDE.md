@@ -1,0 +1,43 @@
+# Decko AI — instructions for Claude Code
+
+AI presentation web app: prompt → outline → editable slides → present → PPTX/PDF export.
+Solo developer who prompts Claude Code and reviews; explain choices in plain language and lead with a recommendation.
+
+## Source of truth
+- Blueprint: `docs/blueprint/` (01–15). Same content as `docs/Decko_AI_Complete_Architecture.md`.
+- Decisions: `docs/technical-decisions.md`. Plan + status: `docs/implementation-roadmap.md` — update it at the end of each sprint.
+- `docs/MASTER_PROMPT.md` is the original brief; we follow it phase-by-phase in sprints, not in one autonomous pass.
+
+## Agreed decisions (2026-12-17)
+- AI provider: Google Gemini behind the `DeckoAIProvider` adapter (swappable; Claude possible later).
+- Database/auth/storage: Supabase cloud (free project), RLS on every user table.
+- Scope: P0 MVP in 6 sprints (see roadmap). Sign-in: email/password only for now.
+- UI: keep the existing dashboard CSS in `src/app/globals.css`; use Tailwind for new components. No shadcn yet.
+
+## Architecture rules
+- `src/slide-engine/schema` is the canonical, versioned slide format (Zod). Changing it means updating validators, fixtures, tests and exporters together.
+- The AI never positions elements: it picks an allowlisted `layoutId` and returns `SlideContent`; `src/slide-engine/layouts` builds elements.
+- Text renders as React text nodes. Never render or execute model-generated HTML/JS.
+- Colours/fonts are theme tokens (`src/slide-engine/themes`); every theme must pass the WCAG contrast test.
+- Font size unit: 1/1000 of slide width (renderer: `fontSize * 0.1cqw`; PPTX: `fontSize * 0.96` pt).
+- Provider keys and the Supabase service-role key are server-only. Never `NEXT_PUBLIC_` them.
+- API errors use the envelope `{ error: { code, message, requestId } }`; no stack traces.
+- No dead buttons: unbuilt features are disabled and labelled "Soon".
+- AI code lives in `src/lib/ai/` and is the only code that talks to model providers. Every model response is Zod-validated; correctness rules (no invented stats, slide order, layout positions, length budgets) are enforced in `fit-content.ts`/`orchestrator.ts`, not only in prompts. Bump `PROMPT_VERSION` when prompts change.
+- Never log prompt text, topics or deck content — metadata only (task, model, ms, tokens).
+
+## Environment variables (`.env.local`, git-ignored)
+- `GOOGLE_GENERATIVE_AI_API_KEY` — required for real generation. `AI_PROVIDER=mock` works offline with sample content.
+- Optional: `GEMINI_MODEL` (default `gemini-flash-lite-latest`), `GEMINI_THINKING_LEVEL`, `AI_TIMEOUT_MS`.
+- `.env.example` must only ever contain empty values.
+
+## Commands
+- `npm run dev` — local app at http://localhost:3000
+- `npm test` — Vitest unit tests (`tests/unit`)
+- `npm run typecheck`, `npm run lint`, `npm run build`
+- `npm run check` — all of the above; run before declaring a task done.
+- Known flaky: Vitest sometimes fails all files with "reading 'config'"; re-run `npm test` (see roadmap known issues).
+
+## Environment notes
+- Windows; project lives at `C:\dev\decko-ai` (moved out of OneDrive on purpose — do not move it back).
+- Never commit `.env*` files. Do not add a Claude co-author line to commits.

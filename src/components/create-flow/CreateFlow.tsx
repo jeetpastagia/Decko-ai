@@ -1,0 +1,178 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
+import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
+import { saveLocalDeck } from "@/features/presentations/local-store";
+import { defaultThemeId, themes } from "@/slide-engine/themes";
+import { cleanOutline, OutlineEditor } from "./OutlineEditor";
+
+type Step = "details" | "outline";
+type Busy = null | "outline" | "slides";
+
+const tones = ["Clear and professional", "Friendly and simple", "Inspiring", "Academic", "Persuasive"];
+const field = "w-full rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
+const label = "mb-1 block text-[11px] font-bold tracking-wide text-[#6e6c80]";
+
+function useElapsed(active: boolean) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 500);
+    return () => {
+      clearInterval(timer);
+      setSeconds(0);
+    };
+  }, [active]);
+  return seconds;
+}
+
+export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
+  const router = useRouter();
+  const [step, setStep] = useState<Step>("details");
+  const [form, setForm] = useState<GenerationRequest>({
+    topic: initialTopic.slice(0, 1000),
+    audience: "General audience",
+    tone: tones[0],
+    language: "English",
+    slideCount: 7,
+    themeId: defaultThemeId
+  });
+  const [outline, setOutline] = useState<Outline | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [error, setError] = useState<GenerationClientError | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const elapsed = useElapsed(busy !== null);
+
+  const set = <K extends keyof GenerationRequest>(key: K, value: GenerationRequest[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  async function run<T>(kind: Exclude<Busy, null>, task: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(kind);
+    setError(null);
+    try {
+      return await task(controller.signal);
+    } catch (e) {
+      const err = e instanceof GenerationClientError ? e : new GenerationClientError("Something went wrong.", "UNKNOWN", true);
+      if (err.code !== "CANCELLED") setError(err);
+      return undefined;
+    } finally {
+      if (abortRef.current === controller) setBusy(null);
+    }
+  }
+
+  async function makeOutline() {
+    if (form.topic.trim().length < 3) {
+      setError(new GenerationClientError("Describe your topic in at least 3 characters.", "INVALID_REQUEST", false));
+      return;
+    }
+    const result = await run("outline", (signal) => requestOutline(form, signal));
+    if (result) {
+      setOutline(result);
+      setStep("outline");
+    }
+  }
+
+  async function makeSlides() {
+    if (!outline) return;
+    const cleaned = cleanOutline(outline);
+    const deck = await run("slides", (signal) => requestDeck({ ...form, slideCount: cleaned.slides.length }, cleaned, signal));
+    if (deck) {
+      if (!saveLocalDeck(deck)) {
+        setError(new GenerationClientError("Your deck was created but couldn't be saved in this browser (storage full or blocked).", "STORAGE", false));
+        return;
+      }
+      router.push("/deck");
+    }
+  }
+
+  const cancel = () => abortRef.current?.abort();
+  const retry = () => (step === "details" ? makeOutline() : makeSlides());
+
+  return (
+    <div className="mx-auto max-w-[760px] px-5 py-8">
+      <Link href="/" className="mb-5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6e6c80] no-underline hover:text-[#6246dc]"><ArrowLeft size={14} /> Back to home</Link>
+
+      <div className="mb-6 flex items-center gap-3">
+        <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#efeaff] text-[#6246dc]"><WandSparkles size={20} /></div>
+        <div>
+          <h1 className="m-0 font-[family-name:var(--font-manrope)] text-[24px] font-extrabold tracking-tight">Create with AI</h1>
+          <p className="m-0 text-[12px] text-[#6e6c80]">Step {step === "details" ? 1 : 2} of 2 · {step === "details" ? "Describe your presentation" : "Review and edit the outline"}</p>
+        </div>
+      </div>
+
+      <section className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm" aria-busy={busy !== null}>
+        {step === "details" && (
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
+            <label className="block">
+              <span className={label}>WHAT IS YOUR PRESENTATION ABOUT?</span>
+              <textarea className={`${field} min-h-[110px] resize-y`} value={form.topic} maxLength={1000} autoFocus onChange={(e) => set("topic", e.target.value)} placeholder="e.g. How AI is changing education — benefits, risks and what teachers can do" />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block"><span className={label}>AUDIENCE</span><input className={field} value={form.audience} maxLength={100} onChange={(e) => set("audience", e.target.value)} /></label>
+              <label className="block"><span className={label}>TONE</span>
+                <select className={field} value={form.tone} onChange={(e) => set("tone", e.target.value)}>{tones.map((t) => <option key={t}>{t}</option>)}</select>
+              </label>
+              <label className="block"><span className={label}>LANGUAGE</span><input className={field} value={form.language} maxLength={40} onChange={(e) => set("language", e.target.value)} /></label>
+              <label className="block"><span className={label}>NUMBER OF SLIDES: {form.slideCount}</span>
+                <input type="range" className="mt-2 w-full accent-[#6a4ee6]" min={MIN_SLIDES} max={MAX_SLIDES} value={form.slideCount} onChange={(e) => set("slideCount", Number(e.target.value))} />
+              </label>
+            </div>
+            <fieldset className="m-0 border-0 p-0">
+              <legend className={label}>THEME</legend>
+              <div className="flex flex-wrap gap-2">
+                {themes.map((t) => (
+                  <button key={t.id} type="button" aria-pressed={form.themeId === t.id} onClick={() => set("themeId", t.id)}
+                    className={`flex items-center gap-2 rounded-lg border-2 bg-white px-2 py-1.5 text-[12px] ${form.themeId === t.id ? "border-[#6a4ee6]" : "border-[#eae9f1]"}`}>
+                    <span className="h-4 w-4 rounded-full" style={{ background: `linear-gradient(135deg, ${t.colors.background} 50%, ${t.colors.accent} 50%)`, boxShadow: "inset 0 0 0 1px #0002" }} />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="m-0 flex items-center gap-1.5 text-[11px] text-[#6e6c80]"><ShieldCheck size={14} /> Your topic and outline are sent to Google Gemini to generate content.</p>
+              <button type="submit" disabled={busy !== null} className="generate-button">{busy === "outline" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate outline <ArrowRight size={15} /></button>
+            </div>
+          </form>
+        )}
+
+        {step === "outline" && outline && (
+          <div className="space-y-4">
+            <OutlineEditor outline={outline} onChange={setOutline} />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0eef6] pt-4">
+              <div className="flex gap-2">
+                <button type="button" disabled={busy !== null} onClick={() => setStep("details")} className="flex items-center gap-1.5 rounded-lg border border-[#eae9f1] bg-white px-3 py-2 text-[12px] font-semibold"><ArrowLeft size={14} /> Edit details</button>
+                <button type="button" disabled={busy !== null} onClick={makeOutline} className="flex items-center gap-1.5 rounded-lg border border-[#eae9f1] bg-white px-3 py-2 text-[12px] font-semibold"><RotateCcw size={14} /> New outline</button>
+              </div>
+              <button type="button" disabled={busy !== null} onClick={makeSlides} className="generate-button">{busy === "slides" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate {outline.slides.length} slides <ArrowRight size={15} /></button>
+            </div>
+          </div>
+        )}
+
+        {busy && (
+          <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#f6f3ff] px-4 py-3 text-[12px] text-[#4b3aa8]">
+            <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" />
+              {busy === "outline" ? "Planning your story…" : "Writing and designing your slides…"} {elapsed}s
+              {elapsed > 25 && <span className="text-[#6e6c80]"> — the AI is busy, still working</span>}
+            </span>
+            <button type="button" onClick={cancel} className="rounded-md border border-[#d8ceff] bg-white px-2.5 py-1 text-[11px] font-semibold">Cancel</button>
+          </div>
+        )}
+
+        {error && !busy && (
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3c9d1] bg-[#fff5f7] px-4 py-3 text-[12px] text-[#8a1f35]">
+            <span>{error.message}</span>
+            {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

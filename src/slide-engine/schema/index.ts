@@ -1,0 +1,139 @@
+/**
+ * Canonical presentation document — the single source of truth consumed by the
+ * editor, renderer, AI pipeline and exporters. See docs/blueprint/04_SLIDE_SCHEMA.md.
+ *
+ * Coordinates are percentages (0..100) of a 16:9 canvas.
+ * Font sizes are in canvas units where the slide is 1000 units wide
+ * (so fontSize 40 = 4% of the slide width).
+ */
+import { z } from "zod";
+
+export const SCHEMA_VERSION = 1 as const;
+
+/** Colour tokens resolved by the active theme. */
+export const colorTokens = ["background", "surface", "text", "muted", "accent", "accent2", "onAccent"] as const;
+export const ColorToken = z.enum(colorTokens);
+export type ColorToken = z.infer<typeof ColorToken>;
+
+/** Font tokens resolved by the active theme. */
+export const fontTokens = ["heading", "body"] as const;
+export const FontToken = z.enum(fontTokens);
+export type FontToken = z.infer<typeof FontToken>;
+
+const id = z.string().min(1).max(64);
+const percent = z.number().finite().min(0).max(100);
+
+const BaseElement = z.object({
+  id,
+  x: percent,
+  y: percent,
+  width: percent,
+  height: percent,
+  rotation: z.number().finite().min(-360).max(360).optional(),
+  zIndex: z.number().int().min(0).max(1000).optional(),
+  locked: z.boolean().optional()
+});
+
+export const TextStyle = z.object({
+  fontFamilyToken: FontToken,
+  fontSize: z.number().finite().min(8).max(200),
+  fontWeight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]),
+  colorToken: ColorToken,
+  align: z.enum(["left", "center", "right"]),
+  verticalAlign: z.enum(["top", "middle", "bottom"]),
+  lineHeight: z.number().finite().min(0.8).max(3).optional(),
+  /** Decko addition (ADR-001): render each line as a list item. */
+  listStyle: z.enum(["none", "bullet", "number"]).optional()
+});
+export type TextStyle = z.infer<typeof TextStyle>;
+
+export const TextElement = BaseElement.extend({
+  type: z.literal("text"),
+  content: z.string().max(5000),
+  role: z.enum(["title", "subtitle", "body", "caption", "label"]).optional(),
+  style: TextStyle
+});
+
+export const ShapeElement = BaseElement.extend({
+  type: z.literal("shape"),
+  shape: z.enum(["rectangle", "roundedRectangle", "ellipse", "line", "arrow"]),
+  fillToken: ColorToken.optional(),
+  strokeToken: ColorToken.optional(),
+  strokeWidth: z.number().finite().min(0).max(50).optional()
+});
+
+export const ImageElement = BaseElement.extend({
+  type: z.literal("image"),
+  assetId: id,
+  altText: z.string().max(500),
+  fit: z.enum(["contain", "cover"]),
+  crop: z.object({ x: percent, y: percent, width: percent, height: percent }).optional()
+});
+
+export const ChartElement = BaseElement.extend({
+  type: z.literal("chart"),
+  chartType: z.enum(["bar", "line", "pie", "area"]),
+  title: z.string().max(200),
+  data: z.array(z.record(z.string().max(64), z.union([z.string().max(200), z.number().finite()]))).max(200),
+  categoryKey: z.string().max(64),
+  series: z.array(z.object({ key: z.string().max(64), label: z.string().max(100) })).max(12)
+});
+
+export const DiagramElement = BaseElement.extend({
+  type: z.literal("diagram"),
+  diagramType: z.enum(["flowchart", "timeline", "process", "comparison"]),
+  nodes: z.array(z.object({ id, label: z.string().max(200), kind: z.string().max(32).optional() })).max(50),
+  edges: z.array(z.object({ from: id, to: id, label: z.string().max(100).optional() })).max(100)
+});
+
+export const SlideElement = z.discriminatedUnion("type", [
+  TextElement,
+  ShapeElement,
+  ImageElement,
+  ChartElement,
+  DiagramElement
+]);
+
+export const SourceReference = z.object({
+  id,
+  title: z.string().max(300),
+  url: z.url({ protocol: /^https?$/ }).max(2000).optional(),
+  publisher: z.string().max(200).optional(),
+  accessedAt: z.iso.datetime().optional(),
+  supportsElementIds: z.array(id).max(100).optional()
+});
+
+export const Slide = z.object({
+  id,
+  layoutId: z.string().min(1).max(64),
+  elements: z.array(SlideElement).max(100),
+  speakerNotes: z.string().max(10000),
+  sources: z.array(SourceReference).max(50)
+});
+
+export const PresentationDocument = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  id,
+  title: z.string().min(1).max(200),
+  aspectRatio: z.literal("16:9"),
+  themeId: z.string().min(1).max(64),
+  locale: z.string().min(2).max(35),
+  slides: z.array(Slide).min(1).max(100),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime()
+});
+
+export type TextElement = z.infer<typeof TextElement>;
+export type ShapeElement = z.infer<typeof ShapeElement>;
+export type ImageElement = z.infer<typeof ImageElement>;
+export type ChartElement = z.infer<typeof ChartElement>;
+export type DiagramElement = z.infer<typeof DiagramElement>;
+export type SlideElement = z.infer<typeof SlideElement>;
+export type SourceReference = z.infer<typeof SourceReference>;
+export type Slide = z.infer<typeof Slide>;
+export type PresentationDocument = z.infer<typeof PresentationDocument>;
+
+/** Validate untrusted input (API body, model output, stored JSON). */
+export function parsePresentation(input: unknown) {
+  return PresentationDocument.safeParse(input);
+}
