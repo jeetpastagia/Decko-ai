@@ -1,0 +1,120 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Maximize, Minimize, NotebookText, X } from "lucide-react";
+import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
+import { getTheme } from "@/slide-engine/themes";
+import type { PresentationDocument } from "@/slide-engine/schema";
+import { keyToAction, startIndexFromSearch } from "@/features/present/state";
+import { usePresentation } from "./usePresentation";
+
+const IDLE_MS = 2500;
+const controlBtn = "grid h-9 w-9 place-items-center rounded-full border-0 bg-white/10 text-white hover:bg-white/25";
+
+/** Opens the speaker's window (notes, next slide, timer). */
+export function openSpeakerView() {
+  window.open("/present/notes", "decko-speaker-view", "popup,width=1200,height=760");
+}
+
+/**
+ * Audience view: one slide, scaled to fill the screen. Keyboard, click and
+ * on-screen controls; F for full screen, S for speaker view, Esc to exit.
+ */
+export function Presenter({ deck, exitHref = "/editor" }: { deck: PresentationDocument; exitHref?: string }) {
+  const total = deck.slides.length;
+  const theme = getTheme(deck.themeId);
+  const [initialIndex] = useState(() => startIndexFromSearch(window.location.search, total));
+  const [state, dispatch] = usePresentation(total, initialIndex);
+  const [idle, setIdle] = useState(false);
+  const [hint, setHint] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const idleTimer = useRef<number | undefined>(undefined);
+
+  const exit = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    window.location.assign(exitHref);
+  };
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void rootRef.current?.requestFullscreen?.().catch(() => undefined);
+  };
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setHint(false), 4000);
+    const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => { window.clearTimeout(t); document.removeEventListener("fullscreenchange", onFs); };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const action = keyToAction(e.key);
+      if (action) { e.preventDefault(); dispatch(action); return; }
+      if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
+      else if (e.key === "s" || e.key === "S") { e.preventDefault(); openSpeakerView(); }
+      else if (e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); exit(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const wake = () => {
+    setIdle(false);
+    window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), IDLE_MS);
+  };
+  useEffect(() => () => window.clearTimeout(idleTimer.current), []);
+
+  const ended = state.index >= total;
+  const slide = deck.slides[Math.min(state.index, total - 1)];
+
+  return (
+    <div
+      ref={rootRef}
+      onMouseMove={wake}
+      onClick={() => (ended ? exit() : dispatch({ type: "next" }))}
+      className="fixed inset-0 grid place-items-center bg-black select-none"
+      style={{ cursor: idle ? "none" : "default" }}
+    >
+      <div style={{ width: "min(100vw, calc(100vh * 16 / 9))" }}>
+        {ended ? (
+          <div className="grid aspect-video place-items-center text-center text-white/70">
+            <div>
+              <p className="m-0 text-[clamp(16px,2vw,28px)]">End of presentation</p>
+              <p className="m-0 mt-2 text-[13px] text-white/45">Click or press Esc to exit</p>
+            </div>
+          </div>
+        ) : (
+          <SlideRenderer slide={slide} theme={theme} label={`Slide ${state.index + 1} of ${total}`} />
+        )}
+      </div>
+
+      {state.black && <div aria-label="Screen paused (press B to resume)" role="status" className="fixed inset-0 bg-black" />}
+
+      <p role="status" aria-live="polite" className="sr-only">{ended ? "End of presentation" : `Slide ${state.index + 1} of ${total}`}</p>
+
+      {hint && !ended && (
+        <p className="pointer-events-none fixed top-4 left-1/2 m-0 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-[12px] text-white/85">
+          → / Space next · ← back · F full screen · S speaker notes · B black screen · Esc exit
+        </p>
+      )}
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`fixed bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/70 px-3 py-2 text-white transition-opacity ${idle ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        role="toolbar"
+        aria-label="Presentation controls"
+      >
+        <button type="button" className={controlBtn} aria-label="Previous slide" onClick={() => dispatch({ type: "prev" })}><ChevronLeft size={18} /></button>
+        <span className="min-w-[64px] text-center text-[13px] tabular-nums">{Math.min(state.index + 1, total)} / {total}</span>
+        <button type="button" className={controlBtn} aria-label="Next slide" onClick={() => dispatch({ type: "next" })}><ChevronRight size={18} /></button>
+        <span className="mx-1 h-5 w-px bg-white/25" />
+        <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={openSpeakerView}><NotebookText size={16} /></button>
+        <button type="button" className={controlBtn} aria-label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
+        <button type="button" className={controlBtn} aria-label="Exit presentation (Esc)" onClick={exit}><X size={16} /></button>
+      </div>
+    </div>
+  );
+}

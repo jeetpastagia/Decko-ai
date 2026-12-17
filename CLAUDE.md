@@ -25,6 +25,8 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - CSS: hand-written styles must be inside `@layer base` or `@layer components` in globals.css (ADR-014) — unlayered CSS overrides Tailwind utilities.
 - Number inputs in the UI use `components/ui/NumberField` (draft-while-typing); colours use `components/ui/ColorPicker` (theme tokens + custom hex).
 - Fonts users can pick are allowlisted in `slide-engine/fonts.ts`. A new font needs an entry there plus a next/font loader in `app/layout.tsx` with options written out in full (no spread). List markers come only from `slide-engine/lists.ts` (`listMarker`).
+- Exports: anything new in the schema must be handled in `features/export/pptx.ts` (`planDeck`, with a test). The PDF comes free from the renderer via `/print`.
+- Presenting: `/present` (audience) and `/present/notes` (speaker) share state through `features/present/state.ts` and BroadcastChannel. Keep the reducer pure.
 - Health checks live in `features/quality/health-check.ts` (pure, unit-tested). Text overflow is measured by `components/editor/OverflowProbe.tsx`.
 - No dead buttons: unbuilt features are disabled and labelled "Soon".
 - AI code lives in `src/lib/ai/` and is the only code that talks to model providers. Every model response is Zod-validated; correctness rules (no invented stats, slide order, layout positions, length budgets) are enforced in `fit-content.ts`/`orchestrator.ts`, not only in prompts. Bump `PROMPT_VERSION` when prompts change.

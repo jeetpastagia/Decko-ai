@@ -1,0 +1,101 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Download, FileText, Loader2, Presentation } from "lucide-react";
+import type { PresentationDocument } from "@/slide-engine/schema";
+import { saveLocalDeck } from "@/features/presentations/local-store";
+
+type Format = "pptx" | "pdf";
+
+type Props = {
+  doc: PresentationDocument;
+  /** Number of health-check problems (e.g. text that doesn't fit). */
+  problemCount: number;
+  onReview: () => void;
+};
+
+/** Export button + menu: PowerPoint (built in the browser) or PDF (print view). */
+export function ExportMenu({ doc, problemCount, onReview }: Props) {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<Format | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("pointerdown", onDown); window.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    setPending(null);
+    setError(null);
+  }
+
+  async function run(format: Format) {
+    setError(null);
+    saveLocalDeck(doc); // the print view reads the saved copy
+    if (format === "pdf") {
+      window.open("/print?auto=1", "_blank", "noopener");
+      close();
+      return;
+    }
+    setBusy(true);
+    try {
+      const { downloadPptx } = await import("@/features/export/pptx");
+      await downloadPptx(doc);
+      close();
+    } catch {
+      setError("Couldn't create the PowerPoint file. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const choose = (format: Format) => (problemCount > 0 ? setPending(format) : void run(format));
+  const item = "flex w-full items-start gap-2.5 rounded-md border-0 bg-transparent px-2.5 py-2 text-left hover:bg-[#f4f1ff] disabled:opacity-50";
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}
+        className="flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2.5 py-1.5 text-[12px] hover:text-[#6246dc]">
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} Export
+      </button>
+      {open && (
+        <div role="menu" aria-label="Export" className="absolute top-full right-0 z-30 mt-1 w-72 rounded-lg border border-[#e4e1ee] bg-white p-1.5 shadow-xl">
+          {pending ? (
+            <div className="p-2" role="alertdialog" aria-label="Export with problems?">
+              <p className="m-0 flex gap-2 text-[12px] text-[#7a2a38]">
+                <AlertTriangle size={15} className="shrink-0 text-[#c0263e]" />
+                {problemCount === 1 ? "1 problem was" : `${problemCount} problems were`} found, such as text that doesn&apos;t fit its box. It will look the same in the exported file.
+              </p>
+              <div className="mt-2.5 flex justify-end gap-2">
+                <button type="button" onClick={() => { close(); onReview(); }} className="rounded-md border border-[#e4e1ee] bg-white px-2.5 py-1 text-[12px]">Review issues</button>
+                <button type="button" disabled={busy} onClick={() => void run(pending)} className="rounded-md border-0 bg-[#6246dc] px-2.5 py-1 text-[12px] font-semibold text-white">
+                  {busy ? "Exporting…" : "Export anyway"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <button type="button" role="menuitem" className={item} disabled={busy} onClick={() => choose("pptx")}>
+                <Presentation size={16} className="mt-0.5 text-[#c4410c]" />
+                <span><span className="block text-[13px] font-semibold text-[#25233a]">PowerPoint (.pptx)</span><span className="block text-[11px] text-[#6e6c80]">Editable slides with speaker notes. Opens in PowerPoint, Keynote and Google Slides.</span></span>
+              </button>
+              <button type="button" role="menuitem" className={item} disabled={busy} onClick={() => choose("pdf")}>
+                <FileText size={16} className="mt-0.5 text-[#c0263e]" />
+                <span><span className="block text-[13px] font-semibold text-[#25233a]">PDF</span><span className="block text-[11px] text-[#6e6c80]">Exactly as on screen, one slide per page. Opens your browser&apos;s print window — choose &quot;Save as PDF&quot;.</span></span>
+              </button>
+            </>
+          )}
+          {error && <p role="alert" className="m-0 px-2.5 py-1.5 text-[12px] text-[#a3123a]">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
