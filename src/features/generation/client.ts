@@ -9,6 +9,9 @@ export class GenerationClientError extends Error {
   }
 }
 
+/** Errors where "Try again" can't help (sign in first, or wait for tomorrow's allowance). */
+const notRetryable = new Set(["AI_NOT_CONFIGURED", "INVALID_REQUEST", "UNAUTHENTICATED", "QUOTA_EXCEEDED", "SITE_QUOTA_EXCEEDED"]);
+
 async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
@@ -22,7 +25,7 @@ async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promis
     const error = json?.error;
     const code = typeof error?.code === "string" ? error.code : "UNKNOWN";
     const message = typeof error?.message === "string" ? error.message : "Something went wrong. Please try again.";
-    throw new GenerationClientError(message, code, code !== "AI_NOT_CONFIGURED" && code !== "INVALID_REQUEST");
+    throw new GenerationClientError(message, code, !notRetryable.has(code));
   }
   return json as T;
 }

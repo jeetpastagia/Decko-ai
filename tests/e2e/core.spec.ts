@@ -1,0 +1,178 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Core user journeys in a real browser (Sprint 6). Runs against a production
+ * build with the offline mock AI and accounts off (see playwright.config.ts).
+ */
+
+const DECK_KEY = "decko:last-deck:v1";
+let deckJson = "";
+
+/** One AI deck (mock provider) shared by the tests that need a deck. */
+test.beforeAll(async ({ playwright, baseURL }) => {
+  const api = await playwright.request.newContext({ baseURL });
+  const request = { topic: "How bees make honey", slideCount: 5, lengthMode: "exact" };
+  const outlineRes = await api.post("/api/generations/outline", { data: request });
+  expect(outlineRes.ok()).toBeTruthy();
+  const { outline } = await outlineRes.json();
+  const deckRes = await api.post("/api/generations/slides", { data: { request, outline } });
+  expect(deckRes.ok()).toBeTruthy();
+  deckJson = JSON.stringify((await deckRes.json()).deck);
+  await api.dispose();
+});
+
+/** Watches for crashes and console errors during a test. */
+function trackErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  return errors;
+}
+
+async function openSeededEditor(page: Page) {
+  await page.goto("/");
+  await page.evaluate(([key, deck]) => localStorage.setItem(key, deck), [DECK_KEY, deckJson]);
+  await page.goto("/editor");
+  await expect(page.getByLabel(/Speaker notes/i)).toBeVisible();
+}
+
+test("create a deck with AI from the home page", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await page.getByPlaceholder(/Create a presentation explaining/).fill("The water cycle for kids");
+  await page.getByRole("button", { name: /Create presentation/ }).click();
+  await expect(page).toHaveURL(/\/create\?topic=/);
+  await expect(page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i })).toHaveValue("The water cycle for kids");
+
+  await page.getByRole("button", { name: /Generate outline/ }).click();
+  await expect(page.getByLabel("Slide 1 title")).toBeVisible();
+  await page.getByLabel("Slide 1 title").fill("Where water goes");
+
+  await page.getByRole("button", { name: /Generate \d+ slides/ }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  await expect(page.getByText("Where water goes").first()).toBeVisible();
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("edits are saved and survive a reload; undo and redo work", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  const notes = page.getByLabel(/Speaker notes/i);
+  await notes.fill("Remember to smile");
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(/Speaker notes/i)).toHaveValue("Remember to smile");
+
+  const slides = page.getByRole("button", { name: /^Show slide \d+$/ });
+  const before = await slides.count();
+  await page.getByRole("button", { name: "Duplicate slide 1" }).click();
+  await expect(slides).toHaveCount(before + 1);
+  await page.getByRole("button", { name: "Undo (Ctrl+Z)" }).click();
+  await expect(slides).toHaveCount(before);
+  await page.getByRole("button", { name: "Redo (Ctrl+Shift+Z)" }).click();
+  await expect(slides).toHaveCount(before + 1);
+  expect(errors).toEqual([]);
+});
+
+test("drag moves a shape on the canvas", async ({ page }) => {
+  await openSeededEditor(page);
+  await page.getByRole("button", { name: "Add rectangle" }).click();
+  const rect = page.getByRole("button", { name: /Select roundedRectangle|Select rectangle/ }).last();
+  const start = (await rect.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2 + 140, start.y + start.height / 2 + 60, { steps: 10 });
+  await page.mouse.up();
+  const end = (await rect.boundingBox())!;
+  expect(end.x - start.x).toBeGreaterThan(80);
+  expect(end.y - start.y).toBeGreaterThan(30);
+  await expect(page.locator("[data-snap-guide]")).toHaveCount(0); // guides disappear after the drag
+});
+
+test("present: keys move between slides and Esc returns to the editor", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.goto("/present?slide=1");
+  await expect(page.getByRole("group", { name: /Slide 1 of \d+/ })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("group", { name: /Slide 2 of \d+/ })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("group", { name: /Slide 1 of \d+/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/editor$/);
+  expect(errors).toEqual([]);
+});
+
+test("speaker view stays in sync with the audience window", async ({ page, context }) => {
+  await openSeededEditor(page);
+  await page.goto("/present?slide=1");
+  await expect(page.getByRole("group", { name: /Slide 1 of/ })).toBeVisible();
+  const speaker = await context.newPage();
+  await speaker.goto("/present/notes");
+  await expect(speaker.getByText(/CURRENT — SLIDE 1/)).toBeVisible();
+  await speaker.getByRole("button", { name: /^Next/ }).click();
+  await expect(page.getByRole("group", { name: /Slide 2 of/ })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(speaker.getByText(/CURRENT — SLIDE 3/)).toBeVisible();
+});
+
+test("export to PowerPoint downloads a .pptx", async ({ page }) => {
+  await openSeededEditor(page);
+  await page.getByRole("button", { name: "Export" }).click();
+  const menuItem = page.getByRole("menuitem", { name: /PowerPoint/ });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    menuItem.click().then(async () => {
+      // If the health check found problems, confirm "Export anyway".
+      const anyway = page.getByRole("button", { name: "Export anyway" });
+      if (await anyway.isVisible().catch(() => false)) await anyway.click();
+    })
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.pptx$/);
+  const path = await download.path();
+  const { statSync } = await import("node:fs");
+  expect(statSync(path).size).toBeGreaterThan(10_000);
+});
+
+test("PDF view prints one 16:9 page per slide", async ({ page }) => {
+  await openSeededEditor(page);
+  const slideCount = JSON.parse(deckJson).slides.length;
+  await page.goto("/print");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("group").first()).toBeVisible();
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  expect(pages).toBe(slideCount);
+});
+
+test("deck health check lists issues in the Check tab", async ({ page }) => {
+  await openSeededEditor(page);
+  await page.getByRole("tab", { name: "Check" }).click();
+  await expect(page.getByRole("tabpanel")).toBeVisible();
+});
+
+test("unknown pages show a friendly 404", async ({ page }) => {
+  const res = await page.goto("/this-page-does-not-exist");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to my presentations" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("security headers are sent", async ({ request }) => {
+  const res = await request.get("/");
+  const headers = res.headers();
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["strict-transport-security"]).toBeTruthy();
+  expect(headers["x-powered-by"]).toBeUndefined();
+});
+
+test("API rejects requests sent from other websites", async ({ request }) => {
+  const res = await request.post("/api/generations/outline", { data: { topic: "Bees" }, headers: { origin: "https://evil.example" } });
+  expect(res.status()).toBe(403);
+});

@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
 import { cloud } from "@/features/presentations/cloud-client";
 import { useAuth } from "@/features/auth/useAuth";
+import { useAiUsage } from "@/components/account/UsageMeter";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
@@ -58,6 +59,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   const [error, setError] = useState<GenerationClientError | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const elapsed = useElapsed(busy !== null);
+  const usage = useAiUsage(auth.status === "signed-in");
+  const signInHref = `/login?next=${encodeURIComponent(`/create${form.topic.trim() ? `?topic=${encodeURIComponent(form.topic.trim().slice(0, 300))}` : ""}`)}`;
 
   const set = <K extends keyof GenerationRequest>(key: K, value: GenerationRequest[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -75,6 +78,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       return undefined;
     } finally {
       if (abortRef.current === controller) setBusy(null);
+      if (usage.status === "ready") usage.refresh();
     }
   }
 
@@ -116,6 +120,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
 
   const cancel = () => abortRef.current?.abort();
   const retry = () => (step === "details" ? makeOutline() : makeSlides());
+  const decksLeft = usage.status === "ready" ? Math.max(0, usage.usage.deck.limit - usage.usage.deck.used) : null;
 
   return (
     <div className="mx-auto max-w-[760px] px-5 py-8">
@@ -129,6 +134,16 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         </div>
       </div>
 
+      {auth.status === "signed-out" && (
+        <section className="rounded-2xl border border-[#e9e6f2] bg-white p-6 text-center shadow-sm">
+          <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[#efeaff] text-[#6246dc]"><LogIn size={20} /></div>
+          <h2 className="m-0 text-[18px] font-extrabold text-[#25233a]">Sign in to create with AI</h2>
+          <p className="mx-auto mb-4 mt-1 max-w-[420px] text-[13px] text-[#6e6c80]">It&apos;s free. Your presentations are saved to your account so you can open them on any device.</p>
+          <Link href={signInHref} className="generate-button inline-flex no-underline">Sign in or create an account <ArrowRight size={15} /></Link>
+        </section>
+      )}
+
+      {auth.status !== "signed-out" && (
       <section className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm" aria-busy={busy !== null}>
         {step === "details" && (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
@@ -190,9 +205,17 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
           <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3c9d1] bg-[#fff5f7] px-4 py-3 text-[12px] text-[#8a1f35]">
             <span>{error.message}</span>
             {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
+            {error.code === "UNAUTHENTICATED" && <Link href={signInHref} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Sign in</Link>}
           </div>
         )}
+
+        {decksLeft !== null && (
+          <p className="m-0 mt-4 text-right text-[11px] text-[#8a889c]">
+            {decksLeft} of {usage.status === "ready" ? usage.usage.deck.limit : 0} new decks left today · <Link href="/account" className="text-[#6246dc]">Usage</Link>
+          </p>
+        )}
       </section>
+      )}
     </div>
   );
 }
