@@ -103,7 +103,7 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Extra fonts (e.g. Poppins) look right only if the font is installed on the viewer's computer. Otherwise PowerPoint substitutes one. The PDF always embeds fonts.
 - PDF export needs the user to pick "Save as PDF" in the print window. A one-click server-generated PDF can come later.
 
-## Sprint 5 — code done, waiting for the Supabase project (2026-12-18)
+## Sprint 5 — ✅ done, verified live on Supabase (2026-12-18)
 - **Accounts:** email and password sign up (with email confirmation), sign in, sign out, forgot/reset password (`/login`, `/auth/callback`, `/account/password`).
   - The session is refreshed by `src/proxy.ts` (Next 16's renamed middleware).
 - **Database:** `supabase/migrations/0001_accounts_and_presentations.sql` creates `profiles`, `presentations` and `presentation_versions`.
@@ -125,11 +125,11 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - Tests: 161, including an in-memory Supabase stand-in (`tests/helpers/fake-supabase.ts`) that enforces ownership like RLS.
 - **Live check (2026-12-18), real Supabase project:**
   - Setup verified: correct publishable key; email sign-in on; all tables exist; RLS blocks anonymous reads and writes (insert rejected with 42501).
-  - Passed: moving a browser deck into the account; the two-tab conflict warning; "Load the latest version"; presenting from the account; the library; delete, confirmed gone on the server (404).
-  - Not yet confirmed live: "survives a reload" and "restore version". The test waited on text that also appears in the footer, so it reloaded before the save finished. The test now checks the server directly; re-run it next session (`live-accounts.cjs` in the scratchpad; the user signs in once in the test window).
+  - First run passed: moving a browser deck into the account; the two-tab conflict warning; "Load the latest version"; presenting from the account; the library; delete, confirmed gone on the server (404).
   - Found and fixed: right after opening a deck the status showed "Saving…" (React dev mode runs effects twice). Autosave now compares with the last saved state.
+  - **Re-run (2026-12-18, after the fix): all 13 checks passed, no page errors.** No save on open; autosave reached the server; still there after a reload; the stale tab did not overwrite; named version saved; restore correct on screen and on the server; "Before restoring version N" copy created so a restore can be undone; present; delete (404 afterwards).
 - **Email:** Supabase's built-in email only delivers to the project's own team addresses (and only a few per hour), so the confirmation email never arrived. For development, "Confirm email" is turned OFF in Supabase. **Before launch (Sprint 6):** add a real email service (e.g. Resend SMTP) and turn "Confirm email" back ON.
-- **Next session:** re-run the live check → merge `feat/present-export` (Sprint 4) and `feat/accounts` (Sprint 5) → start Sprint 6.
+- **Status:** Sprint 5 done and verified live. Merge `feat/present-export` (Sprint 4), then `feat/accounts` (Sprint 5), into `main` → start Sprint 6.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
