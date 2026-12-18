@@ -1,0 +1,109 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Loader2, MailCheck } from "lucide-react";
+import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { authErrorMessage, safeNext } from "@/features/auth/safe-next";
+import { AuthCard, authButton, authField, authLabel } from "./AuthCard";
+
+type Mode = "sign-in" | "sign-up" | "forgot";
+const MIN_PASSWORD = 8;
+
+/** Email + password sign in, sign up and "forgot password" (agreed: email/password only for now). */
+export function LoginForm({ initialMode = "sign-in", next = "/", linkError = false }: { initialMode?: Mode; next?: string; linkError?: boolean }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(linkError ? "We couldn't sign you in from that link — it may have expired, or it was opened in a different browser. If you just confirmed your email, it worked: simply sign in below." : null);
+  const [sent, setSent] = useState<null | "confirm" | "reset">(null);
+  const supabase = getBrowserSupabase();
+  const target = safeNext(next);
+
+  if (!supabase) {
+    return (
+      <AuthCard title="Accounts aren't set up yet" subtitle="This copy of Decko AI runs without accounts: your work is saved in this browser.">
+        <Link href="/" className={`${authButton} no-underline`}>Back to home</Link>
+      </AuthCard>
+    );
+  }
+
+  const switchTo = (m: Mode) => { setMode(m); setError(null); setSent(null); };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setError(null);
+    if (mode !== "forgot" && password.length < MIN_PASSWORD) return setError(`Password must be at least ${MIN_PASSWORD} characters.`);
+    setBusy(true);
+    try {
+      const callback = (to: string) => `${window.location.origin}/auth/callback?next=${encodeURIComponent(to)}`;
+      if (mode === "sign-in") {
+        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+        if (err) return setError(authErrorMessage(err.message));
+        window.location.assign(target);
+      } else if (mode === "sign-up") {
+        const { data, error: err } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callback(target) } });
+        if (err) return setError(authErrorMessage(err.message));
+        if (data.session) window.location.assign(target); // email confirmation turned off
+        else setSent("confirm");
+      } else {
+        const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback("/account/password") });
+        if (err) return setError(authErrorMessage(err.message));
+        setSent("reset"); // same message whether or not the account exists
+      }
+    } catch {
+      setError(authErrorMessage("network"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <AuthCard title="Check your email">
+        <p className="m-0 flex gap-2.5 rounded-lg bg-[#f4f1ff] p-3 text-[13px] text-[#3b3950]">
+          <MailCheck size={18} className="shrink-0 text-[#6246dc]" />
+          {sent === "confirm"
+            ? <span>We sent a confirmation link to <b>{email}</b>. Open it to finish creating your account.</span>
+            : <span>If an account exists for <b>{email}</b>, we sent a link to set a new password.</span>}
+        </p>
+        <button type="button" onClick={() => switchTo("sign-in")} className="mt-4 border-0 bg-transparent p-0 text-[13px] font-semibold text-[#6246dc]">Back to sign in</button>
+      </AuthCard>
+    );
+  }
+
+  const titles = { "sign-in": ["Welcome back", "Sign in to see your presentations."], "sign-up": ["Create your account", "Save your presentations and open them anywhere."], forgot: ["Reset your password", "We'll email you a link to choose a new one."] } as const;
+
+  return (
+    <AuthCard title={titles[mode][0]} subtitle={titles[mode][1]}>
+      <form onSubmit={submit} className="space-y-3.5" noValidate>
+        <label className="block"><span className={authLabel}>Email</span>
+          <input className={authField} type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        {mode !== "forgot" && (
+          <label className="block"><span className={authLabel}>Password</span>
+            <input className={authField} type="password" autoComplete={mode === "sign-up" ? "new-password" : "current-password"} required minLength={MIN_PASSWORD} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
+            {mode === "sign-up" && <span className="mt-1 block text-[11px] text-[#8a88a0]">At least {MIN_PASSWORD} characters.</span>}
+          </label>
+        )}
+        {error && <p role="alert" className="m-0 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
+        <button type="submit" disabled={busy || !email} className={authButton}>
+          {busy && <Loader2 size={15} className="animate-spin" />}
+          {mode === "sign-in" ? "Sign in" : mode === "sign-up" ? "Create account" : "Send reset link"}
+        </button>
+      </form>
+      <div className="mt-4 flex flex-wrap justify-between gap-2 text-[13px]">
+        {mode === "sign-in" ? (
+          <>
+            <button type="button" onClick={() => switchTo("sign-up")} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc]">Create an account</button>
+            <button type="button" onClick={() => switchTo("forgot")} className="border-0 bg-transparent p-0 text-[#6e6c80]">Forgot password?</button>
+          </>
+        ) : (
+          <button type="button" onClick={() => switchTo("sign-in")} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc]">I already have an account</button>
+        )}
+      </div>
+    </AuthCard>
+  );
+}

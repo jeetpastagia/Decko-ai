@@ -1,9 +1,9 @@
-"use client";
+import { SpeakerRoute } from "@/components/present/routes";
 
-import { LocalDeckGate } from "@/components/present/LocalDeckGate";
-import { SpeakerView } from "@/components/present/SpeakerView";
+type Props = { searchParams: Promise<{ id?: string }> };
 
 /** Speaker's window: notes, next slide and timer, synced with /present. */
-export default function SpeakerNotesPage() {
-  return <LocalDeckGate dark>{(deck) => <SpeakerView key={deck.id} deck={deck} />}</LocalDeckGate>;
+export default async function SpeakerNotesPage({ searchParams }: Props) {
+  const { id } = await searchParams;
+  return <SpeakerRoute id={typeof id === "string" && id ? id : undefined} />;
 }

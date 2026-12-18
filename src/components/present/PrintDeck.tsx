@@ -11,7 +11,7 @@ import type { PresentationDocument } from "@/slide-engine/schema";
  * ("Save as PDF"). Uses the same renderer as the editor, so the PDF matches
  * the screen exactly, with real (selectable) text and embedded fonts.
  */
-export function PrintDeck({ deck, autoPrint }: { deck: PresentationDocument; autoPrint: boolean }) {
+export function PrintDeck({ deck, autoPrint, backHref = "/editor" }: { deck: PresentationDocument; autoPrint: boolean; backHref?: string }) {
   const theme = getTheme(deck.themeId);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function PrintDeck({ deck, autoPrint }: { deck: PresentationDocument; aut
         <button type="button" onClick={() => window.print()} className="flex items-center gap-1.5 rounded-lg border-0 bg-[#6246dc] px-4 py-2 text-[13px] font-semibold text-white">
           <Printer size={15} /> Save as PDF
         </button>
-        <a href="/editor" className="text-[13px] text-[#6246dc]">Back to editor</a>
+        <a href={backHref} className="text-[13px] text-[#6246dc]">Back to editor</a>
       </div>
       <div className="print-pages mx-auto flex max-w-[1000px] flex-col gap-6 bg-[#f4f3f9] p-6">
         {deck.slides.map((slide, i) => (
