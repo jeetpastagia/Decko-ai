@@ -53,7 +53,7 @@ test("create a deck with AI from the home page", async ({ page }) => {
   await page.getByRole("button", { name: /Generate \d+ slides/ }).click();
   await expect(page).toHaveURL(/\/editor$/);
   await expect(page.getByText("Where water goes").first()).toBeVisible();
-  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -62,11 +62,11 @@ test("edits are saved and survive a reload; undo and redo work", async ({ page }
   await openSeededEditor(page);
   const notes = page.getByLabel(/Speaker notes/i);
   await notes.fill("Remember to smile");
-  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel(/Speaker notes/i)).toHaveValue("Remember to smile");
 
-  const slides = page.getByRole("button", { name: /^Show slide \d+$/ });
+  const slides = page.getByRole("button", { name: /^Slide \d+$/ });
   const before = await slides.count();
   await page.getByRole("button", { name: "Duplicate slide 1" }).click();
   await expect(slides).toHaveCount(before + 1);

@@ -13,6 +13,8 @@ Solo developer who prompts Claude Code and reviews; explain choices in plain lan
 - Database/auth/storage: Supabase cloud (free project), RLS on every user table.
 - Scope: P0 MVP in 6 sprints (see roadmap). Sign-in: email/password only for now.
 - UI: keep the existing dashboard CSS in `src/app/globals.css`; use Tailwind for new components. No shadcn yet.
+- **As soon as v1 is deployed (end of Sprint 6), before any v2 work:** create `releases/v1/` (sprint-report PDF covering every sprint, release notes, setup guides, screenshots) and tag `v1.0`. Don't copy the code into a folder. Details in the roadmap.
+- **v2 = "Motion"** (decided 2026-12-19): AI-directed cinematic transitions first, then 3D. Must degrade gracefully on older laptops and respect reduced motion. See roadmap.
 
 ## Architecture rules
 - `src/slide-engine/schema` is the canonical, versioned slide format (Zod). Changing it means updating validators, fixtures, tests and exporters together.

@@ -8,10 +8,23 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 | 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
 | 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
 | 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ✅ |
-| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | 🟡 code done — waiting for the Supabase project |
-| 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ⬜ |
+| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ✅ |
+| 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | 🟡 in progress (`feat/launch`) |
 
-After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
+## When v1 is done (right after Sprint 6 is deployed) — agreed with the owner 2026-12-18
+1. **`releases/v1/` folder** in the repo (not a copy of the code — git keeps that):
+   - `Decko-AI-v1-sprint-report.pdf`: every sprint (goals, features, decisions/ADRs, tests, live checks, screenshots)
+   - `RELEASE-NOTES.md`, setup guides (Supabase, deploy), key screenshots
+2. **Git tag `v1.0`** on the deployed commit (permanent snapshot, downloadable as a zip on GitHub).
+
+## Version 2 — "Motion" (decided 2026-12-19, starts after v1 is live)
+Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
+- **First: cinematic transitions** — AI "Smart Morph" (elements glide/transform between slides), AI-ordered builds synced to speaker notes, living animated themes. ~2 sprints.
+- Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts → live audience polls + AI rehearsal coach.
+- Devices: **mixed, including older laptops** — full effects on capable machines, automatic lighter version on slow ones, calm fades when "reduce motion" is on.
+- Exports: PPTX/PDF get a clean static version; the full motion lives on the web link.
+
+Other P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
 
 ## Sprint 1 — done (2026-12-17)
 - Project moved to `C:\dev\decko-ai`, own git repo; blueprint copied into `docs/`.
