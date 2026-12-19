@@ -91,7 +91,7 @@ export default function Home() {
           <div className="top-actions">
             <div className="search-slot"><SearchBox source={auth.status === "signed-in" ? { kind: "cloud" } : { kind: "local", deck: savedDeck }} /></div>
             {auth.status === "signed-out" ? (
-              <Link href="/login" className="generate-button no-underline" style={{ padding: "7px 14px" }}><LogIn size={15} /> Sign in</Link>
+              <Link href="/login" className="generate-button topbar-signin no-underline" style={{ padding: "7px 14px" }}><LogIn size={15} /> Sign in</Link>
             ) : (
               auth.status === "signed-in"
                 ? <Link href="/account" className="top-avatar no-underline" aria-label="Your account" title="Your account">{initial}</Link>
