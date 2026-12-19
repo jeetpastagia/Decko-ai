@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decko AI v1.0 — launch banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  Launch banner (1200×675, rendered at 2×): product name + version, feature line,
+  pill, and device mockups (laptop = editor, phone = mobile home) built in CSS
+  around real screenshots in shots/. Dark charcoal with an amber accent.
+-->
+<style>
+  :root { --bg:#0e0d0b; --ink:#f5f1e8; --soft:#a39d90; --amber:#f2a93b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); }
+  body { font-family:Manrope,sans-serif; color:var(--ink); }
+  .canvas { position:relative; width:1200px; height:675px; overflow:hidden; isolation:isolate;
+    background:radial-gradient(620px 420px at 74% 56%, #f2a93b2e, transparent 70%), radial-gradient(900px 500px at 10% 0%, #ffffff0b, transparent 60%), var(--bg); }
+  .dots { position:absolute; inset:0; z-index:-1; opacity:.5;
+    background-image:radial-gradient(#ffffff22 1px, transparent 1.2px); background-size:22px 22px;
+    -webkit-mask-image:radial-gradient(ellipse 60% 70% at 70% 50%, #000 30%, transparent 80%); mask-image:radial-gradient(ellipse 60% 70% at 70% 50%, #000 30%, transparent 80%); }
+  .streak { position:absolute; left:560px; top:330px; width:700px; height:2px; background:linear-gradient(90deg,transparent,#f2a93b90,transparent); filter:blur(1px); transform:rotate(-8deg); z-index:-1; }
+
+  .logo { position:absolute; left:56px; top:46px; display:flex; align-items:center; gap:10px; font-size:22px; font-weight:800; letter-spacing:-.8px; }
+  .logo .mark { width:34px; height:34px; border-radius:10px; background:var(--amber); display:grid; place-items:center; }
+  .logo small { font-size:12px; color:var(--amber); letter-spacing:0; }
+
+  .copy { position:absolute; left:56px; top:228px; width:520px; }
+  h1 { margin:0; font-size:76px; font-weight:800; letter-spacing:-3px; line-height:1; white-space:nowrap; }
+  h1 span { color:var(--amber); letter-spacing:-2px; }
+  .features { margin-top:18px; font-size:17px; color:#d6d0c4; font-weight:600; }
+  .features i { font-style:normal; color:#5f5a50; margin:0 8px; }
+  .pill { margin-top:26px; display:inline-flex; align-items:center; gap:10px; padding:10px 18px; border-radius:999px; font-size:15px; font-weight:700;
+    background:#ffffff0d; border:1px solid #ffffff22; }
+  .pill b { width:8px; height:8px; border-radius:50%; background:var(--amber); box-shadow:0 0 10px var(--amber); }
+  .pill em { font-style:normal; color:var(--soft); margin:0 2px; }
+  .url { margin-top:30px; font-size:15px; font-weight:700; color:var(--soft); letter-spacing:.3px; }
+  .url b { color:var(--ink); }
+
+  /* laptop */
+  .laptop { position:absolute; left:590px; top:120px; width:560px; transform:perspective(1800px) rotateY(-14deg) rotateX(4deg); transform-origin:left center; }
+  .screen { background:#1b1a17; border-radius:16px 16px 6px 6px; padding:12px 12px 14px; box-shadow:0 0 0 1.5px #3a3832, 0 40px 80px #000000b0; }
+  .screen .cam { width:6px; height:6px; border-radius:50%; background:#3a3832; margin:-6px auto 6px; }
+  .screen img { display:block; width:100%; border-radius:4px; }
+  .base { position:relative; height:20px; margin:0 -34px; background:linear-gradient(180deg,#3b3933,#1f1e1a); border-radius:2px 2px 14px 14px; box-shadow:0 26px 40px #000000c0; }
+  .base::before { content:""; position:absolute; left:50%; top:0; width:110px; height:7px; transform:translateX(-50%); background:#2a2924; border-radius:0 0 8px 8px; }
+
+  /* phone */
+  .phone { position:absolute; left:1000px; top:240px; width:168px; padding:7px; border-radius:30px; background:#151411;
+    box-shadow:0 0 0 1.5px #3d3b34, 0 40px 70px #000000c0; transform:rotate(4deg); }
+  .phone .screen-in { border-radius:23px; overflow:hidden; background:#fff; padding-top:20px; }
+  .phone img { display:block; width:100%; }
+  .phone .notch { position:absolute; left:50%; top:13px; width:44px; height:12px; z-index:2; border-radius:8px; background:#151411; transform:translateX(-50%); }
+  .glow-floor { position:absolute; left:600px; top:560px; width:600px; height:60px; background:radial-gradient(ellipse at center,#f2a93b40,transparent 70%); filter:blur(10px); z-index:-1; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="dots"></div><div class="streak"></div><div class="glow-floor"></div>
+  <div class="logo"><div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0e0d0b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></div><span>decko<small> AI</small></span></div>
+
+  <div class="copy">
+    <h1>DECKO AI <span>v1.0</span></h1>
+    <div class="features">AI Presentations<i>·</i>Smart Design<i>·</i>PPTX &amp; PDF Export</div>
+    <div class="pill"><b></b>Free<em>·</em>Any Device<em>·</em>Private by Design</div>
+    <div class="url">Try it → <b>decko-ai.vercel.app</b></div>
+  </div>
+
+  <div class="laptop"><div class="screen"><div class="cam"></div><img src="shots/editor.png" alt=""></div><div class="base"></div></div>
+  <div class="phone"><div class="notch"></div><div class="screen-in"><img src="shots/phone-home.png" alt=""></div></div>
+</div>
+</body>
+</html>

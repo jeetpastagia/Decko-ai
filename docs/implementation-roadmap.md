@@ -12,7 +12,7 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 | 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ✅ live at https://decko-ai.vercel.app |
 
 ## When v1 is done (right after Sprint 6 is deployed) — agreed with the owner 2026-12-18
-1. **`releases/v1/` folder** in the repo (not a copy of the code — git keeps that):
+1. **`version-released/v1/` folder** in the repo (not a copy of the code — git keeps that):
    - `Decko-AI-v1-sprint-report.pdf`: every sprint (goals, features, decisions/ADRs, tests, live checks, screenshots)
    - `RELEASE-NOTES.md`, setup guides (Supabase, deploy), key screenshots
 2. **Git tag `v1.0`** on the deployed commit (permanent snapshot, downloadable as a zip on GitHub).
