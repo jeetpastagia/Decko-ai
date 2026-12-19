@@ -1,0 +1,117 @@
+# Technical decisions
+
+Short ADRs. Format: context → decision → consequences. Dates are when agreed.
+
+## ADR-001 — Canonical slide document (2026-12-17)
+**Context:** Editor, AI, renderer and exporters must agree on one format (blueprint 04).
+**Decision:** Zod schemas in `src/slide-engine/schema` are the source of truth; TS types are inferred from them. `schemaVersion: 1`. Positions are 0–100 percentages; font size is in 1/1000 of slide width. Additions to the blueprint: optional `style.listStyle` (`none | bullet | number`) so bullets export as native PowerPoint bullets.
+**Consequences:** Any schema change needs a version bump/migration plus updated tests and fixtures.
+
+## ADR-002 — AI provider: Gemini behind an adapter (2026-12-17)
+**Context:** Free-first product; blueprint requires provider independence.
+**Decision:** Start with Google Gemini (free tier) via a `DeckoAIProvider` adapter. Model output is schema-validated; the AI selects layouts and fills `SlideContent`, never raw coordinates or markup.
+**Consequences:** Claude/OpenRouter can be added later as another adapter. Free-tier limits need quotas (Sprint 6).
+**Update (Sprint 2):** Default model `gemini-flash-lite-latest` (measured ~1.6 s for a small request vs 48–400 s for `gemini-flash-latest` on the same key). Configurable via `GEMINI_MODEL` / `GEMINI_THINKING_LEVEL`. REST API called directly (no SDK); key sent in a header, never in URLs or logs.
+
+## ADR-012 — AI content guards enforced in code (2026-12-17)
+**Context:** In live tests the model invented statistics ("85%", labelled illustrative), mis-numbered batched slides, and used the closing layout mid-deck.
+**Decision:** Never rely on prompts alone for correctness. Code enforces: stat slides only for numbers present in user-approved text; exact slide count per batch, mapped by order; bookend layouts by position; length budgets by trimming.
+
+## ADR-003 — Rendering (2026-12-17)
+**Decision:** React DOM renderer with absolute positioning and CSS container-query units (`cqw`) so slides scale identically at any size (thumbnails, editor, presenter). Unsupported element types (image/chart/diagram) render a labelled placeholder until their sprint.
+
+## ADR-005 — Auth and data: Supabase cloud (2026-12-17)
+**Decision:** Hosted Supabase (Postgres, Auth, Storage) with RLS on every user-owned table plus server-side ownership checks. Email/password sign-in first; Google sign-in later.
+
+## ADR-009 — Styling (2026-12-17)
+**Decision:** Keep the starter's hand-written dashboard CSS; use Tailwind v4 for new components. Defer shadcn/ui until we need complex primitives (dialogs, menus) in the editor.
+**Reason:** The existing design is polished; rewriting it adds no user value now.
+
+## ADR-010 — Fonts (2026-12-17)
+**Decision:** `next/font/google` self-hosts Manrope, DM Sans, Inter and Source Serif 4 at build time (no runtime Google request). Themes reference them via CSS variables and name a PPTX fallback font.
+
+## ADR-011 — Next.js 16 + Zod 4 (2026-12-17)
+**Context:** The starter pinned Next 15 and Zod 3; `npm audit` reported a high-severity Zod memory-exhaustion issue (we validate untrusted AI/API input) and a PostCSS issue via Next 15.
+**Decision:** Upgrade to Next 16 and Zod 4 while the codebase is small.
+
+## ADR-013 — Custom colours (2026-12-18)
+**Context:** Users asked for colours beyond the 7 theme tokens.
+**Decision:** Additive, optional schema fields (no version bump; old decks stay valid): `TextStyle.customColor`, `ShapeElement.customFill`, `ShapeElement.customStroke`, each `#rrggbb`. A custom colour overrides the token and stays fixed when the theme changes; picking a theme colour clears it. The text panel warns when a colour fails WCAG contrast on the theme background (4.5:1, or 3:1 for text ≥ 32 units).
+**Consequences:** Exporters (Sprint 4) must read `custom*` before the token.
+
+## ADR-014 — CSS cascade layers (2026-12-18)
+**Context:** Unlayered legacy rules (e.g. `button, textarea { font: inherit }`) beat every Tailwind utility, so editor buttons and inputs ignored their text sizes.
+**Decision:** All hand-written CSS lives in `@layer base` (element rules) or `@layer components` (class rules); Tailwind utilities always win. Never add unlayered CSS.
+
+## ADR-015 — Richer text styles, fonts, lists and shapes (2026-12-18)
+**Context:** Users wanted more choice than Heading/Body fonts, three list options and five shapes.
+**Decision:** More optional schema fields, with no version bump, so old decks stay valid:
+- `TextStyle` gains `customFont` (one of 12 allowlisted fonts in `slide-engine/fonts.ts`), `italic`, `underline`, `textCase`, `letterSpacing` (em), `listAccent`, and weights 300 and 900.
+- `listStyle` gains 8 bullet and 5 numbering styles (`slide-engine/lists.ts`). Markers are drawn as real text, not with CSS `list-style`, so the editor and PowerPoint use the same characters.
+- Shapes gain triangle, diamond, pentagon, hexagon and star, drawn as SVG polygons.
+- Extra fonts are self-hosted by next/font with `preload: false`, so a font downloads only when a slide uses it. next/font needs each option written out in full, so options can't be shared through an object spread.
+**Consequences:** Exporters (Sprint 4) must read `customFont` (its `pptx` name), `listMarker()` for markers, and the polygon point lists in the renderer.
+
+## ADR-016 — Deck health check (2026-12-18)
+**Context:** The blueprint's P0 "basic layout QA". AI decks and user edits can leave text overflowing its box, unreadable colours or crowded slides.
+**Decision:**
+- `features/quality/health-check.ts` is a pure function `checkDeck(doc, theme, overflow)`.
+- Text overflow is measured in the browser: `OverflowProbe` renders every slide offscreen at 960px and compares text height with box height, allowing 2% for rounding.
+- Contrast is checked against the shape behind the text when there is one.
+- Results appear in the editor's Check tab, as dots on the slide rail, and as dashed red outlines on the canvas.
+- One-click fixes: shrink text to fit (estimated from the overflow ratio, since text area grows with size²) and remove empty boxes.
+**Consequences:** The same checks can gate export in Sprint 4 ("3 slides have text that doesn't fit — export anyway?").
+
+## ADR-004 — PDF export via the browser's print (2026-12-18)
+**Context:** The options were browser print, LibreOffice converting the PPTX, or a server-side PDF library/headless browser.
+**Decision:** A `/print` view renders every slide with the same `SlideRenderer` at 13.333×7.5 in pages (`@page`, `print-color-adjust: exact`). The browser saves it as PDF.
+- Pixel-identical to the editor, with selectable text and embedded fonts.
+- No server cost, and deck content never leaves the browser.
+**Consequences:**
+- It takes one extra click ("Save as PDF").
+- If one-click download becomes important, run the same `/print` page in headless Chromium on the server (`page.pdf`, verified to produce correct pages).
+
+## ADR-017 — PowerPoint export in the browser with pptxgenjs (2026-12-18)
+**Decision:**
+- Exporting runs in two steps: `planDeck` (pure: inches, points, font names, bullet codes, shape types) then `buildPptx` (pptxgenjs, loaded with a dynamic import).
+- Text boxes have zero inset so positions match the editor.
+- Lists use native PowerPoint bullets and numbering, so they stay editable.
+- Lines are horizontal through their box's centre, as in the renderer.
+**Consequences:** The limitations are listed in the roadmap (Sprint 4). Charts, images and diagrams export as labelled placeholders until they exist in the editor.
+
+
+## ADR-018 — Accounts and cloud saving (2026-12-18)
+**Decision:**
+- Supabase Auth with email and password, with sessions in cookies via `@supabase/ssr`.
+- All deck reads and writes go through our API routes using the user's own session. RLS applies, and the routes also filter by owner and Zod-validate documents. No direct table writes from the browser, so nothing unvalidated reaches the database.
+- No service-role key in the app.
+- Saves use optimistic concurrency (`revision`): a save must name the revision it started from, otherwise it gets 409. This protects against two tabs overwriting each other.
+- Versions are full snapshots (decks are small JSON): automatic at most every 10 minutes, named on demand, newest 50 kept.
+- The app keeps working without Supabase configured (browser-only mode).
+**Consequences:**
+- The free tier's email sending is rate-limited; set up custom SMTP before launch (Sprint 6).
+- Account deletion: done in Sprint 6 without the service role (see ADR-008).
+
+## ADR-008 — Daily AI limits in the database (2026-12-19)
+**Decision:**
+- AI requires sign-in once accounts are on.
+- Per user per day (UTC): 25 outlines, 10 new decks, 60 slide rewrites. Whole site: 500 new decks a day, as a cap on the AI bill.
+- Limits and counters live in Postgres (migration 0002). Users can only read their own row. One `security definer` function, `consume_ai_quota(kind)`, increments atomically and refuses past the limit. The limit is not a parameter, so a client can't raise it.
+- Every AI route runs one guard, in this order: same-site → sign-in → short burst limit → body validation → quota. An invalid request never uses allowance. If the quota check is unavailable, AI is refused (fail closed).
+- Account deletion uses `delete_my_account()` (`security definer`, deletes only `auth.uid()`; cascades remove everything owned). Still no service-role key.
+**Consequences:**
+- A request that fails at the AI provider still counts. Accepted for simplicity; a refund function would let users reset their own counter.
+- To change limits, edit the SQL and re-run it.
+
+## ADR-019 — Production hardening and deployment (2026-12-19)
+**Decision:**
+- Deployed on Vercel (Hobby). Every push to `main` deploys.
+- Security headers on every response: CSP (self + Supabase only; Gemini is called from the server), `frame-ancestors 'none'`, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, and HSTS in production.
+- Friendly 404, page-error and global-error screens. Logs carry names and IDs only, never deck content.
+- Playwright E2E runs against a production build with the mock AI and accounts off, so it needs no keys.
+**Consequences:**
+- The CSP allows inline scripts, because Next's bootstrap doesn't use nonces. Revisit with nonces if third-party scripts are ever added.
+
+## Open decisions
+- ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
+- Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

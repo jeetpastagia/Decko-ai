@@ -90,8 +90,28 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - The app keeps working without Supabase configured (browser-only mode).
 **Consequences:**
 - The free tier's email sending is rate-limited; set up custom SMTP before launch (Sprint 6).
-- Account deletion needs an admin call (service role on the server only); planned for Sprint 6.
+- Account deletion: done in Sprint 6 without the service role (see ADR-008).
+
+## ADR-008 — Daily AI limits in the database (2026-12-19)
+**Decision:**
+- AI requires sign-in once accounts are on.
+- Per user per day (UTC): 25 outlines, 10 new decks, 60 slide rewrites. Whole site: 500 new decks a day, as a cap on the AI bill.
+- Limits and counters live in Postgres (migration 0002). Users can only read their own row. One `security definer` function, `consume_ai_quota(kind)`, increments atomically and refuses past the limit. The limit is not a parameter, so a client can't raise it.
+- Every AI route runs one guard, in this order: same-site → sign-in → short burst limit → body validation → quota. An invalid request never uses allowance. If the quota check is unavailable, AI is refused (fail closed).
+- Account deletion uses `delete_my_account()` (`security definer`, deletes only `auth.uid()`; cascades remove everything owned). Still no service-role key.
+**Consequences:**
+- A request that fails at the AI provider still counts. Accepted for simplicity; a refund function would let users reset their own counter.
+- To change limits, edit the SQL and re-run it.
+
+## ADR-019 — Production hardening and deployment (2026-12-19)
+**Decision:**
+- Deployed on Vercel (Hobby). Every push to `main` deploys.
+- Security headers on every response: CSP (self + Supabase only; Gemini is called from the server), `frame-ancestors 'none'`, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, and HSTS in production.
+- Friendly 404, page-error and global-error screens. Logs carry names and IDs only, never deck content.
+- Playwright E2E runs against a production build with the mock AI and accounts off, so it needs no keys.
+**Consequences:**
+- The CSP allows inline scripts, because Next's bootstrap doesn't use nonces. Revisit with nonces if third-party scripts are ever added.
 
 ## Open decisions
-- ADR-006 Long-running jobs — still synchronous (outline ≈ 2–7 s, slides ≈ 2–8 s), which is fine for ≤12 slides. Revisit in Sprint 6 if generation gets slower or longer.
-- ADR-008 Free-plan usage limits — Sprint 6.
+- ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
+- Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.
