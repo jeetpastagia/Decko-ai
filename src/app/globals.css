@@ -6,7 +6,7 @@
  * utilities such as text-[11px] on every button and textarea.
  */
 @layer base {
-  :root{--bg:#f8f8fc;--panel:#fff;--text:#181725;--muted:#88889a;--line:#eae9f1;--purple:#7357ed;--purple-dark:#5e43d7;--purple-soft:#f0edff;--sidebar:260px}
+  :root{--logo-from:#8c72ff;--logo-to:#5a3fd6;--logo-ink:#fff;--bg:#f8f8fc;--panel:#fff;--text:#181725;--muted:#88889a;--line:#eae9f1;--purple:#7357ed;--purple-dark:#5e43d7;--purple-soft:#f0edff;--sidebar:260px}
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--font-dm-sans),sans-serif}
   button,textarea,input,select{font:inherit}
@@ -19,6 +19,7 @@
   .sidebar{width:var(--sidebar);position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);padding:25px 16px 15px;display:flex;flex-direction:column;z-index:5}
   .brand{display:flex;align-items:center;gap:10px;font:800 23px var(--font-manrope),sans-serif;letter-spacing:-1.1px;padding:0 9px 28px}
   .brand-mark{width:32px;height:32px;border-radius:11px;background:linear-gradient(145deg,#8c72ff,#6246dc);color:#fff;display:grid;place-items:center;box-shadow:0 5px 12px #795de532}
+  .logo-mark{display:block;flex-shrink:0;filter:drop-shadow(0 5px 10px #795de538)}
   .brand-ai{font-size:13px;letter-spacing:-.2px;color:#77758a;font-weight:600}
   .workspace-select{display:flex;align-items:center;gap:10px;text-align:left;background:#faf9fe;border:1px solid #eeedf4;border-radius:12px;padding:10px;margin-bottom:25px;color:var(--text)}
   .workspace-avatar{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#e8e1ff;color:#694de0;font-weight:700}
