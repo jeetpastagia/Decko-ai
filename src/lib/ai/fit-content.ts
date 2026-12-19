@@ -68,6 +68,11 @@ export function fitPosition(layoutId: LayoutId, content: SlideContent, index: nu
   return { layoutId, content };
 }
 
+/** Section numbers ("02") belong only on section slides; elsewhere the label is dropped. */
+export function tidyEyebrow(layoutId: LayoutId, content: SlideContent): SlideContent {
+  return layoutId !== "section" && content.eyebrow && /^[\d\s.#-]+$/.test(content.eyebrow) ? { ...content, eyebrow: undefined } : content;
+}
+
 /** Pick a layout that can actually show the content. */
 export function fitLayout(layoutId: LayoutId, content: SlideContent, index: number, sourceText = ""): { layoutId: LayoutId; content: SlideContent } {
   switch (layoutId) {

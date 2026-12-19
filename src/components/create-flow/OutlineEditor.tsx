@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { MAX_SLIDES, MIN_SLIDES, type Outline } from "@/features/generation/schemas";
+import { MAX_OUTLINE_SLIDES, MIN_SLIDES, type Outline } from "@/features/generation/schemas";
 
 const input = "w-full rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
 
@@ -17,7 +17,12 @@ export function OutlineEditor({ outline, onChange }: { outline: Outline; onChang
     onChange({ ...outline, slides: next });
   };
   const remove = (index: number) => onChange({ ...outline, slides: slides.filter((_, i) => i !== index) });
-  const add = () => onChange({ ...outline, slides: [...slides, { title: "New slide", purpose: "", keyPoints: [] }] });
+  // New slides go before the thank-you slide, so it stays last.
+  const add = () => {
+    const blank = { title: "New slide", purpose: "", keyPoints: [] };
+    const at = slides.at(-1)?.kind === "thank-you" ? slides.length - 1 : slides.length;
+    onChange({ ...outline, slides: [...slides.slice(0, at), blank, ...slides.slice(at)] });
+  };
 
   return (
     <div className="space-y-3">
@@ -37,7 +42,7 @@ export function OutlineEditor({ outline, onChange }: { outline: Outline; onChang
                   className={`${input} min-h-[64px] resize-y`}
                   value={slide.keyPoints.join("\n")}
                   placeholder="Key points, one per line"
-                  onChange={(e) => update(i, { keyPoints: e.target.value.split("\n").slice(0, 6).map((p) => p.slice(0, 160)) })}
+                  onChange={(e) => update(i, { keyPoints: e.target.value.split("\n").slice(0, 6).map((p) => p.slice(0, 200)) })}
                 />
               </div>
               <div className="flex shrink-0 flex-col gap-1">
@@ -49,8 +54,8 @@ export function OutlineEditor({ outline, onChange }: { outline: Outline; onChang
           </li>
         ))}
       </ol>
-      <button type="button" onClick={add} disabled={slides.length >= MAX_SLIDES} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfc6f5] bg-transparent px-3 py-2 text-[12px] font-semibold text-[#6246dc] disabled:opacity-40">
-        <Plus size={14} /> Add slide <span className="font-normal text-[#8a88a0]">({slides.length}/{MAX_SLIDES})</span>
+      <button type="button" onClick={add} disabled={slides.length >= MAX_OUTLINE_SLIDES} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfc6f5] bg-transparent px-3 py-2 text-[12px] font-semibold text-[#6246dc] disabled:opacity-40">
+        <Plus size={14} /> Add slide <span className="font-normal text-[#8a88a0]">({slides.length}/{MAX_OUTLINE_SLIDES})</span>
       </button>
     </div>
   );
@@ -63,7 +68,8 @@ export function cleanOutline(outline: Outline): Outline {
     slides: outline.slides.map((s) => ({
       title: s.title.trim() || "Untitled slide",
       purpose: s.purpose,
-      keyPoints: s.keyPoints.map((p) => p.trim()).filter(Boolean)
+      keyPoints: s.keyPoints.map((p) => p.trim()).filter(Boolean),
+      ...(s.kind ? { kind: s.kind } : {})
     }))
   };
 }

@@ -8,9 +8,11 @@
 import { buildSlide, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
-import type { ColorToken, ElementBuild, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle } from "@/slide-engine/schema";
+import type { AmbientKind, ColorToken, ElementBuild, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
+import { syncBuildsToNotes } from "@/features/motion/notes-sync";
+import type { ResolvedMotionPlan } from "@/features/motion/ai-plan";
 
 export const MAX_SLIDES = 100;
 
@@ -36,7 +38,10 @@ export type Operation =
   | { type: "set_motion_style"; style: MotionStyle }
   | { type: "plan_motion"; style: MotionStyle }
   | { type: "set_slide_transition"; slideId: string; transition: SlideTransition | null }
-  | { type: "set_element_build"; slideId: string; elementId: string; build: ElementBuild | null };
+  | { type: "set_element_build"; slideId: string; elementId: string; build: ElementBuild | null }
+  | { type: "set_ambient"; ambient: AmbientKind }
+  | { type: "sync_builds_to_notes"; slideId: string }
+  | { type: "apply_motion_plan"; plan: ResolvedMotionPlan };
 
 export class OperationError extends Error {
   constructor(message: string) {
@@ -221,6 +226,43 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         else delete copy.transition;
         return copy;
       });
+
+    case "set_ambient": {
+      const motion = { ...doc.motion, style: deckStyle(doc) };
+      if (op.ambient === "none") delete motion.ambient;
+      else motion.ambient = op.ambient;
+      return { ...doc, motion };
+    }
+
+    case "sync_builds_to_notes":
+      return withSlide(doc, op.slideId, syncBuildsToNotes);
+
+    case "apply_motion_plan": {
+      // Start from the director's plan (morph links, sensible builds), then let the AI's choices win.
+      const base = directMotion(doc, op.plan.style);
+      const bySlide = new Map(op.plan.slides.map((s) => [s.slideId, s]));
+      return {
+        ...base,
+        motion: { style: op.plan.style, plannedBy: "ai", ...(op.plan.ambient !== "none" ? { ambient: op.plan.ambient } : {}) },
+        slides: base.slides.map((slide) => {
+          const entry = bySlide.get(slide.id);
+          if (!entry) return slide;
+          const copy: Slide = {
+            ...slide,
+            elements: slide.elements.map((el) => {
+              const next = { ...el };
+              delete next.build;
+              const build = op.plan.style === "off" ? undefined : entry.builds[el.id];
+              if (build) next.build = { ...build, step: clamp(Math.round(build.step), 1, 30) };
+              return next;
+            })
+          };
+          if (entry.transition) copy.transition = entry.transition;
+          else delete copy.transition;
+          return copy;
+        })
+      };
+    }
 
     case "set_element_build":
       return withElement(doc, op.slideId, op.elementId, (el) => {

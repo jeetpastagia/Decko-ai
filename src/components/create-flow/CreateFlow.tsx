@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
-import { type GenerationRequest, type Outline } from "@/features/generation/schemas";
+import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
 import { cloud } from "@/features/presentations/cloud-client";
 import { useAuth } from "@/features/auth/useAuth";
@@ -52,7 +52,9 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     lengthMode: "auto",
     slideCount: 7,
     durationMinutes: 10,
-    themeId: defaultThemeId
+    themeId: defaultThemeId,
+    thankYouSlide: true,
+    detail: "detailed"
   });
   const [outline, setOutline] = useState<Outline | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
@@ -97,7 +99,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   async function makeSlides() {
     if (!outline) return;
     const cleaned = cleanOutline(outline);
-    const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: cleaned.slides.length }, cleaned, signal));
+    const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, cleaned.slides.length)) }, cleaned, signal));
     if (deck) {
       saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
       // Signed in: save straight to the account. If that fails, fall back to this browser so nothing is lost.
@@ -159,6 +161,27 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
               <label className="block"><span className={label}>LANGUAGE</span><input className={field} list="language-suggestions" value={form.language} maxLength={40} onChange={(e) => set("language", e.target.value)} /><datalist id="language-suggestions">{languageSuggestions.map((l) => <option key={l} value={l} />)}</datalist></label>
             </div>
             <SlideLengthPicker value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <fieldset className="m-0 border-0 p-0">
+                <legend className={label}>HOW MUCH DETAIL?</legend>
+                <div role="radiogroup" aria-label="Detail level" className="grid grid-cols-2 gap-2">
+                  {([["detailed", "Detailed", "Full, informative points"], ["concise", "Concise", "Short phrases"]] as const).map(([id, name, hint]) => (
+                    <button key={id} type="button" role="radio" aria-checked={form.detail === id} onClick={() => set("detail", id)}
+                      className={`rounded-xl border-2 bg-white p-2.5 text-left ${form.detail === id ? "border-[#6a4ee6] bg-[#faf8ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
+                      <span className="block text-[12px] font-bold text-[#25233a]">{name}</span>
+                      <span className="block text-[10.5px] text-[#6e6c80]">{hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="m-0 border-0 p-0">
+                <legend className={label}>ENDING</legend>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[#eae9f1] bg-white p-2.5">
+                  <input type="checkbox" checked={form.thankYouSlide} onChange={(e) => set("thankYouSlide", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#6a4ee6]" />
+                  <span><span className="block text-[12px] font-bold text-[#25233a]">End with a &quot;Thank you&quot; slide</span><span className="block text-[10.5px] text-[#6e6c80]">Adds one closing slide that invites questions</span></span>
+                </label>
+              </fieldset>
+            </div>
             <fieldset className="m-0 border-0 p-0">
               <legend className={label}>THEME</legend>
               <div className="flex flex-wrap gap-2">

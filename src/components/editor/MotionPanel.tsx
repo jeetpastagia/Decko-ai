@@ -1,9 +1,13 @@
 "use client";
 
-import { Play, Sparkles, WandSparkles } from "lucide-react";
+import { useRef, useState } from "react";
+import { Loader2, MessageSquareText, Play, Sparkles, WandSparkles } from "lucide-react";
 import type { Operation } from "@/features/editing/operations";
+import { GenerationClientError, requestMotionPlan } from "@/features/generation/client";
+import { motionPlanInput, resolveMotionPlan } from "@/features/motion/ai-plan";
+import { syncBuildsToNotes } from "@/features/motion/notes-sync";
 import { deckStyle, listLines, morphPairs, resolveTransition, revealSchedule } from "@/features/motion/engine";
-import { buildEffects, motionStyles, transitionKinds, type ElementBuild, type MotionStyle, type PresentationDocument, type SlideElement, type SlideTransition } from "@/slide-engine/schema";
+import { ambientKinds, buildEffects, motionStyles, transitionKinds, type AmbientKind, type ElementBuild, type MotionStyle, type PresentationDocument, type SlideElement, type SlideTransition } from "@/slide-engine/schema";
 
 const styleInfo: Record<MotionStyle, { name: string; hint: string }> = {
   off: { name: "Off", hint: "Slides change instantly" },
@@ -11,6 +15,13 @@ const styleInfo: Record<MotionStyle, { name: string; hint: string }> = {
   smooth: { name: "Smooth", hint: "Elegant morphs and builds" },
   cinematic: { name: "Cinematic", hint: "Bold, camera-like moves" }
 };
+const ambientInfo: Record<AmbientKind, { name: string; hint: string }> = {
+  none: { name: "None", hint: "Still background" },
+  aurora: { name: "Aurora", hint: "Slow colour waves" },
+  glow: { name: "Glow", hint: "Soft breathing light" },
+  drift: { name: "Drift", hint: "Floating particles" }
+};
+const suggestions = ["Make it cinematic and dynamic", "Calm and professional", "Reveal points in the order I speak", "Playful, with floating particles"];
 const kindNames: Record<SlideTransition["kind"], string> = { auto: "Auto", none: "None (instant)", fade: "Fade", slide: "Slide in", push: "Push", zoom: "Zoom", morph: "Smart Morph" };
 const effectNames: Record<ElementBuild["effect"], string> = { fade: "Fade", rise: "Rise", scale: "Scale up", wipe: "Wipe" };
 const speeds = [
@@ -50,9 +61,57 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
   const maxClick = Math.max(1, ...slide.elements.map((e) => e.build?.step ?? 0)) + 1;
 
   const setBuild = (el: SlideElement, build: ElementBuild | null) => dispatch({ type: "set_element_build", slideId: slide.id, elementId: el.id, build });
+  const ambient = doc.motion?.ambient ?? "none";
+  const followsNotes = syncBuildsToNotes(slide) === slide;
+
+  // "Ask in words": the AI plans the whole deck's motion; applied as one undoable step.
+  const [ask, setAsk] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [aiNote, setAiNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  async function planWithAI(instruction: string) {
+    if (instruction.trim().length < 2 || asking) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setAsking(true);
+    setAiNote(null);
+    try {
+      const { body, refs } = motionPlanInput(doc, instruction);
+      const plan = await requestMotionPlan(body, controller.signal);
+      dispatch({ type: "apply_motion_plan", plan: resolveMotionPlan(doc, refs, plan) });
+      setAiNote({ ok: true, text: `${plan.summary} Undo with Ctrl+Z.` });
+    } catch (e) {
+      if (e instanceof GenerationClientError && e.code === "CANCELLED") return;
+      setAiNote({ ok: false, text: e instanceof GenerationClientError ? e.message : "Couldn't plan the motion. Please try again." });
+    } finally {
+      if (abortRef.current === controller) setAsking(false);
+    }
+  }
 
   return (
     <div className="space-y-5 p-4">
+      <section aria-labelledby="motion-ask" className="rounded-xl border border-[#e3dcff] bg-gradient-to-b from-[#faf8ff] to-white p-3">
+        <h2 id="motion-ask" className={`${label} flex items-center gap-1.5`}><MessageSquareText size={12} className="text-[#6246dc]" /> ASK AI FOR MOTION</h2>
+        <form onSubmit={(e) => { e.preventDefault(); void planWithAI(ask); }}>
+          <textarea aria-label="Describe the motion you want" value={ask} maxLength={300} rows={2} onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void planWithAI(ask); } }}
+            placeholder="e.g. Make it cinematic, reveal each point as I talk about it" className={`${field} resize-none`} />
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {suggestions.map((s) => (
+              <button key={s} type="button" disabled={asking} onClick={() => { setAsk(s); void planWithAI(s); }}
+                className="rounded-full border border-[#e4ddff] bg-white px-2 py-0.5 text-[10.5px] text-[#4b3aa8] hover:bg-[#f4f0ff] disabled:opacity-50">{s}</button>
+            ))}
+          </div>
+          <button type="submit" disabled={asking || ask.trim().length < 2}
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[#6246dc] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50">
+            {asking ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {asking ? "Planning motion…" : "Plan with AI"}
+          </button>
+        </form>
+        {aiNote && <p role={aiNote.ok ? "status" : "alert"} className={`m-0 mt-2 rounded-lg px-2.5 py-1.5 text-[11px] ${aiNote.ok ? "bg-[#f0fbf5] text-[#1d6b43]" : "bg-[#fff5f7] text-[#8a1f35]"}`}>{aiNote.text}</p>}
+        <p className="m-0 mt-1.5 text-[10px] text-[#8a88a0]">Slide text and speaker notes are sent to Google Gemini. Uses 1 AI slide edit from your daily allowance.</p>
+      </section>
+
       <section aria-labelledby="motion-style">
         <h2 id="motion-style" className={label}>DECK MOTION</h2>
         <div role="radiogroup" aria-label="Motion style" className="grid grid-cols-2 gap-2">
@@ -68,7 +127,21 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
           className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d8ceff] bg-[#f6f3ff] px-3 py-2 text-[12px] font-semibold text-[#4b3aa8] hover:bg-[#efe9ff]">
           <WandSparkles size={14} /> Auto-plan motion for every slide
         </button>
-        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">Links titles across slides for Smart Morph and builds the slides that benefit. Replaces earlier builds — undo with Ctrl+Z.</p>
+        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">Links titles across slides for Smart Morph and builds the slides that benefit, in the order your speaker notes mention them. Replaces earlier builds — undo with Ctrl+Z.</p>
+      </section>
+
+      <section aria-labelledby="motion-ambient">
+        <h2 id="motion-ambient" className={label}>LIVING BACKGROUND</h2>
+        <div role="radiogroup" aria-label="Living background" className="grid grid-cols-2 gap-2">
+          {ambientKinds.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={ambient === k} disabled={style === "off"} onClick={() => dispatch({ type: "set_ambient", ambient: k })}
+              className={`rounded-lg border-2 bg-white px-2.5 py-1.5 text-left disabled:opacity-50 ${ambient === k ? "border-[#6a4ee6] bg-[#f6f3ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
+              <b className="block text-[12px] text-[#25233a]">{ambientInfo[k].name}</b>
+              <span className="block text-[10.5px] leading-tight text-[#6e6c80]">{ambientInfo[k].hint}</span>
+            </button>
+          ))}
+        </div>
+        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">Moves gently behind your slides while presenting. Still when the viewer prefers reduced motion; not in exports.</p>
       </section>
 
       {style === "off" ? (
@@ -103,6 +176,16 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
               <h2 id="motion-builds" className={label}>BUILDS ON THIS SLIDE</h2>
               <span className="text-[10.5px] text-[#8a88a0]">{schedule.total === 0 ? "All at once" : `${schedule.total} click${schedule.total === 1 ? "" : "s"}`}</span>
             </div>
+            {schedule.total >= 2 && slide.speakerNotes.trim() && (
+              followsNotes ? (
+                <p className="m-0 text-[10.5px] text-[#1d6b43]">✓ Builds follow the order of your speaker notes (or the notes don&apos;t decide it).</p>
+              ) : (
+                <button type="button" onClick={() => dispatch({ type: "sync_builds_to_notes", slideId: slide.id })}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d8ceff] bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#4b3aa8] hover:bg-[#f6f3ff]">
+                  <MessageSquareText size={13} /> Reorder builds to match my speaker notes
+                </button>
+              )
+            )}
             <ul className="m-0 list-none space-y-1.5 p-0">
               {slide.elements.map((el) => {
                 const lines = listLines(el).length;

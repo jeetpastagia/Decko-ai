@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateDeck, generateOutline, SLIDES_PER_BATCH } from "@/lib/ai/orchestrator";
 import { createMockProvider } from "@/lib/ai/providers/mock";
-import { clip, fitContent, fitLayout, fitPosition, isGroundedStat } from "@/lib/ai/fit-content";
+import { clip, fitContent, fitLayout, fitPosition, isGroundedStat, tidyEyebrow } from "@/lib/ai/fit-content";
 import { AIError, type StructuredRequest } from "@/lib/ai/types";
-import { AUTO_RANGE, GenerationRequest, Outline, slideRange } from "@/features/generation/schemas";
+import { AUTO_RANGE, GenerationRequest, Outline, outlineRange, slideRange } from "@/features/generation/schemas";
+import { fitFontSize } from "@/slide-engine/layouts";
 import { parsePresentation } from "@/slide-engine/schema";
 import { rateLimit } from "@/lib/rate-limit";
 
-const request = GenerationRequest.parse({ topic: "Solar energy for schools", slideCount: 6, themeId: "ocean" });
+// Most tests count content slides only; the thank-you slide has its own tests below.
+const request = GenerationRequest.parse({ topic: "Solar energy for schools", slideCount: 6, themeId: "ocean", thankYouSlide: false });
 
 describe("generateOutline", () => {
   it("returns a valid outline with the requested slide count", async () => {
@@ -58,7 +60,7 @@ describe("slide length options", () => {
     expect(slideRange({ ...base, lengthMode: "auto" })).toEqual(AUTO_RANGE);
     expect(slideRange({ ...base, lengthMode: "duration", durationMinutes: 5 })).toEqual({ min: 4, max: 6 });
     expect(slideRange({ ...base, lengthMode: "duration", durationMinutes: 10 })).toEqual({ min: 7, max: 9 });
-    expect(slideRange({ ...base, lengthMode: "duration", durationMinutes: 60 })).toEqual({ min: 12, max: 12 });
+    expect(slideRange({ ...base, lengthMode: "duration", durationMinutes: 60 })).toEqual({ min: 20, max: 20 });
     expect(slideRange({ ...base, lengthMode: "duration", durationMinutes: 1 })).toEqual({ min: 3, max: 5 });
   });
 
@@ -72,7 +74,7 @@ describe("slide length options", () => {
       seen.push(input);
       return { title: "t", slides: Array(8).fill({ title: "s" }) };
     });
-    const auto = GenerationRequest.parse({ topic: "Volcanoes", lengthMode: "auto" });
+    const auto = GenerationRequest.parse({ topic: "Volcanoes", lengthMode: "auto", thankYouSlide: false });
     const outline = await generateOutline(provider, auto, 1000);
     expect(outline.slides).toHaveLength(8); // AI chose 8 within 5–10
     const schema = seen[0].schema as { properties: { slides: { minItems: number; maxItems: number } } };
@@ -80,12 +82,13 @@ describe("slide length options", () => {
     expect(seen[0].user).toMatchObject({ slideCountRange: { min: 5, max: 10 } });
 
     await generateOutline(provider, GenerationRequest.parse({ topic: "Volcanoes", lengthMode: "duration", durationMinutes: 15 }), 1000);
-    expect(seen[1].user).toMatchObject({ talkMinutes: 15, slideCountRange: { min: 9, max: 11 } });
+    // Thank-you slide is on by default: one extra slide on top of the 9–11 content slides.
+    expect(seen[1].user).toMatchObject({ talkMinutes: 15, slideCountRange: { min: 10, max: 12 }, endWithThankYouSlide: true, detail: "detailed" });
   });
 
   it("trims an outline that exceeds the range", async () => {
     const provider = createMockProvider(() => ({ title: "t", slides: Array(15).fill({ title: "s" }) }));
-    const outline = await generateOutline(provider, GenerationRequest.parse({ topic: "Volcanoes", lengthMode: "auto" }), 1000);
+    const outline = await generateOutline(provider, GenerationRequest.parse({ topic: "Volcanoes", lengthMode: "auto", thankYouSlide: false }), 1000);
     expect(outline.slides).toHaveLength(AUTO_RANGE.max);
   });
 });
@@ -249,5 +252,50 @@ describe("API routes", () => {
     const res = await POST(post({ topic: "Water cycle" }));
     expect(res.status).toBe(503);
     expect((await res.json()).error.code).toBe("AI_NOT_CONFIGURED");
+  });
+});
+
+describe("thank-you slide, detail level and longer decks", () => {
+  it("defaults: thank-you slide on, detailed content, up to 20 slides", () => {
+    const r = GenerationRequest.parse({ topic: "Volcanoes" });
+    expect(r).toMatchObject({ thankYouSlide: true, detail: "detailed" });
+    expect(GenerationRequest.safeParse({ topic: "Volcanoes", slideCount: 20 }).success).toBe(true);
+    expect(GenerationRequest.safeParse({ topic: "Volcanoes", slideCount: 21 }).success).toBe(false);
+    expect(outlineRange({ ...r, lengthMode: "exact", slideCount: 20 })).toEqual({ min: 21, max: 21 });
+  });
+
+  it("marks the last outline slide as the thank-you slide and writes it as a closing slide", async () => {
+    const provider = createMockProvider();
+    const req = GenerationRequest.parse({ topic: "Solar energy", slideCount: 5 });
+    const outline = await generateOutline(provider, req, 1000);
+    expect(outline.slides).toHaveLength(6);
+    expect(outline.slides.at(-1)).toMatchObject({ title: "Thank you", kind: "thank-you" });
+    expect(outline.slides.slice(0, -1).every((s) => !s.kind)).toBe(true);
+
+    const deck = await generateDeck(provider, req, outline, 1000);
+    const last = deck.slides.at(-1)!;
+    expect(last.layoutId).toBe("closing");
+    expect(last.elements.some((e) => e.type === "text" && e.content === "Thank you")).toBe(true);
+  });
+
+  it("no thank-you slide when turned off", async () => {
+    const outline = await generateOutline(createMockProvider(), GenerationRequest.parse({ topic: "Solar energy", slideCount: 5, thankYouSlide: false }), 1000);
+    expect(outline.slides).toHaveLength(5);
+    expect(outline.slides.some((s) => s.kind)).toBe(false);
+  });
+
+  it("section numbers are kept only on section slides", () => {
+    expect(tidyEyebrow("bullets", { title: "t", eyebrow: "01" }).eyebrow).toBeUndefined();
+    expect(tidyEyebrow("bullets", { title: "t", eyebrow: "Earth science" }).eyebrow).toBe("Earth science");
+    expect(tidyEyebrow("section", { title: "t", eyebrow: "02" }).eyebrow).toBe("02");
+  });
+
+  it("long bullets shrink to fit instead of overflowing; short ones keep the full size", () => {
+    const short = fitFontSize("One\nTwo\nThree", { width: 82, height: 54 }, { base: 24, min: 15, lineHeight: 1.45, list: true });
+    expect(short).toBe(24);
+    const long = Array(5).fill("A complete, specific statement of about twenty words that explains how the mechanism actually works in practice.").join("\n");
+    const size = fitFontSize(long, { width: 82, height: 54 }, { base: 24, min: 15, lineHeight: 1.45, list: true });
+    expect(size).toBeLessThan(24);
+    expect(size).toBeGreaterThanOrEqual(15);
   });
 });

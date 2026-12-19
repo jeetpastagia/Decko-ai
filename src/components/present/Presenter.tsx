@@ -26,6 +26,11 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
   const exitHref = cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor";
   const total = deck.slides.length;
   const theme = getTheme(deck.themeId);
+  // The end screen says "Thank you" unless the deck's own last slide already does.
+  const endsWithThanks = useMemo(() => {
+    const last = deck.slides.at(-1);
+    return Boolean(last?.elements.some((e) => e.type === "text" && /thank|danke|merci|gracias|obrigad|grazie|धन्यवाद|ありがとう|谢谢|شكر/i.test(e.content)));
+  }, [deck]);
   const [initialIndex] = useState(() => startIndexFromSearch(window.location.search, total));
   const steps = useMemo(() => stepsPerSlide(deck), [deck]);
   const [tier] = useState(browserMotionTier);
@@ -94,6 +99,7 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
           endScreen={
             <div className="grid aspect-video place-items-center bg-black text-center text-white/70">
               <div>
+                {!endsWithThanks && <p className="m-0 mb-3 text-[clamp(32px,6vw,84px)] font-extrabold tracking-tight text-white">Thank you</p>}
                 <p className="m-0 text-[clamp(16px,2vw,28px)]">End of presentation</p>
                 <p className="m-0 mt-2 text-[13px] text-white/45">Click or press Esc to exit</p>
               </div>
