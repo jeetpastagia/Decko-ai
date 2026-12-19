@@ -36,28 +36,31 @@ function hitLabel(hit: SearchHit) {
 }
 
 /**
- * The home page search: a box with a results list right under it. Finds
+ * The home page search: an always-visible box with a results list that drops
+ * down under it as you type (focus it with "/" or Ctrl+K). Finds
  * words in titles, slide text and speaker notes as you type; each result
  * shows the first slide, when it was edited and the matching line. Opening a
  * result goes straight to the slide that matched.
  *
- * Keyboard: ↑/↓ choose, Enter opens, Esc closes.
+ * Keyboard: ↑/↓ choose, Enter opens, Esc clears and closes.
  */
-export function SearchBox({ source, onClose }: { source: Source; onClose: () => void }) {
+export function SearchBox({ source }: { source: Source }) {
   const router = useRouter();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  /** Signed in: the deck text is loaded the first time the box is used, not on every page visit. */
+  const [used, setUsed] = useState(false);
   const [active, setActive] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [cloudData, setCloudData] = useState<{ decks: Deck[]; entries: SearchEntry[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Signed in: load the list and the text index once, when the box opens.
+  // Signed in: load the list and the text index once, the first time the box is used.
   useEffect(() => {
-    if (source.kind !== "cloud") return;
+    if (source.kind !== "cloud" || !used) return;
     let cancelled = false;
     Promise.all([cloud.list(), cloud.searchIndex()])
       .then(([list, entries]) => {
@@ -67,7 +70,17 @@ export function SearchBox({ source, onClose }: { source: Source; onClose: () => 
       })
       .catch((e: unknown) => { if (!cancelled) setError(e instanceof CloudError ? e.message : "Couldn't load your presentations."); });
     return () => { cancelled = true; };
-  }, [source.kind, attempt]);
+  }, [source.kind, used, attempt]);
+
+  // "/" or Ctrl/Cmd+K jumps to the box (unless typing somewhere already).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing)) { e.preventDefault(); inputRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const localDeck = source.kind === "local" ? source.deck : null;
   const data = useMemo(() => {
@@ -100,7 +113,7 @@ export function SearchBox({ source, onClose }: { source: Source; onClose: () => 
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key === "Escape") { e.preventDefault(); setQuery(""); setOpen(false); inputRef.current?.blur(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setOpen(true);
@@ -113,26 +126,27 @@ export function SearchBox({ source, onClose }: { source: Source; onClose: () => 
   }
 
   const loading = source.kind === "cloud" && !cloudData && !error;
+  const clear = () => { setQuery(""); setActive(0); inputRef.current?.focus(); };
   const optionId = (i: number) => `${listId}-option-${i}`;
 
   return (
-    <div ref={rootRef} className="relative">
-      <div role="search" className="flex h-[34px] items-center gap-2 rounded-[9px] border border-[#d8ceff] bg-white px-2.5 shadow-[0_0_0_3px_#efeaff]">
-        <Search size={15} className="shrink-0 text-[#6246dc]" />
+    <div ref={rootRef} className="relative w-full">
+      <div role="search" className="flex h-[40px] items-center gap-2.5 rounded-[12px] border border-[#ddd5fb] bg-white px-3 shadow-[0_0_0_3px_#f1edff] transition-shadow focus-within:border-[#c6b8fb] focus-within:shadow-[0_0_0_4px_#e8e1ff]">
+        <Search size={17} className="shrink-0 text-[#6246dc]" />
         <input
-          ref={inputRef} autoFocus type="text" value={query} maxLength={MAX_QUERY_LENGTH}
-          onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); }}
-          onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
+          ref={inputRef} type="text" value={query} maxLength={MAX_QUERY_LENGTH}
+          onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); setUsed(true); }}
+          onFocus={() => { setOpen(true); setUsed(true); }} onKeyDown={onKeyDown}
           placeholder="Search presentations…" aria-label="Search your presentations"
           role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={open && activeIndex >= 0 ? optionId(activeIndex) : undefined}
-          className="w-[150px] border-0 bg-transparent text-[12px] text-[#25233a] outline-none sm:w-[220px]"
+          className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#25233a] outline-none placeholder:text-[#8f8da3]"
         />
-        <button type="button" onClick={onClose} aria-label="Close search" className="grid h-5 w-5 place-items-center rounded border-0 bg-transparent p-0 text-[#8a88a0] hover:text-[#25233a]"><X size={14} /></button>
+        {query && <button type="button" onClick={clear} aria-label="Clear search" className="grid h-6 w-6 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 text-[#8a88a0] hover:bg-[#f4f3f9] hover:text-[#25233a]"><X size={15} /></button>}
       </div>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[min(440px,calc(100vw-32px))] overflow-hidden rounded-xl border border-[#e9e6f2] bg-white text-left shadow-[0_16px_48px_#1b173c26]">
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden md:left-auto md:w-[440px] rounded-xl border border-[#e9e6f2] bg-white text-left shadow-[0_16px_48px_#1b173c26]">
           {loading ? (
             <p role="status" className="m-0 flex items-center gap-2 px-4 py-4 text-[12px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Loading your presentations…</p>
           ) : error ? (
@@ -170,7 +184,7 @@ export function SearchBox({ source, onClose }: { source: Source; onClose: () => 
               )}
               {!q && !rows.length && <p className="m-0 px-4 pb-4 pt-1 text-[12px] text-[#6e6c80]">No presentations yet — create one and it will show up here.</p>}
               {q && results.length > MAX_SHOWN && <p className="m-0 border-t border-[#f0eef6] px-4 py-2 text-[11px] text-[#9b99aa]">Showing the best {MAX_SHOWN} of {results.length} — type more words to narrow it down.</p>}
-              <p className="m-0 hidden border-t border-[#f0eef6] px-4 py-2 text-[10.5px] text-[#9b99aa] sm:block">↑ ↓ to choose · Enter to open · Esc to close</p>
+              <p className="m-0 hidden border-t border-[#f0eef6] px-4 py-2 text-[10.5px] text-[#9b99aa] sm:block">↑ ↓ to choose · Enter to open · Esc to clear</p>
             </>
           )}
         </div>

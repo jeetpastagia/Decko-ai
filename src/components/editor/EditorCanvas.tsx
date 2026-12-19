@@ -184,8 +184,11 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
           )}
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-[#6e6c80]">
+      <p className="mt-2 text-[11px] text-[#6e6c80] [@media(pointer:coarse)]:hidden">
         Click to select · drag to move (snaps to guides; hold Alt for free placement) · corner to resize · double-click to edit text · press ? for all shortcuts
+      </p>
+      <p className="mt-2 hidden text-[11px] text-[#6e6c80] [@media(pointer:coarse)]:block">
+        Tap to select · drag to move · drag a corner to resize · double-tap to edit text
       </p>
     </div>
   );

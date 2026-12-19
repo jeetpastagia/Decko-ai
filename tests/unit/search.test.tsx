@@ -79,11 +79,13 @@ describe("search box", () => {
     const slideIndex = deck.slides.findIndex((s, i) => i > 0 && s.elements.some((e) => e.type === "text" && e.content.length > 8));
     const el = deck.slides[slideIndex].elements.find((e) => e.type === "text" && e.content.length > 8);
     const word = (el as { content: string }).content.split(/\s+/).find((w) => /^[a-z]{6,}$/i.test(w) && !deck.title.toLowerCase().includes(w.toLowerCase()))!;
-    const onClose = vi.fn();
-    render(<SearchBox source={{ kind: "local", deck }} onClose={onClose} />);
+    render(<SearchBox source={{ kind: "local", deck }} />);
 
-    expect(screen.getByRole("listbox", { name: "Recent presentations" })).toBeTruthy();
+    // Always visible; the list only drops down once you use the box.
     const box = screen.getByRole("combobox", { name: "Search your presentations" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    act(() => { fireEvent.focus(box); });
+    expect(screen.getByRole("listbox", { name: "Recent presentations" })).toBeTruthy();
     act(() => { fireEvent.change(box, { target: { value: word } }); });
     const option = screen.getAllByRole("option")[0];
     expect(option.textContent).toContain(deck.title);
@@ -96,7 +98,11 @@ describe("search box", () => {
 
     act(() => { fireEvent.change(box, { target: { value: "zzz-nothing" } }); });
     expect(screen.getByText(/Nothing matches "zzz-nothing"/)).toBeTruthy();
-    fireEvent.keyDown(box, { key: "Escape" });
-    expect(onClose).toHaveBeenCalled();
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "Clear search" })); });
+    expect((box as HTMLInputElement).value).toBe("");
+    act(() => { fireEvent.change(box, { target: { value: "abc" } }); });
+    act(() => { fireEvent.keyDown(box, { key: "Escape" }); });
+    expect((box as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 });

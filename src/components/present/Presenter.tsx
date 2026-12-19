@@ -40,6 +40,9 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
   const [fullscreen, setFullscreen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const idleTimer = useRef<number | undefined>(undefined);
+  /** Phones: where a touch started, and whether it became a swipe (so the tap doesn't also advance). */
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
 
   const exit = () => {
     if (document.fullscreenElement) void document.exitFullscreen?.();
@@ -84,7 +87,21 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
     <div
       ref={rootRef}
       onMouseMove={wake}
-      onClick={() => (ended ? exit() : dispatch({ type: "next" }))}
+      onClick={() => { if (swiped.current) { swiped.current = false; return; } if (ended) exit(); else dispatch({ type: "next" }); }}
+      onTouchStart={(e) => { touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; wake(); }}
+      onTouchEnd={(e) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start) return;
+        const dx = e.changedTouches[0].clientX - start.x;
+        const dy = e.changedTouches[0].clientY - start.y;
+        // Swipe left → next, swipe right → back (taps still go to the next step).
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          swiped.current = true;
+          window.setTimeout(() => { swiped.current = false; }, 400);
+          dispatch({ type: dx < 0 ? "next" : "prev" });
+        }
+      }}
       className="fixed inset-0 grid place-items-center bg-black select-none"
       style={{ cursor: idle ? "none" : "default" }}
     >
@@ -113,9 +130,14 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
       <p role="status" aria-live="polite" className="sr-only">{ended ? "End of presentation" : `Slide ${state.index + 1} of ${total}`}</p>
 
       {hint && !ended && (
-        <p className="pointer-events-none fixed top-4 left-1/2 m-0 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-[12px] text-white/85">
-          → / Space next · ← back · F full screen · S speaker notes · B black screen · Esc exit
-        </p>
+        <>
+          <p className="pointer-events-none fixed top-4 left-1/2 m-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[12px] text-white/85 [@media(pointer:coarse)]:hidden">
+            → / Space next · ← back · F full screen · S speaker notes · B black screen · Esc exit
+          </p>
+          <p className="pointer-events-none fixed top-4 left-1/2 m-0 hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[12px] text-white/85 [@media(pointer:coarse)]:block">
+            Tap or swipe to move<span className="[@media(orientation:landscape)]:hidden"> · turn your phone sideways</span>
+          </p>
+        </>
       )}
 
       <div
