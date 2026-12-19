@@ -14,6 +14,7 @@ import { signOut, useAuth } from "@/features/auth/useAuth";
 import { Library } from "@/components/library/Library";
 import { SearchBox } from "@/components/search/SearchBox";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
+import { UserCount } from "@/components/stats/UserCount";
 
 /** Navigation entry that is not built yet: visibly disabled, never a dead click. */
 function SoonItem({ icon, label }: { icon: React.ReactNode; label: string }) {
@@ -106,7 +107,7 @@ export default function Home() {
               Your account and all its presentations have been deleted. Thanks for trying Decko.
             </p>
           )}
-          <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div><h1>Good ideas look good <span>here.</span></h1><p>What will you bring to life today?</p></div><div className="welcome-sparkle"><Sparkles size={26} /></div></section>
+          <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div><h1>Good ideas look good <span>here.</span></h1><p>What will you bring to life today?</p><UserCount /></div><div className="welcome-sparkle"><Sparkles size={26} /></div></section>
 
           <section className="create-card">
             <div className="create-card-top"><div className="create-icon"><WandSparkles size={18} /></div><div><h2>Start with an idea</h2><p>One thought is all it takes to get started.</p></div><span className="ai-pill"><span /> AI POWERED</span></div>
