@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { layouts, type LayoutId } from "@/slide-engine/layouts";
@@ -25,6 +25,13 @@ const iconButton = "grid h-6 w-6 place-items-center rounded border border-[#e4e1
 export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, flags }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // Keep the current slide in view (e.g. opened at slide 14 from search, or via keyboard).
+  useEffect(() => {
+    const item = listRef.current?.children[activeIndex] as HTMLElement | undefined;
+    item?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex]);
 
   function insert(layoutId: LayoutId) {
     dispatch({ type: "insert_slide", index: activeIndex + 1, layoutId });
@@ -34,7 +41,7 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
 
   return (
     <nav aria-label="Slides" className="flex h-full flex-col">
-      <ol className="m-0 flex-1 list-none space-y-2 overflow-y-auto p-0 pr-1">
+      <ol ref={listRef} className="m-0 flex-1 list-none space-y-2 overflow-y-auto p-0 pr-1">
         {slides.map((slide, i) => (
           <li
             key={slide.id}

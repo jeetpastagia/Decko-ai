@@ -3,6 +3,7 @@
  * server's error code (UNAUTHENTICATED, NOT_FOUND, CONFLICT, …) or NETWORK.
  */
 import type { PresentationDocument } from "@/slide-engine/schema";
+import type { SearchEntry } from "./search";
 
 export class CloudError extends Error {
   constructor(public code: string, message: string, public status = 0) {
@@ -30,6 +31,7 @@ const json = (value: unknown) => JSON.stringify(value);
 
 export const cloud = {
   list: () => call<{ presentations: CloudSummary[] }>("/api/presentations").then((r) => r.presentations),
+  searchIndex: () => call<{ decks: SearchEntry[] }>("/api/presentations/search-index").then((r) => r.decks),
   get: (id: string) => call<CloudDeck>(`/api/presentations/${encodeURIComponent(id)}`),
   create: (document: PresentationDocument) => call<{ id: string; revision: number }>("/api/presentations", { method: "POST", body: json({ document }) }),
   save: (id: string, document: PresentationDocument, baseRevision: number) =>

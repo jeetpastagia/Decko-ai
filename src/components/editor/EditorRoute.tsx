@@ -17,13 +17,13 @@ function Shell({ children }: { children: React.ReactNode }) {
 const card = "max-w-md rounded-2xl border border-dashed border-[#d8d3ea] bg-white p-8";
 
 /** /editor?id=… opens a deck from the user's account; /editor opens the one saved in this browser. */
-export function EditorRoute({ id }: { id?: string }) {
-  return id ? <CloudEditor id={id} /> : <LocalEditor />;
+export function EditorRoute({ id, initialSlide = 0 }: { id?: string; initialSlide?: number }) {
+  return id ? <CloudEditor id={id} initialSlide={initialSlide} /> : <LocalEditor initialSlide={initialSlide} />;
 }
 
 type Loaded = { deck: PresentationDocument; revision: number; key: number };
 
-function CloudEditor({ id }: { id: string }) {
+function CloudEditor({ id, initialSlide }: { id: string; initialSlide: number }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<CloudError | null>(null);
@@ -62,13 +62,14 @@ function CloudEditor({ id }: { id: string }) {
     <Editor
       key={loaded.key}
       initialDeck={loaded.deck}
+      initialSlide={initialSlide}
       target={{ kind: "cloud", id, revision: loaded.revision }}
       onRestored={(deck, revision) => setLoaded({ deck, revision, key: Date.now() })}
     />
   );
 }
 
-function LocalEditor() {
+function LocalEditor({ initialSlide }: { initialSlide: number }) {
   const router = useRouter();
   const deck = useLocalDeck();
   const auth = useAuth();
@@ -99,5 +100,5 @@ function LocalEditor() {
     : undefined;
 
   // Keyed by deck id: autosaves of the same deck don't remount (and reset) the editor.
-  return <Editor key={deck.id} initialDeck={deck} saveToAccount={saveToAccount} signInHint={auth.status === "signed-out"} />;
+  return <Editor key={deck.id} initialDeck={deck} initialSlide={initialSlide} saveToAccount={saveToAccount} signInHint={auth.status === "signed-out"} />;
 }

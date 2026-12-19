@@ -20,8 +20,8 @@ export default function DeckPage() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6e6c80] no-underline hover:text-[#6246dc]"><ArrowLeft size={14} /> Home</Link>
           <div className="flex gap-2">
-            {deck && <Link href="/editor" className="flex items-center gap-1.5 rounded-lg border border-[#d8ceff] bg-white px-3 py-2 text-[12px] font-semibold text-[#6246dc] no-underline"><PencilLine size={14} /> Edit deck</Link>}
-            <Link href="/create" className="generate-button no-underline"><Plus size={15} /> New presentation</Link>
+            {deck && <Link href="/editor" className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d8ceff] bg-white px-3 py-2 text-[12px] font-semibold text-[#6246dc] no-underline"><PencilLine size={14} /> Edit deck</Link>}
+            <Link href="/create" className="generate-button whitespace-nowrap no-underline"><Plus size={15} /> New<span className="max-[420px]:hidden">&nbsp;presentation</span></Link>
           </div>
         </div>
         {deck === undefined && <p role="status" className="text-[13px] text-[#6e6c80]">Loading your deck…</p>}

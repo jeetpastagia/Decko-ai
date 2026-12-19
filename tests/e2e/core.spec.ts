@@ -210,15 +210,6 @@ test("create: exact slide count, detail level and a Thank-you slide; home search
   // Own favicon (no browser globe).
   await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute("href", /icon/);
 
-  // Search: "/" opens it; a miss says so, Esc closes it.
-  await page.keyboard.press("/");
-  const search = page.getByRole("searchbox", { name: "Search your presentations" });
-  await expect(search).toBeFocused();
-  await search.fill("zzz-no-such-deck");
-  await expect(page.getByText(/No presentations match/)).toBeVisible();
-  await search.press("Escape");
-  await expect(search).toBeHidden();
-
   await page.goto("/create?topic=Volcanoes");
   await page.getByRole("radio", { name: /Exact number/ }).click();
   const count = page.getByLabel("Exact number of slides");
@@ -235,6 +226,34 @@ test("create: exact slide count, detail level and a Thank-you slide; home search
   await expect(page).toHaveURL(/\/editor$/);
   await page.goto("/present?slide=15");
   await expect(page.getByRole("group", { name: "Slide 15 of 15" }).getByText("Thank you")).toBeVisible();
+
+  // Search: "/" jumps to it; results drop down under the box, matching inside slides.
+  await page.goto("/");
+  await page.keyboard.press("/");
+  const search = page.getByRole("combobox", { name: "Search your presentations" });
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("listbox", { name: "Recent presentations" })).toBeVisible();
+  await search.fill("zzz-no-such-deck");
+  await expect(page.getByText(/Nothing matches "zzz-no-such-deck"/)).toBeVisible();
+  await search.fill("questions?");
+  const result = page.getByRole("option").first();
+  await expect(result).toContainText("Slide 15:");
+  await expect(result.locator("mark")).toHaveText("Questions?");
+  await search.press("ArrowDown");
+  await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/editor\?slide=15$/);
+  await expect(page.getByRole("button", { name: "Slide 15", exact: true })).toHaveAttribute("aria-current", "true");
+
+  // The box is always there; Ctrl+K jumps to it, Esc clears it and closes the list.
+  await page.goto("/");
+  await expect(search).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(search).toBeFocused();
+  await search.fill("abc");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -255,4 +274,46 @@ test("motion AI: ask in words, living background, builds follow notes", async ({
   await page.waitForTimeout(1500);
   await expect(page.locator("[data-ambient]")).toHaveCount(1); // no leftover layer after the transition
   expect(errors).toEqual([]);
+});
+
+test("phone: menu drawer, full-width search, no sideways scrolling, swipe in present", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await page.evaluate(([key, deck]) => localStorage.setItem(key, deck), [DECK_KEY, deckJson]);
+
+  for (const path of ["/", "/create", "/deck", "/editor", "/login"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const [scrollWidth, width] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    expect(scrollWidth, `${path} scrolls sideways`).toBeLessThanOrEqual(width);
+  }
+
+  // Home: the sidebar is a drawer behind ☰; search is visible and spans the screen.
+  await page.goto("/");
+  const nav = page.getByRole("complementary", { name: "Main menu" });
+  await expect(nav).toBeHidden();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(nav).toBeVisible();
+  await expect(nav.getByRole("link", { name: "AI presentation" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  const search = page.getByRole("combobox", { name: "Search your presentations" });
+  await expect(search).toBeVisible();
+  expect((await search.boundingBox())!.width).toBeGreaterThan(300);
+
+  // Present: swipe left goes forward.
+  await page.goto("/present");
+  await expect(page.getByRole("group", { name: /Slide 1 of/ })).toBeVisible();
+  await page.getByText("Tap or swipe to move").waitFor();
+  await page.evaluate(() => {
+    const el = document.querySelector("[role=toolbar]")!.parentElement!;
+    const touch = (x: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
+    el.dispatchEvent(new TouchEvent("touchstart", { touches: [touch(300)], changedTouches: [touch(300)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [touch(120)], bubbles: true }));
+  });
+  await expect(page.getByRole("group", { name: /Slide 2 of/ })).toBeVisible();
+  expect(errors).toEqual([]);
+  await context.close();
 });

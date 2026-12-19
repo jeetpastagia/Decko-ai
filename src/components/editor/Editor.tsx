@@ -25,6 +25,8 @@ const isTyping = (target: EventTarget | null) =>
 
 type EditorProps = {
   initialDeck: PresentationDocument;
+  /** Slide to open at (0-based), e.g. the slide a search result matched. */
+  initialSlide?: number;
   /** Where autosave writes: this browser (default) or the signed-in user's account. */
   target?: SaveTarget;
   /** Cloud decks: called after a version is restored, with the restored deck. */
@@ -37,10 +39,10 @@ type EditorProps = {
 
 const LOCAL: SaveTarget = { kind: "local" };
 
-export function Editor({ initialDeck, target = LOCAL, onRestored, saveToAccount, signInHint = false }: EditorProps) {
+export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestored, saveToAccount, signInHint = false }: EditorProps) {
   const [history, send] = useReducer(historyReducer, initialDeck, initHistory);
   const doc = history.doc;
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, Math.min(initialSlide, initialDeck.slides.length - 1)));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
