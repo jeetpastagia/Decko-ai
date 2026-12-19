@@ -210,15 +210,6 @@ test("create: exact slide count, detail level and a Thank-you slide; home search
   // Own favicon (no browser globe).
   await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute("href", /icon/);
 
-  // Search: "/" opens it; a miss says so, Esc closes it.
-  await page.keyboard.press("/");
-  const search = page.getByRole("searchbox", { name: "Search your presentations" });
-  await expect(search).toBeFocused();
-  await search.fill("zzz-no-such-deck");
-  await expect(page.getByText(/No presentations match/)).toBeVisible();
-  await search.press("Escape");
-  await expect(search).toBeHidden();
-
   await page.goto("/create?topic=Volcanoes");
   await page.getByRole("radio", { name: /Exact number/ }).click();
   const count = page.getByLabel("Exact number of slides");
@@ -235,6 +226,31 @@ test("create: exact slide count, detail level and a Thank-you slide; home search
   await expect(page).toHaveURL(/\/editor$/);
   await page.goto("/present?slide=15");
   await expect(page.getByRole("group", { name: "Slide 15 of 15" }).getByText("Thank you")).toBeVisible();
+
+  // Search: "/" opens it; results drop down under the box, matching inside slides.
+  await page.goto("/");
+  await page.keyboard.press("/");
+  const search = page.getByRole("combobox", { name: "Search your presentations" });
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("listbox", { name: "Recent presentations" })).toBeVisible();
+  await search.fill("zzz-no-such-deck");
+  await expect(page.getByText(/Nothing matches "zzz-no-such-deck"/)).toBeVisible();
+  await search.fill("questions?");
+  const result = page.getByRole("option").first();
+  await expect(result).toContainText("Slide 15:");
+  await expect(result.locator("mark")).toHaveText("Questions?");
+  await search.press("ArrowDown");
+  await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/editor\?slide=15$/);
+  await expect(page.getByRole("button", { name: "Slide 15", exact: true })).toHaveAttribute("aria-current", "true");
+
+  // Esc closes the box.
+  await page.goto("/");
+  await page.keyboard.press("Control+k");
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(search).toBeHidden();
   expect(errors).toEqual([]);
 });
 

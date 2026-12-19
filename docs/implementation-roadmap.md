@@ -236,6 +236,12 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 - **Own favicon** (the browser showed a globe before). **Search on Home:** the search icon now works; press "/" or Ctrl+K. It filters your presentations by title, or searches the slide text of a deck saved only in this browser.
 - **Images:** not in this change. A decision on which image source and AI model to use is pending with the owner (see the v3 plan).
 
+### Better search (owner feedback, 2026-12-19, branch `feat/search-plus`)
+- **Results drop down under the search box** as you type, instead of filtering the list far down the page. Each result shows its first slide, slide count, when it was last edited and the matching line, highlighted. With the box empty, it lists your recent decks. Keys: ↑/↓ choose, Enter opens, Esc closes.
+- **Searches inside slides:** titles, slide text, chart and diagram labels, image descriptions and speaker notes. It ignores capitals and accents. Several words match when they all appear in the deck; title matches rank first.
+- **Opens at the matching slide** (`/editor?id=…&slide=N`). The slide list scrolls to it.
+- **How:** opening the box makes one request to `GET /api/presentations/search-index`. It returns compact text only (signed-in user's decks, same owner filter and RLS as the list), and matching then runs in the browser on every keystroke with no further requests. Shared matcher: `src/features/presentations/search.ts`. No database change.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

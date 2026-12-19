@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parsePresentation, type PresentationDocument } from "@/slide-engine/schema";
+import { deckSearchEntry, type SearchEntry } from "./search";
 
 /**
  * Cloud storage of presentations (Supabase). Every call runs as the signed-in
@@ -54,6 +55,21 @@ export async function listPresentations(sb: SupabaseClient, userId: string): Pro
     .limit(200);
   if (error) fail(error);
   return (data ?? []).map((r) => ({ id: r.id, title: r.title, themeId: r.theme_id, slideCount: r.slide_count, updatedAt: r.updated_at, cover: r.cover }));
+}
+
+/**
+ * The text of every deck (titles, slide text, notes), compact, for instant
+ * search in the browser. Same owner filter and row limit as the list.
+ */
+export async function listSearchIndex(sb: SupabaseClient, userId: string): Promise<SearchEntry[]> {
+  const { data, error } = await sb
+    .from("presentations")
+    .select("id, title, slides:document->slides")
+    .eq("owner_id", userId)
+    .order("updated_at", { ascending: false })
+    .limit(200);
+  if (error) fail(error);
+  return (data ?? []).map((r) => deckSearchEntry(r.id, r.title, r.slides));
 }
 
 export async function getPresentation(sb: SupabaseClient, userId: string, id: string): Promise<StoredPresentation> {
