@@ -6,7 +6,7 @@
 import { directMotion } from "@/features/motion/director";
 import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
-import { AIOutline, AISlide, AISlides, Outline, slideRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
+import { AIOutline, AISlide, AISlides, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { buildSlide } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
@@ -14,7 +14,7 @@ import { PresentationDocument, SCHEMA_VERSION, type Slide } from "@/slide-engine
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
 import { outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
-import { clip, fitContent, fitLayout, fitPosition } from "./fit-content";
+import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
 
 /** Slides written per model call; batches run in parallel to cut waiting time. */
 export const SLIDES_PER_BATCH = 4;
@@ -40,7 +40,7 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
 }
 
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number): Promise<Outline> {
-  const range = slideRange(request);
+  const range = outlineRange(request);
   const raw = await callValidated(
     provider,
     {
@@ -52,6 +52,8 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         tone: request.tone,
         language: request.language,
         slideCountRange: range,
+        detail: request.detail,
+        endWithThankYouSlide: request.thankYouSlide,
         ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {})
       },
       timeoutMs
@@ -60,10 +62,11 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
     // The model is held to the range by the response schema itself.
     AIOutline.extend({ slides: AIOutline.shape.slides.min(range.min).max(range.max) })
   );
-  const slides: OutlineSlide[] = raw.slides.slice(0, range.max).map((slide) => ({
+  const slides: OutlineSlide[] = raw.slides.slice(0, range.max).map((slide, i, all) => ({
     title: clip(slide.title, 120) ?? "Untitled",
     purpose: clip(slide.purpose, 240) ?? "",
-    keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 160)).filter((p): p is string => Boolean(p)).slice(0, 6)
+    keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 200)).filter((p): p is string => Boolean(p)).slice(0, 6),
+    ...(request.thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
   }));
   const outline = Outline.safeParse({ title: clip(raw.title, 120) ?? request.topic.slice(0, 120), slides });
   if (!outline.success) throw new AIError("AI_BAD_RESPONSE", "The AI produced an incomplete outline. Please try again.", true);
@@ -93,6 +96,7 @@ export async function generateDeck(
             audience: request.audience,
             tone: request.tone,
             language: request.language,
+            detail: request.detail,
             deckTitle: outline.title,
             // Whole story for context; only `writeSlides` are written in this call.
             storyline: outline.slides.map((s, i) => `${i + 1}. ${s.title}`),
@@ -100,7 +104,10 @@ export async function generateDeck(
               slideNumber: i + 1,
               isFirstSlide: i === 0,
               isLastSlide: i === total - 1,
-              ...outline.slides[i]
+              isThankYouSlide: outline.slides[i].kind === "thank-you",
+              title: outline.slides[i].title,
+              purpose: outline.slides[i].purpose,
+              keyPoints: outline.slides[i].keyPoints
             }))
           },
           timeoutMs
@@ -121,7 +128,7 @@ export async function generateDeck(
       const raw = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       const fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
-      return buildSlide(fitted.layoutId, fitted.content, () => newId("el"), {
+      return buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), {
         speakerNotes: clip(raw.speakerNotes, 2000) ?? "",
         sources: []
       });
@@ -170,7 +177,7 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
     .join("\n");
   const placed = fitPosition(result.slide.layoutId, fitContent(result.slide.content), input.index, total);
   const fitted = fitLayout(placed.layoutId, placed.content, input.index, sourceText);
-  const slide = buildSlide(fitted.layoutId, fitted.content, () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] });
+  const slide = buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] });
   slide.id = newId("sl");
   return slide;
 }

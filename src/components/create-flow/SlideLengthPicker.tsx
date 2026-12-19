@@ -58,12 +58,18 @@ export function SlideLengthPicker({ value, onChange }: { value: Value; onChange:
         )}
 
         {value.lengthMode === "exact" && (
-          <label className="block">
-            <span className="text-[12px] text-[#4b4960]"><b>{value.slideCount}</b> slides</span>
+          <div className="block">
+            <label className="flex items-center gap-2 text-[12px] text-[#4b4960]">
+              <input type="number" inputMode="numeric" aria-label="Exact number of slides" min={MIN_SLIDES} max={MAX_SLIDES} value={value.slideCount}
+                onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n > 0) onChange({ slideCount: Math.min(MAX_SLIDES, n) }); }}
+                onBlur={() => onChange({ slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, value.slideCount)) })}
+                className="w-16 rounded-lg border border-[#e4e1ee] bg-white px-2 py-1 text-center text-[13px] font-bold text-[#25233a] focus:border-[#8c72ff] focus:outline-none" />
+              slides <span className="text-[#8a88a0]">(type any number from {MIN_SLIDES} to {MAX_SLIDES}, or drag)</span>
+            </label>
             <input type="range" aria-label="Number of slides" className="mt-1 w-full accent-[#6a4ee6]" min={MIN_SLIDES} max={MAX_SLIDES} value={value.slideCount}
               onChange={(e) => onChange({ slideCount: Number(e.target.value) })} />
             <span className="flex justify-between text-[10px] text-[#8a88a0]"><span>{MIN_SLIDES}</span><span>{MAX_SLIDES}</span></span>
-          </label>
+          </div>
         )}
       </div>
       <p className="m-0 mt-1.5 text-[11px] text-[#8a88a0]">Not final — you can add or remove slides in the outline step before anything is written.</p>

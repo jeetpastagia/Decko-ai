@@ -33,7 +33,7 @@ function Thumbnail({ summary }: { summary: CloudSummary }) {
  * delete. Offers to move a deck that is only saved in this browser into the
  * account.
  */
-export function Library({ localDeck }: { localDeck: PresentationDocument | null | undefined }) {
+export function Library({ localDeck, query = "" }: { localDeck: PresentationDocument | null | undefined; query?: string }) {
   const [items, setItems] = useState<CloudSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -46,6 +46,9 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const q = query.trim().toLowerCase();
+  const shown = q && items ? items.filter((i) => i.title.toLowerCase().includes(q)) : items;
 
   async function remove(item: CloudSummary) {
     if (!window.confirm(`Delete "${item.title}"? This also deletes its version history and can't be undone.`)) return;
@@ -77,7 +80,7 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
   return (
     <section aria-labelledby="library-heading">
       <div className="projects-heading">
-        <div><h2 id="library-heading">Your presentations</h2><p>Saved to your account — open them on any device.</p></div>
+        <div><h2 id="library-heading">{q ? `Results for "${query.trim()}"` : "Your presentations"}</h2><p>{q && shown ? `${shown.length} of ${items?.length ?? 0} presentations` : "Saved to your account — open them on any device."}</p></div>
         <Link className="view-all no-underline" href="/create"><Plus size={14} /> New</Link>
       </div>
 
@@ -95,6 +98,8 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
 
       {items === null ? (
         <p role="status" className="flex items-center gap-2 text-[12px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Loading your presentations…</p>
+      ) : q && shown?.length === 0 ? (
+        <p role="status" className="rounded-xl border border-dashed border-[#e0dcef] bg-white px-4 py-6 text-center text-[13px] text-[#6e6c80]">No presentations match &quot;{query.trim()}&quot;.</p>
       ) : items.length === 0 && !error ? (
         <Link href="/create" className="new-project-card no-underline">
           <span className="new-project-icon"><Plus size={18} /></span>
@@ -103,7 +108,7 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
         </Link>
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3" aria-label="Presentations">
-          {items.map((item) => (
+          {(shown ?? []).map((item) => (
             <li key={item.id} className="group overflow-hidden rounded-xl border border-[#e9e6f2] bg-white transition-shadow hover:shadow-[0_6px_24px_#1b173c1a]">
               <Link href={`/editor?id=${item.id}`} className="block no-underline" aria-label={`Open ${item.title}`}>
                 <div className="overflow-hidden border-b border-[#f0eef6]"><Thumbnail summary={item} /></div>

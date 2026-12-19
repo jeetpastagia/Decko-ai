@@ -169,7 +169,7 @@ describe("AI usage limits (ADR-008)", () => {
 
   it("the browser client marks limit errors as not retryable", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: { code: "QUOTA_EXCEEDED", message: "used up" } }), { status: 429 }));
-    const err = await requestOutline({ topic: "Water", audience: "a", tone: "t", language: "English", lengthMode: "auto", slideCount: 5, durationMinutes: 10 }).catch((e) => e);
+    const err = await requestOutline({ topic: "Water", audience: "a", tone: "t", language: "English", lengthMode: "auto", slideCount: 5, durationMinutes: 10, thankYouSlide: true, detail: "detailed" }).catch((e) => e);
     expect(err).toBeInstanceOf(GenerationClientError);
     expect(err.retryable).toBe(false);
   });

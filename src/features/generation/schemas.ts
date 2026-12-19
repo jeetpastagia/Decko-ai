@@ -3,7 +3,10 @@ import { z } from "zod";
 import { LayoutId } from "@/slide-engine/layouts";
 
 export const MIN_SLIDES = 3;
-export const MAX_SLIDES = 12;
+export const MAX_SLIDES = 20;
+/** The optional "Thank you" slide comes on top of the chosen length. */
+export const MAX_OUTLINE_SLIDES = MAX_SLIDES + 1;
+export const detailLevels = ["concise", "detailed"] as const;
 
 export const GenerationRequest = z.object({
   topic: z.string().trim().min(3, "Describe your topic in at least 3 characters.").max(1000),
@@ -19,7 +22,11 @@ export const GenerationRequest = z.object({
   lengthMode: z.enum(["auto", "duration", "exact"]).default("exact"),
   slideCount: z.number().int().min(MIN_SLIDES).max(MAX_SLIDES).default(7),
   durationMinutes: z.number().int().min(1).max(120).default(10),
-  themeId: z.string().max(64).optional()
+  themeId: z.string().max(64).optional(),
+  /** End the deck with a "Thank you / Questions?" slide (in the deck's language). */
+  thankYouSlide: z.boolean().default(true),
+  /** How much each slide says: "concise" = short phrases, "detailed" = full informative points. */
+  detail: z.enum(detailLevels).default("detailed")
 });
 export type GenerationRequest = z.infer<typeof GenerationRequest>;
 
@@ -30,7 +37,7 @@ const clampSlides = (n: number) => Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, n))
 
 /**
  * Slide range for a request. Talk length uses roughly 1–2 minutes per slide,
- * capped at MAX_SLIDES (free-plan limit).
+ * capped at MAX_SLIDES. The optional thank-you slide is extra (see outlineRange).
  */
 export function slideRange(request: Pick<GenerationRequest, "lengthMode" | "slideCount" | "durationMinutes">): { min: number; max: number } {
   switch (request.lengthMode) {
@@ -45,16 +52,25 @@ export function slideRange(request: Pick<GenerationRequest, "lengthMode" | "slid
   }
 }
 
+/** Range sent to the AI for the outline: the content range, plus one when a thank-you slide is wanted. */
+export function outlineRange(request: Pick<GenerationRequest, "lengthMode" | "slideCount" | "durationMinutes" | "thankYouSlide">): { min: number; max: number } {
+  const range = slideRange(request);
+  const extra = request.thankYouSlide ? 1 : 0;
+  return { min: range.min + extra, max: range.max + extra };
+}
+
 export const OutlineSlide = z.object({
   title: z.string().trim().min(1).max(120),
   purpose: z.string().trim().max(240).default(""),
-  keyPoints: z.array(z.string().trim().min(1).max(160)).max(6).default([])
+  keyPoints: z.array(z.string().trim().min(1).max(200)).max(6).default([]),
+  /** Set by Decko on the automatic closing slide, so it is written as a thank-you slide. */
+  kind: z.enum(["thank-you"]).optional()
 });
 export type OutlineSlide = z.infer<typeof OutlineSlide>;
 
 export const Outline = z.object({
   title: z.string().trim().min(1).max(120),
-  slides: z.array(OutlineSlide).min(MIN_SLIDES).max(MAX_SLIDES)
+  slides: z.array(OutlineSlide).min(MIN_SLIDES).max(MAX_OUTLINE_SLIDES)
 });
 export type Outline = z.infer<typeof Outline>;
 

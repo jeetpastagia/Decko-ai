@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowRight, CircleHelp, Clock3, FilePlus2, FileText, LayoutDashboard, LogIn,
+  ArrowRight, CircleHelp, X, Clock3, FilePlus2, FileText, LayoutDashboard, LogIn,
   MessageSquareText, Presentation, Search, Settings2, Sparkles, WandSparkles
 } from "lucide-react";
 import { DeckPreview } from "@/components/slides/DeckPreview";
@@ -27,6 +27,22 @@ export default function Home() {
   const demoDeck = useMemo(() => createDemoDeck(), []);
   const savedDeck = useLocalDeck();
   const [prompt, setPrompt] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const closeSearch = () => { setSearchOpen(false); setQuery(""); };
+  const q = query.trim().toLowerCase();
+  const localMatches = (deck: { title: string; slides: { elements: { type: string; content?: string }[] }[] }) =>
+    !q || deck.title.toLowerCase().includes(q) || deck.slides.some((s) => s.elements.some((e) => e.type === "text" && (e.content ?? "").toLowerCase().includes(q)));
+
+  // "/" or Ctrl/Cmd+K opens search (unless typing somewhere already).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing)) { e.preventDefault(); setSearchOpen(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const auth = useAuth();
   const initial = auth.status === "signed-in" ? (auth.email[0] ?? "D").toUpperCase() : "D";
 
@@ -75,7 +91,17 @@ export default function Home() {
         <header className="topbar">
           <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>Home</b></div>
           <div className="top-actions">
-            <button className="icon-button" disabled aria-label="Search (coming soon)" title="Search — coming soon" style={{ opacity: 0.5 }}><Search size={17} /></button>
+            {searchOpen ? (
+              <div role="search" className="flex h-[34px] items-center gap-2 rounded-[9px] border border-[#d8ceff] bg-white px-2.5 shadow-[0_0_0_3px_#efeaff]">
+                <Search size={15} className="shrink-0 text-[#6246dc]" />
+                <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); if (e.key === "Enter") document.getElementById("search-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                  placeholder="Search presentations…" aria-label="Search your presentations" maxLength={100}
+                  className="w-[150px] border-0 bg-transparent text-[12px] text-[#25233a] outline-none sm:w-[220px]" />
+                <button type="button" onClick={closeSearch} aria-label="Close search" className="grid h-5 w-5 place-items-center rounded border-0 bg-transparent p-0 text-[#8a88a0] hover:text-[#25233a]"><X size={14} /></button>
+              </div>
+            ) : (
+              <button type="button" className="icon-button" onClick={() => setSearchOpen(true)} aria-label="Search your presentations" title="Search (/ or Ctrl+K)"><Search size={17} /></button>
+            )}
             {auth.status === "signed-out" ? (
               <Link href="/login" className="generate-button no-underline" style={{ padding: "7px 14px" }}><LogIn size={15} /> Sign in</Link>
             ) : (
@@ -106,8 +132,13 @@ export default function Home() {
             <button onClick={() => openCreate("Create a visual report with key insights and charts")}><div className="quick-icon orange"><MessageSquareText size={18} /></div><span><b>Report</b><small>Make data make sense</small></span><ArrowRight size={15} /></button>
           </section>
 
+          <div id="search-results" className="scroll-mt-20" />
           {auth.status === "signed-in" ? (
-            <Library localDeck={savedDeck} />
+            <Library localDeck={savedDeck} query={query} />
+          ) : q && !(savedDeck && localMatches(savedDeck)) ? (
+            <p role="status" className="rounded-xl border border-dashed border-[#e0dcef] bg-white px-4 py-6 text-center text-[13px] text-[#6e6c80]">
+              No presentations match &quot;{query.trim()}&quot;. <button type="button" onClick={closeSearch} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc] underline">Clear search</button>
+            </p>
           ) : savedDeck ? (
             <>
               <section className="projects-heading"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.{auth.status === "signed-out" && <> <Link href="/login?mode=sign-up" className="font-semibold text-[#7658e7]">Create a free account</Link> to keep it safe and open it anywhere.</>}</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} /></Link></section>

@@ -17,16 +17,25 @@ export function createMockProvider(
 }
 
 function defaultResponder(input: StructuredRequest): unknown {
-  const user = input.user as { topic?: string; slideCountRange?: { min: number; max: number }; writeSlides?: { slideNumber: number; isFirstSlide: boolean; isLastSlide: boolean; title: string; keyPoints: string[] }[] };
+  const user = input.user as {
+    topic?: string;
+    slideCountRange?: { min: number; max: number };
+    endWithThankYouSlide?: boolean;
+    writeSlides?: { slideNumber: number; isFirstSlide: boolean; isLastSlide: boolean; isThankYouSlide?: boolean; title: string; keyPoints: string[] }[];
+  };
   if (input.task === "outline") {
     const count = user.slideCountRange?.max ?? 5;
     return {
       title: `Sample deck: ${user.topic ?? "Topic"}`,
-      slides: Array.from({ length: count }, (_, i) => ({
-        title: i === 0 ? `About ${user.topic ?? "the topic"}` : `Sample point ${i}`,
-        purpose: "Sample content from the offline mock provider.",
-        keyPoints: ["First sample point", "Second sample point"]
-      }))
+      slides: Array.from({ length: count }, (_, i) =>
+        user.endWithThankYouSlide && i === count - 1
+          ? { title: "Thank you", purpose: "Thank the audience and invite questions.", keyPoints: ["Questions?"] }
+          : {
+              title: i === 0 ? `About ${user.topic ?? "the topic"}` : `Sample point ${i}`,
+              purpose: "Sample content from the offline mock provider.",
+              keyPoints: ["First sample point", "Second sample point"]
+            }
+      )
     };
   }
   if (input.task === "slide_regenerate") {
@@ -41,7 +50,11 @@ function defaultResponder(input: StructuredRequest): unknown {
   }
   const layouts = ["title", "bullets", "two-column", "stat", "quote", "closing"];
   return {
-    slides: (user.writeSlides ?? []).map((slide) => ({
+    slides: (user.writeSlides ?? []).map((slide) => slide.isThankYouSlide ? {
+      layoutId: "closing",
+      content: { title: "Thank you", subtitle: "Questions?" },
+      speakerNotes: "Thank the audience and open the floor for questions."
+    } : ({
       layoutId: slide.isFirstSlide ? "title" : slide.isLastSlide ? "closing" : layouts[1 + ((slide.slideNumber - 2) % 4)],
       content: {
         title: slide.title,

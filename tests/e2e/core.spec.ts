@@ -203,3 +203,37 @@ test("motion: Motion tab, builds reveal one click at a time, transitions clean u
   await expect.poll(() => page.locator("[aria-hidden] [role=group]").count()).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("create: exact slide count, detail level and a Thank-you slide; home search works", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  // Own favicon (no browser globe).
+  await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute("href", /icon/);
+
+  // Search: "/" opens it; a miss says so, Esc closes it.
+  await page.keyboard.press("/");
+  const search = page.getByRole("searchbox", { name: "Search your presentations" });
+  await expect(search).toBeFocused();
+  await search.fill("zzz-no-such-deck");
+  await expect(page.getByText(/No presentations match/)).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+
+  await page.goto("/create?topic=Volcanoes");
+  await page.getByRole("radio", { name: /Exact number/ }).click();
+  const count = page.getByLabel("Exact number of slides");
+  await count.fill("14");
+  await expect(page.getByLabel("Number of slides", { exact: true })).toHaveValue("14");
+  await expect(page.getByRole("radio", { name: /Detailed/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("checkbox", { name: /Thank you/ })).toBeChecked();
+
+  await page.getByRole("button", { name: /Generate outline/ }).click();
+  await expect(page.getByLabel("Slide 15 title")).toHaveValue("Thank you");
+  await expect(page.getByLabel("Slide 16 title")).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Generate 15 slides/ }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  await page.goto("/present?slide=15");
+  await expect(page.getByRole("group", { name: "Slide 15 of 15" }).getByText("Thank you")).toBeVisible();
+  expect(errors).toEqual([]);
+});
