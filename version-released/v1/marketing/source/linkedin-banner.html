@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decko AI 1.0 — LinkedIn banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  Light lavender Decko style (same look as the first poster).
+  ?size=post  → 1200×627  LinkedIn feed post (landscape)
+  ?size=cover → 1584×396  LinkedIn profile banner (bottom-left kept clear for the profile photo)
+  Rendered at 2× by Playwright.
+-->
+<style>
+  :root { --purple:#6246dc; --purple2:#8c72ff; --ink:#1d1a33; --muted:#6e6c80; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { font-family:"DM Sans",sans-serif; color:var(--ink); }
+  .canvas { position:relative; overflow:hidden; background:
+      radial-gradient(900px 600px at 100% -10%, #e4dcff 0%, transparent 60%),
+      radial-gradient(700px 500px at -10% 110%, #ece6ff 0%, transparent 60%),
+      linear-gradient(180deg,#fbfaff,#f3f0fd); }
+  .brand { display:flex; align-items:center; gap:14px; font:800 34px Manrope,sans-serif; letter-spacing:-1.6px; }
+  .brand small { font-size:17px; color:var(--purple); letter-spacing:0; margin-left:2px; }
+  .mark { width:50px; height:50px; border-radius:16px; background:linear-gradient(145deg,var(--purple2),#5a3fd6); display:grid; place-items:center; box-shadow:0 10px 24px #6246dc40; }
+  .mark svg { width:27px; height:27px; }
+  .pill { display:inline-flex; align-items:center; gap:10px; padding:9px 16px; border-radius:999px; background:#fff; border:1.5px solid #e2dafd; color:var(--purple); font:700 15px "DM Sans"; letter-spacing:.4px; box-shadow:0 4px 14px #6246dc14; white-space:nowrap; }
+  .pill i { width:9px; height:9px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 5px #22c55e22; }
+  h1 { font:800 64px/1.02 Manrope,sans-serif; letter-spacing:-2.8px; margin:0; }
+  h1 span { background:linear-gradient(90deg,#6246dc,#9a7bff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { font-size:19px; line-height:1.5; color:var(--muted); margin:0; }
+  .shot { position:absolute; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 30px 70px #1b173c33, 0 0 0 1px #1b173c14; }
+  .shot .bar { height:28px; background:#f3f1f9; display:flex; align-items:center; gap:7px; padding:0 12px; border-bottom:1px solid #e9e6f2; }
+  .shot .bar b { width:9px; height:9px; border-radius:50%; background:#e2dfec; }
+  .shot .bar span { margin-left:10px; font-size:11px; color:#9b99aa; background:#fff; border-radius:5px; padding:2px 10px; }
+  .shot img { display:block; width:100%; }
+  .chip { position:absolute; display:flex; align-items:center; gap:9px; background:#fff; border-radius:12px; padding:11px 16px; font:700 16px Manrope; box-shadow:0 14px 34px #1b173c22; white-space:nowrap; z-index:3; }
+  .chip em { font-style:normal; width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:#f0ebff; color:var(--purple); font-size:15px; }
+  .cta { display:inline-flex; align-items:center; gap:10px; background:linear-gradient(135deg,#7a5cf0,#5a3fd6); color:#fff; border-radius:13px; padding:14px 22px; font:800 19px Manrope; box-shadow:0 12px 28px #6246dc55; }
+  .url { font:700 19px Manrope; color:var(--purple); }
+
+  /* 1200 × 627 post */
+  .post { width:1200px; height:627px; padding:48px 56px; }
+  .post .left { position:relative; z-index:2; width:560px; }
+  .post h1 { font-size:58px; letter-spacing:-2.4px; }
+  .post .pill { margin-top:30px; }
+  .post h1 { margin-top:18px; }
+  .post .sub { margin-top:16px; max-width:500px; }
+  .post .actions { margin-top:28px; display:flex; align-items:center; gap:22px; }
+  .post .editor { left:640px; top:64px; width:640px; }
+  .post .present { left:680px; top:360px; width:320px; transform:rotate(-2.5deg); z-index:2; }
+  .post .c1 { left:965px; top:440px; } .post .c2 { left:985px; top:506px; }
+
+  /* 1584 × 396 profile cover */
+  .cover { width:1584px; height:396px; }
+  .cover .text { position:absolute; left:470px; top:58px; width:560px; z-index:2; }
+  .cover .brand { font-size:28px; } .cover .mark { width:42px; height:42px; border-radius:13px; } .cover .mark svg { width:23px; height:23px; }
+  .cover h1 { font-size:50px; letter-spacing:-2.2px; margin-top:20px; }
+  .cover .row { margin-top:22px; display:flex; align-items:center; gap:16px; }
+  .cover .editor { left:1080px; top:42px; width:560px; transform:rotate(-3deg); }
+  .cover .present { left:1010px; top:210px; width:260px; transform:rotate(3deg); z-index:2; }
+</style>
+</head>
+<body>
+<script>
+  const size = new URLSearchParams(location.search).get("size") || "post";
+  const sparkle = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  const brand = `<div class="brand"><div class="mark">${sparkle}</div><span>decko<small> AI</small></span></div>`;
+  const pill = `<div class="pill"><i></i>VERSION 1.0 IS LIVE</div>`;
+  const editor = `<div class="shot editor"><div class="bar"><b></b><b></b><b></b><span>decko-ai.vercel.app/editor</span></div><img src="../../screenshots/02-editor.png" alt=""></div>`;
+  const present = `<div class="shot present"><img src="../../screenshots/04-present.png" alt=""></div>`;
+  const headline = `<h1>Type an idea.<br><span>Get a presentation.</span></h1>`;
+  document.body.innerHTML = size === "cover"
+    ? `<div class="canvas cover">
+         <div class="text">${brand}${headline}<div class="row">${pill}<div class="url">decko-ai.vercel.app</div></div></div>
+         ${editor}${present}
+       </div>`
+    : `<div class="canvas post">
+         <div class="left">${brand}${pill}${headline}
+           <p class="sub">Decko AI writes the outline and designs the slides. You edit, present and export to PowerPoint or PDF.</p>
+           <div class="actions"><div class="cta">Try it free →</div><div class="url">decko-ai.vercel.app</div></div>
+         </div>
+         ${editor}${present}
+         <div class="chip c1"><em>✦</em>Slides in seconds</div>
+         <div class="chip c2"><em>⇩</em>PPTX &amp; PDF</div>
+       </div>`;
+</script>
+</body>
+</html>

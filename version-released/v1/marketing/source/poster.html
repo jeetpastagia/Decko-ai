@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decko AI 1.0 — poster</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Instrument+Serif:ital@0;1&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<!--
+  Marketing poster for Decko AI 1.0 (v3 design: editorial / print — cream paper,
+  black ink, one burnt-orange accent; real slides laid out like printed cards).
+  ?size=post → 1080×1350 (Instagram / LinkedIn feed); ?size=wide → 1200×627 (LinkedIn).
+  Slides in slides/ are real Decko slides (demo deck). Rendered by render-marketing.cjs.
+-->
+<style>
+  :root { --paper:#efe8da; --ink:#171512; --soft:#5d564b; --accent:#c9471c; --rule:#171512; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--paper); }
+  body { font-family:Manrope,sans-serif; color:var(--ink); }
+  .canvas { position:relative; overflow:hidden; isolation:isolate;
+    background:radial-gradient(1200px 800px at 70% 30%, #f6f1e6 0%, transparent 70%), var(--paper); }
+  .grain { position:absolute; inset:0; z-index:20; pointer-events:none; opacity:.22; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .3  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+  /* masthead */
+  .mast { display:flex; align-items:center; justify-content:space-between; font-weight:700; letter-spacing:2.2px; text-transform:uppercase; }
+  .logo { display:flex; align-items:center; gap:12px; letter-spacing:-.8px; text-transform:none; font-weight:800; }
+  .logo .mark { display:grid; place-items:center; background:var(--ink); border-radius:10px; }
+  .logo small { color:var(--accent); font-weight:800; letter-spacing:0; }
+  .live { display:flex; align-items:center; gap:10px; }
+  .live i { width:10px; height:10px; border-radius:50%; background:var(--accent); }
+  .rules { border-top:2.5px solid var(--rule); position:relative; }
+  .rules::after { content:""; position:absolute; left:0; right:0; top:5px; border-top:1px solid var(--rule); }
+
+  h1 { margin:0; font-family:"Instrument Serif",serif; font-weight:400; letter-spacing:-2px; line-height:.92; }
+  h1 em { color:var(--accent); }
+  .lede { color:var(--soft); line-height:1.5; font-weight:500; margin:0; }
+  .lede b { color:var(--ink); font-weight:700; }
+  .steps { list-style:none; margin:0; padding:0; }
+  .steps li { display:flex; align-items:baseline; gap:14px; border-top:1px solid #17151240; padding:11px 0; font-weight:600; }
+  .steps li:last-child { border-bottom:1px solid #17151240; }
+  .steps span { font-family:"Instrument Serif",serif; font-style:italic; color:var(--accent); }
+
+  /* the desk: printed slides */
+  .desk { position:absolute; }
+  .print { position:absolute; background:#fff; padding:0; border-radius:3px;
+    box-shadow:0 1px 0 #00000014, 0 2px 3px #3b2a1426, 0 26px 40px -14px #3b2a1466; }
+  .print img { display:block; width:100%; border-radius:2px; }
+  .tape { position:absolute; width:130px; height:34px; background:#e9dfc8cc; box-shadow:0 1px 2px #0000001a;
+    clip-path:polygon(0 8%,4% 0,8% 10%,12% 0,100% 0,96% 12%,100% 24%,96% 38%,100% 52%,96% 66%,100% 80%,96% 92%,100% 100%,0 100%,4% 88%,0 76%,4% 62%,0 48%,4% 34%,0 20%); }
+  .note { position:absolute; background:#f3c64f; padding:22px 24px 26px; font-family:Caveat,cursive; color:#2a2418; line-height:1.05;
+    box-shadow:0 2px 3px #3b2a1426, 0 22px 30px -12px #3b2a1466; }
+  .note small { display:block; font-family:Manrope; font-weight:800; font-size:13px; letter-spacing:2px; color:#6b5418; margin-bottom:8px; }
+  .arrow { position:absolute; }
+
+  .foot { display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+  .url { display:flex; align-items:center; gap:12px; }
+  .url b { display:grid; place-items:center; border-radius:50%; background:var(--accent); color:#fff; }
+  .tags { letter-spacing:2px; text-transform:uppercase; color:var(--soft); }
+
+  /* ---------------- 1080 × 1350 ---------------- */
+  .post { width:1080px; height:1350px; padding:54px 64px; }
+  .post .mast { font-size:15px; }
+  .post .logo { font-size:34px; } .post .logo .mark { width:44px; height:44px; } .post .logo small { font-size:17px; }
+  .post .rules { margin-top:22px; }
+  .post h1 { font-size:142px; margin-top:44px; }
+  .post .cols { display:grid; grid-template-columns:1.15fr 1fr; gap:56px; margin-top:34px; }
+  .post .lede { font-size:23px; }
+  .post .steps li { font-size:20px; } .post .steps span { font-size:26px; }
+  .post .desk { left:0; right:0; top:715px; height:470px; }
+  .post .foot { position:absolute; left:64px; right:64px; bottom:50px; font-size:24px; padding-top:22px; border-top:2.5px solid var(--rule); }
+  .post .url b { width:38px; height:38px; font-size:20px; }
+  .post .tags { font-size:14px; }
+
+  /* ---------------- 1200 × 627 ---------------- */
+  .wide { width:1200px; height:627px; padding:40px 52px; }
+  .wide .mast { font-size:12px; width:560px; }
+  .wide .logo { font-size:26px; } .wide .logo .mark { width:36px; height:36px; border-radius:9px; } .wide .logo small { font-size:14px; }
+  .wide .rules { margin-top:16px; width:560px; }
+  .wide h1 { font-size:96px; margin-top:30px; letter-spacing:-1.5px; }
+  .wide .lede { font-size:18px; margin-top:22px; max-width:520px; }
+  .wide .desk { left:600px; right:0; top:0; bottom:0; }
+  .wide .foot { position:absolute; left:52px; width:560px; bottom:38px; font-size:19px; padding-top:16px; border-top:2.5px solid var(--rule); }
+  .wide .url b { width:30px; height:30px; font-size:16px; }
+  .wide .tags { font-size:11px; }
+</style>
+</head>
+<body>
+<script>
+  const size = new URLSearchParams(location.search).get("size") || "post";
+  const sparkle = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#efe8da" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>`;
+  const logo = (s) => `<div class="logo"><div class="mark">${sparkle(s)}</div><span>decko<small> AI</small></span></div>`;
+  /** A printed slide: [image, left, top, width, rotate, z, tape?] */
+  const print = ([img, x, y, w, r, z, tape]) =>
+    `<div class="print" style="left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r}deg);z-index:${z}"><img src="slides/${img}.png" alt="">${tape ? `<div class="tape" style="left:${w / 2 - 65}px;top:-16px;transform:rotate(${-r - 2}deg)"></div>` : ""}</div>`;
+  const arrow = (x, y, w, rot) => `<svg class="arrow" style="left:${x}px;top:${y}px;width:${w}px;transform:rotate(${rot}deg);z-index:9" viewBox="0 0 120 70" fill="none" stroke="#171512" stroke-width="3" stroke-linecap="round"><path d="M6 12 C 40 4, 78 18, 104 52"/><path d="M104 52 L 88 48 M104 52 L 102 36"/></svg>`;
+
+  if (size === "wide") {
+    document.body.innerHTML = `<div class="canvas wide"><div class="grain"></div>
+      <div class="mast">${logo(19)}<div class="live"><i></i>Version 1.0 · now live</div></div>
+      <div class="rules"></div>
+      <h1>Type an idea.<br>Get a <em>presentation.</em></h1>
+      <p class="lede">Decko AI writes the outline and designs every slide. <b>You edit, present and export</b> to PowerPoint or PDF.</p>
+      <div class="foot"><div class="url"><b>→</b>decko-ai.vercel.app</div><div class="tags">Free to try</div></div>
+      <div class="desk">
+        ${print(["forest-0", 250, 55, 330, 6, 1])}
+        ${print(["editorial-3", 40, 300, 340, -7, 2])}
+        ${print(["editorial-1", 260, 340, 320, 4, 3])}
+        ${print(["editorial-0", 110, 110, 420, -2, 4, true])}
+        <div class="note" style="left:20px;top:385px;width:200px;transform:rotate(-5deg);z-index:6;font-size:31px"><small>THE IDEA</small>why bees matter for farming</div>
+        ${arrow(180, 330, 90, -75)}
+      </div>
+    </div>`;
+  } else {
+    document.body.innerHTML = `<div class="canvas post"><div class="grain"></div>
+      <div class="mast">${logo(24)}<span>Vol. 1 — Dec 2026</span><div class="live"><i></i>Now live</div></div>
+      <div class="rules"></div>
+      <h1>Type an idea.<br>Get a <em>presentation.</em></h1>
+      <div class="cols">
+        <p class="lede">Decko AI writes the outline and designs every slide. <b>You edit, present and export</b> to PowerPoint or PDF.</p>
+        <ol class="steps"><li><span>01</span>Type your idea</li><li><span>02</span>AI drafts the outline</li><li><span>03</span>Edit, present, export</li></ol>
+      </div>
+      <div class="desk">
+        ${print(["forest-0", 610, 20, 400, 7, 1])}
+        ${print(["editorial-3", 40, 210, 420, -6, 2])}
+        ${print(["editorial-1", 600, 250, 400, 4, 3])}
+        ${print(["editorial-0", 250, 70, 560, -2, 4, true])}
+        <div class="note" style="left:60px;top:10px;width:230px;transform:rotate(-7deg);z-index:6;font-size:36px"><small>THE IDEA</small>why bees matter for farming</div>
+        ${arrow(258, 60, 100, 8)}
+      </div>
+      <div class="foot"><div class="url"><b>→</b>decko-ai.vercel.app</div><div class="tags">AI outline · 8 themes · PPTX &amp; PDF</div></div>
+    </div>`;
+  }
+</script>
+</body>
+</html>
