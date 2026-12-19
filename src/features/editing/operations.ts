@@ -8,7 +8,9 @@
 import { buildSlide, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
-import type { ColorToken, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement, TextStyle } from "@/slide-engine/schema";
+import type { ColorToken, ElementBuild, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle } from "@/slide-engine/schema";
+import { directMotion, directSlide } from "@/features/motion/director";
+import { deckStyle } from "@/features/motion/engine";
 
 export const MAX_SLIDES = 100;
 
@@ -29,7 +31,12 @@ export type Operation =
   | { type: "reorder_slide"; slideId: string; targetIndex: number }
   | { type: "change_layout"; slideId: string; layoutId: LayoutId }
   | { type: "replace_slide"; slideId: string; slide: Slide }
-  | { type: "update_notes"; slideId: string; speakerNotes: string };
+  | { type: "update_notes"; slideId: string; speakerNotes: string }
+  // Motion (v2)
+  | { type: "set_motion_style"; style: MotionStyle }
+  | { type: "plan_motion"; style: MotionStyle }
+  | { type: "set_slide_transition"; slideId: string; transition: SlideTransition | null }
+  | { type: "set_element_build"; slideId: string; elementId: string; build: ElementBuild | null };
 
 export class OperationError extends Error {
   constructor(message: string) {
@@ -66,6 +73,11 @@ function withElement(doc: PresentationDocument, slideId: string, elementId: stri
 function asText(el: SlideElement): TextElement {
   if (el.type !== "text") throw new OperationError(`Element ${el.id} is not a text element`);
   return el;
+}
+
+/** Gives elements without a morph link one, derived from their id. */
+function linkForMorph(slide: Slide): Slide {
+  return { ...slide, elements: slide.elements.map((e) => (e.morphKey ? e : { ...e, morphKey: `m-${e.id}`.slice(0, 64) })) };
 }
 
 /** Fresh IDs for a copied slide so duplicates never share element IDs. */
@@ -152,8 +164,11 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
     case "duplicate_slide": {
       if (doc.slides.length >= MAX_SLIDES) throw new OperationError(`A deck can have at most ${MAX_SLIDES} slides`);
       const index = findSlideIndex(doc, op.slideId);
+      // Link every element to its copy, so moving things on the copy morphs smoothly ("Magic Move").
+      const original = linkForMorph(doc.slides[index]);
       const slides = [...doc.slides];
-      slides.splice(index + 1, 0, cloneSlide(doc.slides[index]));
+      slides[index] = original;
+      slides.splice(index + 1, 0, cloneSlide(original));
       return { ...doc, slides };
     }
 
@@ -182,10 +197,38 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
       });
 
     case "replace_slide":
-      return withSlide(doc, op.slideId, () => ({ ...op.slide, id: op.slideId, elements: op.slide.elements.map(normalizeElement) }));
+      return withSlide(doc, op.slideId, (old) => {
+        const slide: Slide = { ...op.slide, id: op.slideId, elements: op.slide.elements.map(normalizeElement), transition: old.transition };
+        if (!slide.transition) delete slide.transition;
+        // Keep the deck's motion plan when the AI rewrites a slide.
+        return doc.motion?.plannedBy === "director" || doc.motion?.plannedBy === "ai" ? directSlide(slide, deckStyle(doc)) : slide;
+      });
 
     case "update_notes":
       return withSlide(doc, op.slideId, (slide) => ({ ...slide, speakerNotes: op.speakerNotes.slice(0, 10000) }));
+
+    case "set_motion_style":
+      return { ...doc, motion: { ...doc.motion, style: op.style } };
+
+    case "plan_motion":
+      return directMotion(doc, op.style);
+
+    case "set_slide_transition":
+      return withSlide(doc, op.slideId, (slide) => {
+        const copy = { ...slide };
+        if (op.transition && op.transition.kind !== "auto") copy.transition = op.transition;
+        else if (op.transition?.durationMs) copy.transition = op.transition;
+        else delete copy.transition;
+        return copy;
+      });
+
+    case "set_element_build":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        const copy = { ...el };
+        if (op.build) copy.build = { ...op.build, step: clamp(Math.round(op.build.step), 1, 30) };
+        else delete copy.build;
+        return copy;
+      });
   }
 }
 

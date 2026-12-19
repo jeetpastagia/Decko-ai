@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Minus, MonitorOff, Pause, Play, Plus, RotateCcw } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { getTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { formatElapsed, keyToAction } from "@/features/present/state";
+import { deckStyle, stepsPerSlide } from "@/features/motion/engine";
 import { usePresentation } from "./usePresentation";
 
 const btn = "flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[13px] text-white hover:bg-white/15 disabled:opacity-35";
@@ -17,7 +18,9 @@ const btn = "flex items-center gap-1.5 rounded-lg border border-white/15 bg-whit
 export function SpeakerView({ deck }: { deck: PresentationDocument }) {
   const total = deck.slides.length;
   const theme = getTheme(deck.themeId);
-  const [state, dispatch] = usePresentation(total, 0);
+  const steps = useMemo(() => stepsPerSlide(deck), [deck]);
+  const style = deckStyle(deck);
+  const [state, dispatch] = usePresentation(steps, 0);
   const [notesSize, setNotesSize] = useState(20);
   // Timer: accumulated ms while paused + start of the running stretch.
   const [timer, setTimer] = useState<{ base: number; since: number | null }>(() => ({ base: 0, since: Date.now() }));
@@ -43,6 +46,8 @@ export function SpeakerView({ deck }: { deck: PresentationDocument }) {
   const ended = state.index >= total;
   const current = deck.slides[Math.min(state.index, total - 1)];
   const next = deck.slides[state.index + 1];
+  const builds = ended ? 0 : steps[state.index];
+  const moreBuilds = builds > 0 && state.step < builds;
 
   return (
     <main className="flex h-screen flex-col gap-4 bg-[#14121f] p-5 text-white">
@@ -63,17 +68,20 @@ export function SpeakerView({ deck }: { deck: PresentationDocument }) {
         <section className="min-h-0">
           <p className="m-0 mb-2 text-[12px] font-bold tracking-wide text-white/55">
             {ended ? "END OF PRESENTATION" : `CURRENT — SLIDE ${state.index + 1} OF ${total}`}
+            {builds > 0 && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-white/80">BUILD {state.step} OF {builds}</span>}
             {state.black && <span className="ml-2 rounded bg-[#e0455f] px-1.5 py-0.5 text-white">SCREEN PAUSED</span>}
           </p>
           <div className="overflow-hidden rounded-lg ring-2 ring-[#7c5cff]">
-            <SlideRenderer slide={current} theme={theme} label={`Current slide ${Math.min(state.index + 1, total)}`} />
+            <SlideRenderer slide={current} theme={theme} label={`Current slide ${Math.min(state.index + 1, total)}`} build={ended ? undefined : { step: state.step, style }} />
           </div>
         </section>
 
         <section className="flex min-h-0 flex-col gap-4">
           <div>
-            <p className="m-0 mb-2 text-[12px] font-bold tracking-wide text-white/55">NEXT</p>
-            {next ? (
+            <p className="m-0 mb-2 text-[12px] font-bold tracking-wide text-white/55">{moreBuilds ? "NEXT CLICK" : "NEXT"}</p>
+            {moreBuilds ? (
+              <div className="w-3/4 overflow-hidden rounded-md opacity-90"><SlideRenderer slide={current} theme={theme} label={`Next: build ${state.step + 1} of ${builds}`} build={{ step: state.step + 1, style }} /></div>
+            ) : next ? (
               <div className="w-3/4 overflow-hidden rounded-md opacity-90"><SlideRenderer slide={next} theme={theme} label={`Next slide ${state.index + 2}`} /></div>
             ) : (
               <p className="m-0 text-[13px] text-white/45">{ended ? "—" : "This is the last slide."}</p>

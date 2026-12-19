@@ -8,8 +8,9 @@ import { CHANNEL, isSyncMessage, presentReducer, type PresentAction, type Presen
  * window (audience ↔ speaker) of the same browser via BroadcastChannel.
  * A newly opened window says "hello" and adopts the reply.
  */
-export function usePresentation(total: number, initialIndex: number) {
-  const [state, setState] = useState<PresentState>({ index: initialIndex, black: false });
+export function usePresentation(steps: number[], initialIndex: number) {
+  const total = steps.length;
+  const [state, setState] = useState<PresentState>({ index: initialIndex, step: 0, black: false });
   const stateRef = useRef(state);
   const channelRef = useRef<BroadcastChannel | null>(null);
 
@@ -21,7 +22,8 @@ export function usePresentation(total: number, initialIndex: number) {
       if (!isSyncMessage(event.data)) return;
       if (event.data.type === "hello") channel.postMessage({ type: "state", state: stateRef.current });
       else {
-        const next = { index: Math.max(0, Math.min(total, event.data.state.index)), black: event.data.state.black };
+        const index = Math.max(0, Math.min(total, event.data.state.index));
+        const next = { index, step: Math.min(event.data.state.step ?? 0, steps[index] ?? 0), black: event.data.state.black };
         stateRef.current = next;
         setState(next);
       }
@@ -31,15 +33,16 @@ export function usePresentation(total: number, initialIndex: number) {
       channel.close();
       channelRef.current = null;
     };
-  }, [total]);
+  }, [total, steps]);
 
   const dispatch = useCallback((action: PresentAction) => {
-    const next = presentReducer(stateRef.current, action, total);
-    if (next.index === stateRef.current.index && next.black === stateRef.current.black) return;
+    const next = presentReducer(stateRef.current, action, steps);
+    const prev = stateRef.current;
+    if (next.index === prev.index && next.step === prev.step && next.black === prev.black) return;
     stateRef.current = next;
     setState(next);
     channelRef.current?.postMessage({ type: "state", state: next });
-  }, [total]);
+  }, [steps]);
 
   return [state, dispatch] as const;
 }
