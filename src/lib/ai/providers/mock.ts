@@ -38,6 +38,22 @@ function defaultResponder(input: StructuredRequest): unknown {
       )
     };
   }
+  if (input.task === "motion_plan") {
+    const m = input.user as { slides: { elements: { ref: string; kind: string; side: string; lines?: number }[] }[] };
+    return {
+      summary: "Cinematic style with an aurora background; lists build point by point (mock provider).",
+      style: "cinematic",
+      ambient: "aurora",
+      slides: m.slides.map((slide, i) => ({
+        slide: i + 1,
+        transition: i === 0 ? "zoom" : "auto",
+        speed: "default",
+        builds: slide.elements
+          .filter((e) => e.kind === "list")
+          .map((e, n) => ({ ref: e.ref, click: n + 1, effect: "rise", onePerLine: (e.lines ?? 0) >= 3 }))
+      }))
+    };
+  }
   if (input.task === "slide_regenerate") {
     const r = input.user as { current: { title: string; bullets?: string[] }; instruction?: string };
     return {

@@ -53,10 +53,17 @@ export const ElementBuild = z.object({
 });
 export type ElementBuild = z.infer<typeof ElementBuild>;
 
+/** Living backgrounds (Sprint 8): slow, theme-coloured movement behind the slide while presenting. */
+export const ambientKinds = ["none", "aurora", "glow", "drift"] as const;
+export const AmbientKind = z.enum(ambientKinds);
+export type AmbientKind = z.infer<typeof AmbientKind>;
+
 export const DeckMotion = z.object({
   style: MotionStyle,
   /** Set when the plan came from the motion director or the AI (not hand-made). */
-  plannedBy: z.enum(["director", "ai", "user"]).optional()
+  plannedBy: z.enum(["director", "ai", "user"]).optional(),
+  /** Living background while presenting. Omitted = "none". */
+  ambient: AmbientKind.optional()
 });
 export type DeckMotion = z.infer<typeof DeckMotion>;
 

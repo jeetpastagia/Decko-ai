@@ -237,3 +237,22 @@ test("create: exact slide count, detail level and a Thank-you slide; home search
   await expect(page.getByRole("group", { name: "Slide 15 of 15" }).getByText("Thank you")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("motion AI: ask in words, living background, builds follow notes", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.getByRole("tab", { name: "Motion" }).click();
+  await page.getByRole("button", { name: "Make it cinematic and dynamic" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Undo with Ctrl\+Z/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Cinematic/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: /Aurora/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: /Drift/ }).click();
+  await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
+
+  await page.goto("/present?slide=2");
+  await expect(page.locator("[data-ambient=drift]").first()).toBeAttached();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(1500);
+  await expect(page.locator("[data-ambient]")).toHaveCount(1); // no leftover layer after the transition
+  expect(errors).toEqual([]);
+});

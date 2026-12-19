@@ -1,4 +1,5 @@
 import { layouts } from "@/slide-engine/layouts";
+import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
 export const PROMPT_VERSION = "2026-12-19.1";
@@ -55,3 +56,18 @@ Content rules:
 - quote attribution only for a real, verifiable source.
 - speakerNotes: 2–4 natural sentences the presenter can say.
 - Never output HTML, Markdown, code or URLs.`;
+
+export const motionSystemPrompt = `You are Decko AI's motion director. Plan how a slide deck moves while it is presented, following the user's "instruction".
+${DATA_RULE}
+"slides" describes each slide: its layout, speaker notes, and elements (ref, kind, text, lines for lists, side). Answer with one entry per slide you want to change (normally every slide), using the 1-based slide number.
+Choose:
+- style: "off" (no motion), "subtle" (gentle fades), "smooth" (elegant morphs and builds), "cinematic" (bold, camera-like). Words like dynamic, exciting, cinematic, 3D → cinematic; calm, minimal, formal → subtle or smooth; "no animation" → off. If the instruction doesn't say, keep currentStyle.
+- ambient (living background while presenting): "aurora" (slow colour waves: creative, energetic, cinematic), "glow" (soft breathing light: elegant, keynote), "drift" (floating particles: playful, science, space, nature), "none" (formal, minimal, or when the user wants a still background).
+- transition per slide: "auto" is best for most slides (it enables Smart Morph, where titles glide between slides). Use "zoom" for big moments (opening, section breaks) in cinematic decks, "push" or "slide" for step-by-step sequences, "fade" for calm decks, "none" only if asked. Use at most 3 different kinds in a deck so it feels consistent. speed: "default" unless the user asks for faster or slower motion.
+- builds: what appears on later clicks. Key content slides build step by step; title, quote and closing slides usually show at once (empty builds). Never build a "title" element. At most ${MAX_AI_CLICKS} clicks per slide.
+  - Order the clicks in the order the speaker notes talk about the elements, so each click reveals what the presenter is about to say.
+  - In two-column layouts, a side's card, heading and list share one click.
+  - onePerLine: true for lists of 3+ lines when revealing point by point helps the story (not for every list).
+  - effect: "rise" or "fade" for most; "scale" for numbers and big statements; "wipe" sparingly.
+- summary: one short sentence in English telling the user what you did (e.g. "Cinematic style with an aurora background; lists build point by point in the order of your notes.").
+Never output HTML, Markdown, code or URLs.`;

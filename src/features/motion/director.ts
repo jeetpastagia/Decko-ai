@@ -2,11 +2,12 @@
  * Motion director (v2, Sprint 7). Plans motion for a whole deck from its
  * structure: Smart Morph links between slides, and builds on slides that
  * benefit from them ("AI decides per slide" — owner decision 2026-12-19).
- * Deterministic and pure. Sprint 8 adds an AI-written plan that can also
- * follow the speaker notes; this stays as the fallback.
+ * Deterministic and pure. Builds follow the speaker notes' order. The AI plan
+ * (Sprint 8, ai-plan.ts) is applied on top of this; the director is the fallback.
  */
 import type { ElementBuild, MotionStyle, PresentationDocument, Slide, SlideElement } from "@/slide-engine/schema";
 import { listLines } from "./engine";
+import { syncBuildsToNotes } from "./notes-sync";
 
 /** Stable keys so the same kind of element glides from slide to slide. */
 function morphKeyFor(el: SlideElement, layoutId: string): string | undefined {
@@ -57,7 +58,8 @@ function buildsFor(slide: Slide, style: MotionStyle): Map<string, ElementBuild> 
 /** Plans one slide (e.g. after "Rewrite this slide"), keeping its transition. */
 export function directSlide(slide: Slide, style: MotionStyle): Slide {
   const builds = buildsFor(slide, style);
-  return {
+  // Builds follow the order the speaker notes talk about things (Sprint 8).
+  return syncBuildsToNotes({
     ...slide,
     elements: slide.elements.map((el) => {
       const next = { ...el };
@@ -69,7 +71,7 @@ export function directSlide(slide: Slide, style: MotionStyle): Slide {
       if (build) next.build = build;
       return next;
     })
-  };
+  });
 }
 
 /**
@@ -79,7 +81,7 @@ export function directSlide(slide: Slide, style: MotionStyle): Slide {
 export function directMotion(doc: PresentationDocument, style: MotionStyle): PresentationDocument {
   return {
     ...doc,
-    motion: { style, plannedBy: "director" },
+    motion: { style, plannedBy: "director", ...(doc.motion?.ambient ? { ambient: doc.motion.ambient } : {}) },
     slides: doc.slides.map((slide) => {
       const copy = directSlide(slide, style);
       delete copy.transition;

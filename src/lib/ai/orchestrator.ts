@@ -13,7 +13,8 @@ import { normalizePresentation } from "@/slide-engine/schema/normalize";
 import { PresentationDocument, SCHEMA_VERSION, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
 import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
 
 /** Slides written per model call; batches run in parallel to cut waiting time. */
@@ -180,4 +181,13 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
   const slide = buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] });
   slide.id = newId("sl");
   return slide;
+}
+
+/**
+ * AI motion plan (Sprint 8): returns the model's validated plan. The browser
+ * binds it to element ids and applies it as one undoable operation.
+ */
+export async function planMotion(provider: DeckoAIProvider, input: MotionPlanRequest, timeoutMs: number): Promise<AIMotionPlan> {
+  const plan = await callValidated(provider, { task: "motion_plan", system: motionSystemPrompt, user: input, timeoutMs }, AIMotionPlan);
+  return { ...plan, summary: clip(plan.summary, 240) ?? "Motion planned.", slides: plan.slides.slice(0, input.slides.length) };
 }

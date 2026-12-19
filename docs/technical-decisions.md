@@ -124,6 +124,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Presenter state now has `step`, and window sync carries it.
 - jsdom can't run animations, so motion timing is checked in a real browser with Playwright.
 
+## ADR-021 — AI motion plan, notes-ordered builds, living backgrounds (v2, 2026-12-19)
+**Decision:**
+- The AI returns a *plan*, never a document. The browser describes the deck with short refs (`e1`…), the model answers in a fixed JSON shape, and `resolveMotionPlan` binds it to real ids. Unknown refs are dropped, titles never build, clicks are made consecutive, and each slide is capped at 8 clicks. The result is applied as one `apply_motion_plan` operation (undo, autosave and versions unchanged), on top of the director's plan so Smart Morph links stay.
+- Motion plans count as one "slide" AI unit in the daily quota (ADR-008), so no new quota kind or migration.
+- Notes ordering is deterministic: keyword overlap between each notes sentence and each build group. The order changes only when the notes clearly decide it.
+- Living backgrounds use radial gradients (no blur filters) and transform/opacity keyframes, with low alpha to keep text contrast. They show only while presenting, are still under reduced motion, and are lighter on the "lite" tier.
+**Consequences:**
+- Slide text and notes are sent to Gemini when the user asks for a motion plan (stated in the UI).
+- Ambient colours come from the theme accents; very light themes get a subtler effect.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

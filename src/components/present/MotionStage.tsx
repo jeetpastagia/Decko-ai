@@ -91,6 +91,9 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
         leave.style.zIndex = "2";
         const leaveRoot = leave.querySelector<HTMLElement>("[role=group]");
         if (leaveRoot) leaveRoot.style.background = "transparent";
+        // The living background is already on the entering slide; don't draw it twice.
+        const leaveAmbient = leave.querySelector<HTMLElement>("[data-ambient]");
+        if (leaveAmbient) leaveAmbient.style.visibility = "hidden";
         for (const { from: fromId, to: toId } of pairs) {
           const a = leave.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(fromId)}"]`);
           const b = enter.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(toId)}"]`);
@@ -143,7 +146,7 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
 
   const layer = (i: number, s: number) =>
     i >= total ? endScreen : (
-      <SlideRenderer slide={deck.slides[i]} theme={theme} label={label(i)} build={{ step: s, style, tier }} />
+      <SlideRenderer slide={deck.slides[i]} theme={theme} label={label(i)} build={{ step: s, style, tier }} ambient={style === "off" ? undefined : { kind: deck.motion?.ambient ?? "none", tier }} />
     );
 
   const leavingSteps = shown.from && shown.from.index < total ? Math.max(shown.from.step, 0) : 0;

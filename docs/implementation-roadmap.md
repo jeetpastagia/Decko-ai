@@ -26,7 +26,7 @@ Only v2's direction is fixed; later versions can be reordered. Rough total: 13�
 - Templates (fills the "Soon" Templates button), Recent, Help & feedback.
 - Fixes from first real users.
 
-### v2 — "Motion" (in progress — Sprint 7 done, Sprint 8 next)
+### v2 — "Motion" (in progress — Sprints 7–8 done, Sprint 9 3D world next)
 Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
 - **First: cinematic transitions** — "Smart Morph" (elements glide/transform between slides), builds ordered to match the speaker notes, living animated themes. Smooth 60 fps (transform/opacity only). ~2 sprints.
 - Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts.
@@ -214,6 +214,20 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
   - **60 fps** average on Cinematic at 1080p, with the worst frame at 17 ms.
 - Exports (PPTX/PDF) stay static and show every slide complete.
 - Next: Sprint 8. The AI writes the motion plan ("make it cinematic"), builds follow the order of the speaker notes, and themes come alive with animation.
+
+## Sprint 8 (v2 Motion) — ✅ done (2026-12-19), branch `feat/motion-ai`
+- **Ask AI for motion** (Motion tab): type what you want ("make it cinematic, reveal each point as I talk") or tap a suggestion. Gemini returns a typed plan covering the style, living background, transition and speed for each slide, and builds for each element. It is applied as one undoable step.
+  - Decko sends only slide text, notes and refs like "e3"; element ids stay in the browser.
+  - Unknown refs are dropped, titles never build, and there are at most 8 clicks per slide.
+  - Each plan uses 1 AI slide edit from the daily allowance, so no new database migration is needed.
+- **Builds follow the speaker notes:** if the notes discuss the right column first, the right column builds first. The director does this automatically. The Motion tab shows "✓ follows your notes" or offers "Reorder builds to match my speaker notes".
+- **Living backgrounds:** None / Aurora / Glow / Drift, behind the content while presenting only.
+  - Built from soft gradients and dots, animating transform/opacity only. All slides share one clock, so the movement doesn't restart on each slide.
+  - Lighter on slow devices; still with reduced motion; never in exports.
+- **Checks:**
+  - 217 unit tests and 14 Playwright E2E tests pass.
+  - Real Gemini plan on a 9-slide deck: sensible choices (zoom on the opening and closing; each two-column slide builds left then right, line by line).
+  - **60 fps** at 1080p with Aurora, Glow and Drift, including during transitions (worst frame 17 ms). Reduced motion runs 0 ambient animations.
 
 ### Richer decks (owner feedback, 2026-12-19, branch `feat/richer-decks`)
 - **Custom length:** type any exact number of slides, now from 3 to **20** (was 12), or drag the slider.

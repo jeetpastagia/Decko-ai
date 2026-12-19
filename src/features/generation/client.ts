@@ -1,6 +1,7 @@
 /** Browser-side calls to the generation API, with friendly error handling. */
 import type { PresentationDocument, Slide } from "@/slide-engine/schema";
 import type { z } from "zod";
+import type { AIMotionPlan, MotionPlanRequest } from "@/features/motion/ai-plan";
 import type { GenerationRequest, Outline, RegenerateSlideRequest as RegenerateSlideRequestSchema } from "./schemas";
 
 export class GenerationClientError extends Error {
@@ -38,3 +39,6 @@ export const requestDeck = (request: GenerationRequest, outline: Outline, signal
 
 export const requestSlideRegeneration = (body: z.input<typeof RegenerateSlideRequestSchema>, signal?: AbortSignal) =>
   post<{ slide: Slide }>("/api/generations/slide", body, signal).then((r) => r.slide);
+
+export const requestMotionPlan = (body: MotionPlanRequest, signal?: AbortSignal) =>
+  post<{ plan: AIMotionPlan }>("/api/generations/motion", body, signal).then((r) => r.plan);

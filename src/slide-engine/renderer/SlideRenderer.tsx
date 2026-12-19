@@ -7,10 +7,11 @@
  * so fontSize N renders at N * 0.1cqw at every zoom level.
  */
 import type { CSSProperties } from "react";
-import type { ColorToken, ElementBuild, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
+import type { AmbientKind, ColorToken, ElementBuild, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
 import { buildDurationMs, EASE, hiddenStyle, revealSchedule, type MotionTier } from "@/features/motion/engine";
 import type { Theme } from "../themes";
 import { fonts } from "../fonts";
+import { Ambient } from "./Ambient";
 import { isListStyle, isNumbered, listMarker } from "../lists";
 
 const color = (token: ColorToken | undefined) => (token ? `var(--deck-${token})` : "transparent");
@@ -162,9 +163,11 @@ export type SlideRendererProps = {
    * Omitted (editor, thumbnails, print, export) = everything visible.
    */
   build?: { step: number; style: MotionStyle; tier?: MotionTier };
+  /** Presenting only (Sprint 8): living background behind the content. */
+  ambient?: { kind: AmbientKind; tier: MotionTier };
 };
 
-export function SlideRenderer({ slide, theme, label, className, build }: SlideRendererProps) {
+export function SlideRenderer({ slide, theme, label, className, build, ambient }: SlideRendererProps) {
   const schedule = build ? revealSchedule(slide, build.style) : null;
   const durationMs = build ? buildDurationMs(build.style, build.tier ?? "full") : 0;
   return (
@@ -184,6 +187,7 @@ export function SlideRenderer({ slide, theme, label, className, build }: SlideRe
         color: "var(--deck-text)"
       }}
     >
+      {ambient && ambient.kind !== "none" && <Ambient kind={ambient.kind} tier={ambient.tier} />}
       {slide.elements.map((element, index) => {
         const click = schedule?.element.get(element.id);
         const itemClicks = schedule?.items.get(element.id);
