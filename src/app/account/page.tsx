@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2, Trash2 } from "lucide-react";
@@ -17,9 +17,11 @@ export default function AccountPage() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set once the account is deleted: signing out must then lead home, not to "please sign in".
+  const deletedRef = useRef(false);
 
   useEffect(() => {
-    if (auth.status === "signed-out") router.replace("/login?next=/account");
+    if (auth.status === "signed-out" && !deletedRef.current) router.replace("/login?next=/account");
   }, [auth.status, router]);
 
   if (auth.status === "disabled") {
@@ -39,6 +41,7 @@ export default function AccountPage() {
       const response = await fetch("/api/account", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirmEmail: confirm }) });
       const json = await response.json().catch(() => null);
       if (!response.ok) throw new Error(json?.error?.message ?? "Couldn't delete the account. Please try again.");
+      deletedRef.current = true;
       await getBrowserSupabase()?.auth.signOut().catch(() => undefined);
       router.replace("/?deleted=1");
     } catch (err) {
