@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decko AI — Version 1 Sprint Report</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  :root { --ink: #1f1d33; --muted: #5f5d75; --line: #e6e3f0; --brand: #6246dc; --brand-soft: #f1edff; --ok: #1f7a46; --warn: #a35d00; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.5; }
+  h1, h2, h3 { line-height: 1.2; margin: 0; }
+  h2 { font-size: 17pt; margin: 0 0 3mm; letter-spacing: -0.01em; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  ul { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin: 0.6mm 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.8pt; background: #f4f2fa; padding: 0 1mm; border-radius: 1mm; }
+  .page { page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .eyebrow { font-size: 8pt; font-weight: 700; letter-spacing: 0.14em; color: var(--brand); text-transform: uppercase; margin-bottom: 1.5mm; }
+  .lead { color: var(--muted); font-size: 10.5pt; margin-bottom: 5mm; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm 6mm; }
+  .card { border: 1px solid var(--line); border-radius: 3mm; padding: 3.5mm 4mm; break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0 4mm; }
+  .stat { background: var(--brand-soft); border-radius: 3mm; padding: 3mm; }
+  .stat b { display: block; font-size: 17pt; color: var(--brand); line-height: 1.1; }
+  .stat span { font-size: 8.3pt; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.2pt; }
+  th, td { text-align: left; vertical-align: top; padding: 1.6mm 2mm; border-bottom: 1px solid var(--line); }
+  th { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .pill { display: inline-block; font-size: 7.8pt; font-weight: 700; padding: 0.3mm 2mm; border-radius: 10mm; background: #e5f5ea; color: var(--ok); }
+  .sprint-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 2px solid var(--brand); padding-bottom: 2mm; margin-bottom: 3mm; }
+  .sprint-head .meta { font-size: 8.6pt; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1.35fr 1fr; gap: 6mm; }
+  .box { background: #faf9fd; border: 1px solid var(--line); border-radius: 3mm; padding: 3mm 4mm; margin-bottom: 3mm; break-inside: avoid; }
+  .box h3 { margin-top: 0; font-size: 10pt; }
+  .found { border-left: 3px solid var(--warn); background: #fff8ef; padding: 2mm 3mm; margin: 2mm 0; font-size: 9.2pt; border-radius: 0 2mm 2mm 0; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 2mm; display: block; }
+  figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 1.2mm; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm 5mm; }
+  /* Cover */
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(150deg, #16132e 0%, #2a1f6b 55%, #6246dc 100%); color: #fff; border-radius: 4mm; padding: 18mm 16mm; }
+  .cover .logo { display: flex; align-items: center; gap: 3mm; font-size: 15pt; font-weight: 800; }
+  .cover .logo i { display: inline-grid; place-items: center; width: 10mm; height: 10mm; border-radius: 2.5mm; background: #8c72ff; font-style: normal; }
+  .cover h1 { font-size: 34pt; letter-spacing: -0.02em; margin-bottom: 4mm; }
+  .cover .sub { font-size: 13pt; color: #d9d2ff; max-width: 140mm; }
+  .cover .facts { display: grid; grid-template-columns: repeat(3, auto); gap: 2mm 12mm; font-size: 9.5pt; color: #d9d2ff; }
+  .cover .facts b { display: block; color: #fff; font-size: 10.5pt; }
+  .toc { columns: 2; column-gap: 8mm; margin-top: 1mm; } .toc li { margin: 0.8mm 0; break-inside: avoid; }
+  .timeline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2mm; margin: 3mm 0 5mm; }
+  .timeline div { border-top: 3px solid var(--brand); padding-top: 1.5mm; font-size: 8.4pt; color: var(--muted); }
+  .timeline b { display: block; color: var(--ink); font-size: 9pt; }
+  .bar { display: flex; align-items: center; gap: 2mm; font-size: 8.6pt; margin: 1mm 0; }
+  .bar span:first-child { width: 22mm; color: var(--muted); }
+  .bar i { display: block; height: 3.2mm; background: var(--brand); border-radius: 1mm; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<section class="page">
+  <div class="cover">
+    <div class="logo"><i>✦</i> decko AI</div>
+    <div>
+      <div class="eyebrow" style="color:#bfb3ff">Version 1.0 · Sprint report</div>
+      <h1>From idea to a live AI presentation app in six sprints</h1>
+      <p class="sub">What was built, why each decision was made, how every part was tested, and what comes next.</p>
+    </div>
+    <div class="facts">
+      <div><b>Live site</b>decko-ai.vercel.app</div>
+      <div><b>Built</b>17–19 December 2026</div>
+      <div><b>Code</b>github.com/jeetpastagia/Decko-ai</div>
+      <div><b>Release</b>Git tag v1.0</div>
+      <div><b>Stack</b>Next.js 16 · Supabase · Gemini</div>
+      <div><b>Hosting</b>Vercel</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SUMMARY -->
+<section class="page">
+  <div class="eyebrow">Summary</div>
+  <h2>Decko AI version 1 at a glance</h2>
+  <p class="lead">Decko AI turns a topic into an editable, well-designed presentation. People can then edit it, present it with a speaker view, export it to PowerPoint or PDF, and keep it in their account. Version 1 is the complete minimum product, built in six sprints and now running live.</p>
+
+  <div class="stats">
+    <div class="stat"><b>6</b><span>sprints, all delivered</span></div>
+    <div class="stat"><b>190</b><span>automated tests (179 unit + 11 browser)</span></div>
+    <div class="stat"><b>17</b><span>recorded technical decisions</span></div>
+    <div class="stat"><b>0</b><span>known security advisories (npm audit)</span></div>
+  </div>
+
+  <div class="timeline">
+    <div><b>Sprint 1</b>Foundation</div>
+    <div><b>Sprint 2</b>AI generation</div>
+    <div><b>Sprint 3</b>Editor</div>
+    <div><b>Sprint 4</b>Present + export</div>
+    <div><b>Sprint 5</b>Accounts + cloud</div>
+    <div><b>Sprint 6</b>Hardening + launch</div>
+  </div>
+
+  <h3>What a user can do in v1</h3>
+  <div class="grid2">
+    <div class="card"><h3>Create with AI</h3>Topic, audience, tone and language. Deck length chosen by the AI, by talk length, or as an exact number. An editable outline comes first, then the designed slides. "Rewrite this slide" can follow an instruction.</div>
+    <div class="card"><h3>Edit like a design tool</h3>Edit text in place, drag, resize and snap. 10 shapes, 12 fonts, 13 list styles, custom colours, undo/redo, copy/paste, keyboard shortcuts and speaker notes.</div>
+    <div class="card"><h3>Check before presenting</h3>The deck health check finds overflowing text, poor contrast, tiny text, crowded slides and missing notes, and offers a one-click fix.</div>
+    <div class="card"><h3>Present &amp; export</h3>A full-screen slideshow with a synced speaker view (notes, next slide, timer). PowerPoint export with editable text, and PDF export.</div>
+    <div class="card"><h3>Keep it safe in the cloud</h3>Accounts and autosave. Protection when two tabs edit the same deck, offline retry, version history with restore, and a library with thumbnails.</div>
+    <div class="card"><h3>Fair use &amp; privacy</h3>Daily AI allowance per user, enforced in the database. An account page with a usage meter and self-service account deletion. Each user's data is private to them.</div>
+  </div>
+
+  <h3>Contents</h3>
+  <ol class="toc">
+    <li>Sprint 1 — Foundation</li>
+    <li>Sprint 2 — AI generation</li>
+    <li>Sprint 3 — Editor (with follow-ups and extras)</li>
+    <li>Sprint 4 — Presenting and export</li>
+    <li>Sprint 5 — Accounts and cloud saving</li>
+    <li>Sprint 6 — Hardening and launch</li>
+    <li>Screens from version 1</li>
+    <li>Architecture, security and quality</li>
+    <li>Known limitations and what comes next (Version 2 "Motion")</li>
+  </ol>
+</section>
+
+<!-- ============================================================ SPRINT 1 -->
+<section class="page">
+  <div class="sprint-head"><h2>Sprint 1 — Foundation</h2><span class="meta">17 Dec 2026 · <span class="pill">Done</span></span></div>
+  <p class="lead"><b>Goal:</b> one reliable "slide document" format that everything else (AI, editor, export) is built on, plus the themes and layouts that make decks look professional by default.</p>
+  <div class="two">
+    <div>
+      <h3>Delivered</h3>
+      <ul>
+        <li><b>Canonical slide schema</b> (text, shape, image, chart, diagram, sources), validated with Zod, plus a normalizer that repairs small problems.</li>
+        <li><b>8 themes</b>, each passing the WCAG AA contrast check for readability.</li>
+        <li><b>7 layouts</b>: title, section, bullets, two-column, quote, stat and closing. Each has a word budget, so AI text fits.</li>
+        <li><b>Slide renderer</b> that scales to any size. Text is never rendered as raw HTML, which blocks script injection.</li>
+        <li>Dashboard showing a demo deck with thumbnails, theme switcher and notes. Features not built yet were shown as "Soon" rather than dead buttons.</li>
+        <li>Project moved to its own repository; the starter template's broken Tailwind setup fixed.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box"><h3>Key decisions</h3>
+        <ul>
+          <li>ADR-001 — one canonical slide document</li>
+          <li>ADR-003 — rendering with positioned elements (0–100 % coordinates)</li>
+          <li>ADR-009/010 — styling and self-hosted fonts</li>
+          <li>ADR-011 — upgraded to Next.js 16 and Zod 4</li>
+        </ul>
+      </div>
+      <div class="box"><h3>Security</h3>Upgrading cleared 3 audit findings (2 high). <code>npm audit</code>: 0.</div>
+      <div class="box"><h3>Tests</h3>30 unit tests: schema, normalizer, layouts, theme contrast and renderer.</div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================ SPRINT 2 -->
+<section class="page">
+  <div class="sprint-head"><h2>Sprint 2 — AI generation</h2><span class="meta">17 Dec 2026 · <span class="pill">Done</span></span></div>
+  <p class="lead"><b>Goal:</b> type a topic and get a real deck. The AI suggests, and the code guarantees quality.</p>
+  <div class="two">
+    <div>
+      <h3>Delivered</h3>
+      <ul>
+        <li><b>Create flow:</b> topic, audience, tone, language, slide count and theme → AI outline → user edits the outline (titles, points, order) → AI writes the slides.</li>
+        <li>Cancel, elapsed timer, retry, friendly error messages, and a privacy notice that content is sent to Google Gemini.</li>
+        <li><b>AI layer</b> behind an adapter (Gemini plus an offline "mock" provider). Prompts are versioned. Slides are written in parallel batches of 4.</li>
+        <li><b>Guards enforced in code, not just prompts:</b> text trimmed to layout budgets; "big number" slides only when the number came from the user (no invented statistics); title slide first and closing slide last; missing slides fall back to the approved outline.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box"><h3>Key decisions</h3>
+        <ul><li>ADR-002 — Gemini behind a swappable adapter</li><li>ADR-012 — AI content guards in code</li></ul>
+      </div>
+      <div class="box"><h3>Verified</h3>Live with Gemini: a 7-slide deck took ≈ 7 s for the outline and 2–8 s for the slides.</div>
+      <div class="box"><h3>Tests</h3>49: orchestrator, guards, rate limit, and the API routes with the mock provider.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SPRINT 3 -->
+<section class="page">
+  <div class="sprint-head"><h2>Sprint 3 — Editor</h2><span class="meta">18 Dec 2026 · <span class="pill">Done</span></span></div>
+  <p class="lead"><b>Goal:</b> every part of an AI deck can be changed, with the feel of a design tool.</p>
+  <div class="two">
+    <div>
+      <h3>Delivered</h3>
+      <ul>
+        <li><b>Slide rail:</b> thumbnails, reorder, duplicate, delete, and add a slide by layout.</li>
+        <li><b>Canvas:</b> select, drag to move, corner-resize, double-click to edit text, arrow-key nudge, Delete.</li>
+        <li><b>Properties panel:</b> text, size, weight, font, list, alignment and colour; shape fill and border; position and size.</li>
+        <li><b>Undo/redo</b> (100 steps). Typing and dragging are merged into single steps.</li>
+        <li><b>Autosave</b> in the browser, with Saving / Saved / Not saved states.</li>
+        <li>Change a slide's layout while keeping its text. <b>"Rewrite this slide"</b> with AI changes only that slide, and can be undone.</li>
+        <li>All edits are typed, pure "operations", ready for a server API and future AI chat edits.</li>
+      </ul>
+      <h3>Follow-up: panel fixes (from the owner's feedback)</h3>
+      <ul>
+        <li>Fixed fonts being ignored in the panel (CSS cascade layers, ADR-014), and size boxes jumping while typing (a new number field).</li>
+        <li>Added custom colours (picker and hex code) with a low-contrast warning (ADR-013).</li>
+      </ul>
+      <h3>Extras: more options and new tools</h3>
+      <ul>
+        <li>Deck length by AI choice, by talk length, or as an exact number.</li>
+        <li>8 bullet styles and 5 numbering styles, optionally accent-coloured. 12 fonts, Light to Black weights, italic, underline, letter case, line and letter spacing.</li>
+        <li>New shapes: triangle, diamond, pentagon, hexagon and star.</li>
+        <li><b>Deck health check</b> (ADR-016), snapping guides, copy/cut/paste/duplicate, and a shortcuts dialog.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box"><h3>Key decisions</h3>
+        <ul><li>ADR-013 — custom colours</li><li>ADR-014 — CSS cascade layers</li><li>ADR-015 — richer text, fonts, lists, shapes</li><li>ADR-016 — deck health check</li></ul>
+      </div>
+      <div class="box"><h3>Verified in a real browser</h3>Size typing, custom colours, drag and resize, list markers, fonts, snapping guides, copy/paste, overflow detected and then fixed with "Shrink text to fit". No console errors.</div>
+      <div class="found"><b>Found and fixed:</b> tests failing "at random" were caused by Vitest loading twice when the folder path had a lowercase drive letter (<code>c:\</code>). A small launcher script fixed the root cause.</div>
+      <div class="box"><h3>Tests</h3>85 → 92 → 121.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SPRINT 4 -->
+<section class="page">
+  <div class="sprint-head"><h2>Sprint 4 — Presenting and export</h2><span class="meta">18 Dec 2026 · <span class="pill">Done</span></span></div>
+  <p class="lead"><b>Goal:</b> present in the browser like a pro, and take the deck anywhere as PowerPoint or PDF.</p>
+  <div class="two">
+    <div>
+      <h3>Delivered</h3>
+      <ul>
+        <li><b>Presenter mode:</b> full screen. → / Space / click for next, ← for back, Home/End, B for a black screen, F for full screen, Esc to exit. The cursor hides when idle, and there's an end screen. Starts from the current slide.</li>
+        <li><b>Speaker view</b> in a second window: current and next slide, notes with adjustable size, a timer, the clock and a black-screen toggle. It stays in sync with the audience window both ways (BroadcastChannel; no server needed).</li>
+        <li><b>PowerPoint export</b> in the browser: real editable text boxes, shapes, PowerPoint bullets and numbering, fonts, colours and notes. The mapping is a pure, unit-tested step.</li>
+        <li><b>PDF export</b> from a print view that uses the same renderer as the editor: one widescreen page per slide.</li>
+        <li>Export warns when the health check found problems ("Export anyway" / "Review issues").</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box"><h3>Key decisions</h3>
+        <ul><li>ADR-004 — PDF via the browser's print</li><li>ADR-017 — PowerPoint with pptxgenjs, loaded only when exporting</li></ul>
+      </div>
+      <div class="box"><h3>Verified</h3>
+        <ul>
+          <li>Presenter ↔ speaker view sync works in both directions.</li>
+          <li>The .pptx was read back with python-pptx: 13.333 × 7.5 in, fonts, sizes, positions, ✓ bullets and notes all correct.</li>
+          <li>PDF: 5 pages of 13.333 × 7.5 in, backgrounds kept, text selectable.</li>
+        </ul>
+      </div>
+      <div class="found"><b>Security:</b> a library dependency had a high-severity advisory. It is never loaded, but it was pinned to the fixed version anyway; <code>npm audit</code> is clean.</div>
+      <div class="box"><h3>Tests</h3>138.</div>
+    </div>
+  </div>
+  <h3>Documented export limits (acceptable for v1)</h3>
+  <ul>
+    <li>PowerPoint can't colour bullet markers separately, and has only regular and bold weights. Line spacing is converted approximately.</li>
+    <li>Extra fonts look right in PowerPoint only if they're installed on the viewer's computer; the PDF always embeds them.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ SPRINT 5 -->
+<section class="page">
+  <div class="sprint-head"><h2>Sprint 5 — Accounts and cloud saving</h2><span class="meta">18 Dec 2026 · <span class="pill">Done · verified live</span></span></div>
+  <p class="lead"><b>Goal:</b> sign in, and your decks follow you to any device, without ever losing work.</p>
+  <div class="two">
+    <div>
+      <h3>Delivered</h3>
+      <ul>
+        <li><b>Accounts</b> (Supabase): sign up, sign in, sign out, forgotten password, change password.</li>
+        <li><b>Database</b> with Row Level Security on every table, so a user can only ever see their own data. Owners can't be changed, and documents have size limits.</li>
+        <li><b>API</b> for decks and versions. Every request checks sign-in, ownership and a rate limit, blocks other websites, and validates the deck.</li>
+        <li><b>Autosave to the account</b> (1.2 s after edits).</li>
+        <li><b>Two-tab protection:</b> an older copy can never silently overwrite newer work; you choose "Load the latest" or "Keep mine".</li>
+        <li>Offline detection and retry, and a warning before closing with unsaved changes.</li>
+        <li><b>Version history:</b> automatic every 10 minutes, named versions, and restore that can be undone. The newest 50 are kept.</li>
+        <li><b>Library</b> with thumbnails, open, present and delete. A browser-only deck can be moved into the account.</li>
+        <li>Still works with no accounts configured (browser-only mode).</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box"><h3>Key decision</h3>ADR-018 — every deck read and write goes through the API as the signed-in user; no secret service-role key anywhere.</div>
+      <div class="box"><h3>Verified live on the real database</h3>13 of 13 checks passed: import to account, no save on open, autosave reaches the server, survives a reload, stale tab blocked, named version, restore (screen and server), restore can be undone, present, delete. Anonymous reads and writes are refused by the database.</div>
+      <div class="found"><b>Found and fixed:</b> "Saving…" appeared right after opening a deck. Autosave now compares with the last saved state.</div>
+      <div class="found"><b>Email:</b> Supabase's built-in email only reaches the project team, so "Confirm email" is off for now. Real email arrives with an own domain.</div>
+      <div class="box"><h3>Tests</h3>161, including an in-memory database stand-in that enforces ownership like the real one.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SPRINT 6 -->
+<section class="page">
+  <div class="sprint-head"><h2>Sprint 6 — Hardening and launch</h2><span class="meta">19 Dec 2026 · <span class="pill">Done · live</span></span></div>
+  <p class="lead"><b>Goal:</b> safe to put in front of the public. Fair limits, clear errors, automated browser tests, and a live link.</p>
+  <div class="two">
+    <div>
+      <h3>Delivered</h3>
+      <ul>
+        <li><b>Daily AI allowance per user</b>, stored and enforced inside the database: 10 new decks, 25 outlines and 60 slide rewrites a day, plus a site-wide cap of 500 decks a day to protect the AI bill. Users can read their usage but can't change it.</li>
+        <li>AI requires sign-in on the live site. Visitors see "Sign in to create with AI", and their topic is kept.</li>
+        <li>One guard for every AI request, in order: same-site → sign-in → burst limit → validation → allowance. If the check is unavailable, AI is refused (fail closed).</li>
+        <li><b>Account page:</b> usage bars, change password, and <b>delete account</b> (type your email to confirm). Still no secret key needed.</li>
+        <li>Friendly <b>404 and error screens</b>.</li>
+        <li><b>Security headers:</b> a content security policy, no embedding in other sites, HSTS and more.</li>
+        <li><b>11 automated browser tests</b> on a production build.</li>
+        <li><b>Deployed on Vercel</b>, with the Supabase sign-in addresses set for the live site.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box"><h3>Key decisions</h3>
+        <ul><li>ADR-008 — daily AI limits in the database</li><li>ADR-019 — production hardening and deployment</li></ul>
+      </div>
+      <div class="box"><h3>Browser tests (11/11 pass)</h3>Create from home; autosave and reload; undo/redo; drag; present and Esc; speaker sync; PowerPoint download; PDF page count; Check tab; 404; security headers; cross-site block.</div>
+      <div class="box"><h3>Verified live</h3>
+        <ul>
+          <li>Database: anonymous visitors locked out; counters can't be reset; the 11th deck is refused with a clear message; account deletion removes everything.</li>
+          <li>Live site: real AI deck (outline ≈ 20 s, slides ≈ 6 s), autosave, PowerPoint (85 KB), PDF (5 pages), present, usage counted, account deleted cleanly. No page errors.</li>
+        </ul>
+      </div>
+      <div class="found"><b>Found and fixed:</b> after deleting an account the page jumped to "sign in" instead of home.</div>
+      <div class="box"><h3>Tests</h3>179 unit + 11 browser = 190.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SCREENS -->
+<section class="page">
+  <div class="eyebrow">Screens</div>
+  <h2>Version 1 in pictures</h2>
+  <div class="shots">
+    <figure><img src="../screenshots/01-create-with-ai.png" alt=""><figcaption>Create with AI: audience, tone, language, length mode and theme, with the daily allowance shown.</figcaption></figure>
+    <figure><img src="../screenshots/02-editor.png" alt=""><figcaption>Editor on the live site with a real AI deck: slide rail, canvas, notes, "Rewrite this slide".</figcaption></figure>
+    <figure><img src="../screenshots/03-deck-health-check.png" alt=""><figcaption>Deck health check: text that doesn't fit, crowded slides, and a one-click "Shrink text to fit".</figcaption></figure>
+    <figure><img src="../screenshots/04-present.png" alt=""><figcaption>Presenter mode: full screen, keyboard hints, controls that hide when idle.</figcaption></figure>
+  </div>
+</section>
+<section class="page">
+  <div class="shots">
+    <figure><img src="../screenshots/05-speaker-view.png" alt=""><figcaption>Speaker view: current and next slide, notes, timer and clock, synced with the audience window.</figcaption></figure>
+    <figure><img src="../screenshots/06-version-history.png" alt=""><figcaption>Version history: named versions, automatic saves, and undoable restore.</figcaption></figure>
+    <figure><img src="../screenshots/07-two-tab-protection.png" alt=""><figcaption>Two-tab protection: an older copy can't overwrite newer work.</figcaption></figure>
+    <figure><img src="../screenshots/08-account-and-usage.png" alt=""><figcaption>Account page: today's AI use, change password, delete account. (Test account.)</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============================================================ ARCHITECTURE -->
+<section class="page">
+  <div class="eyebrow">Under the hood</div>
+  <h2>Architecture, security and quality</h2>
+  <table>
+    <tr><th style="width:28%">Part</th><th>Choice</th></tr>
+    <tr><td>Web app</td><td>Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind v4</td></tr>
+    <tr><td>AI</td><td>Google Gemini behind a provider adapter (swappable), offline mock provider for tests</td></tr>
+    <tr><td>Accounts &amp; data</td><td>Supabase (Postgres + Auth), Row Level Security on every table, two SQL migrations</td></tr>
+    <tr><td>Slide format</td><td>One canonical, Zod-validated document used by the AI, editor, presenter and exports</td></tr>
+    <tr><td>Exports</td><td>pptxgenjs in the browser (PowerPoint); browser print view (PDF)</td></tr>
+    <tr><td>Hosting</td><td>Vercel (Hobby), deploys from <code>main</code></td></tr>
+    <tr><td>Tests</td><td>Vitest + Testing Library (unit and UI), Playwright (real browser)</td></tr>
+  </table>
+
+  <div class="grid2">
+    <div class="card"><h3>Security measures</h3>
+      <ul>
+        <li>Every user sees only their own data, enforced by the database itself.</li>
+        <li>No secret keys in the browser. The AI key is server-only, and no service-role key is used at all.</li>
+        <li>Requests from other websites are blocked, and there are per-user rate limits.</li>
+        <li>Daily AI limits that users can't tamper with.</li>
+        <li>Content security policy, no embedding (clickjacking), HSTS.</li>
+        <li>Slide text is never rendered as HTML; all input is validated.</li>
+        <li>Logs never contain deck content or prompts.</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Automated tests per sprint</h3>
+      <div class="bar"><span>Sprint 1</span><i style="width:16%"></i> 30</div>
+      <div class="bar"><span>Sprint 2</span><i style="width:26%"></i> 49</div>
+      <div class="bar"><span>Sprint 3</span><i style="width:64%"></i> 121</div>
+      <div class="bar"><span>Sprint 4</span><i style="width:73%"></i> 138</div>
+      <div class="bar"><span>Sprint 5</span><i style="width:85%"></i> 161</div>
+      <div class="bar"><span>Sprint 6</span><i style="width:100%"></i> 190 (179 + 11 browser)</div>
+      <p style="margin-top:3mm;color:var(--muted);font-size:8.8pt">Every sprint also ended with a real-browser check, and Sprints 5–6 with checks against the live database and site.</p>
+    </div>
+  </div>
+
+  <h3>Recorded technical decisions (ADRs)</h3>
+  <table>
+    <tr><td style="width:12%">001</td><td>Canonical slide document</td><td style="width:12%">012</td><td>AI content guards in code</td></tr>
+    <tr><td>002</td><td>Gemini behind an adapter</td><td>013</td><td>Custom colours</td></tr>
+    <tr><td>003</td><td>Rendering</td><td>014</td><td>CSS cascade layers</td></tr>
+    <tr><td>004</td><td>PDF via the browser's print</td><td>015</td><td>Richer text, fonts, lists, shapes</td></tr>
+    <tr><td>005</td><td>Supabase for auth and data</td><td>016</td><td>Deck health check</td></tr>
+    <tr><td>008</td><td>Daily AI limits in the database</td><td>017</td><td>PowerPoint export with pptxgenjs</td></tr>
+    <tr><td>009 / 010</td><td>Styling / fonts</td><td>018</td><td>Accounts and cloud saving</td></tr>
+    <tr><td>011</td><td>Next.js 16 + Zod 4</td><td>019</td><td>Production hardening and deployment</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ NEXT -->
+<section class="page">
+  <div class="eyebrow">Looking ahead</div>
+  <h2>Known limitations and what comes next</h2>
+  <h3>Known limitations in v1</h3>
+  <ul>
+    <li><b>Email:</b> confirmation and password-reset emails need a real email service on an own domain (e.g. Resend). Until then "Confirm email" is off, and a forgotten password is changed from the Account page while signed in.</li>
+    <li><b>Generation time:</b> a full deck takes roughly 20–45 seconds and runs as one request per step. That's fine up to 12 slides; streaming can come later.</li>
+    <li><b>Editor:</b> designed for desktop. Small screens get a simplified view.</li>
+    <li><b>Exports:</b> PowerPoint limits as listed in Sprint 4; the PDF uses the browser's print dialog.</li>
+    <li>A failed AI request still counts toward the daily allowance (kept simple on purpose).</li>
+  </ul>
+
+  <h3>Version 2 — "Motion" (decided 19 Dec 2026)</h3>
+  <p>Tools like Gamma and NotebookLM generate content but give mostly static slides. PowerPoint, Keynote and Prezi have motion, but people design it by hand. <b>Decko v2's idea is AI that directs the motion:</b> ask for "cinematic", "dynamic" or "3D", and the AI writes a motion plan for the whole deck, synced to the story.</p>
+  <div class="grid2">
+    <div class="card"><h3>1 · Cinematic transitions (first, ~2 sprints)</h3>AI "Smart Morph" (elements glide and transform between slides), builds ordered to match the speaker notes, and living animated themes. Buttery smooth at 60 fps.</div>
+    <div class="card"><h3>2 · 3D world mode</h3>Slides placed in a 3D space, with camera flights between them. The AI picks a world that fits the topic.</div>
+    <div class="card"><h3>3 · Interactive 3D objects</h3>Rotatable globes, models and 3D charts that the presenter can spin live.</div>
+    <div class="card"><h3>4 · Live audience + coach</h3>QR-code polls and Q&amp;A during the talk, and an AI rehearsal coach for timing and pacing.</div>
+  </div>
+  <p style="margin-top:4mm"><b>Ground rules for v2:</b> works on older laptops too (a lighter version is chosen automatically), respects "reduce motion", and PowerPoint/PDF get a clean static version while the full motion lives on the web link.</p>
+
+  <h3>Other candidates</h3>
+  <p>Charts and diagrams, AI chat editing, document import, research with citations, translation, brand kits, own domain and real email.</p>
+
+  <p style="margin-top:10mm;color:var(--muted);font-size:8.8pt">Source of truth: <code>docs/implementation-roadmap.md</code> and <code>docs/technical-decisions.md</code> in the repository at tag <code>v1.0</code>. This report is generated from <code>releases/v1/source/sprint-report.html</code>.</p>
+</section>
+
+</body>
+</html>

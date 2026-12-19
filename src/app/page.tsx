@@ -117,7 +117,7 @@ export default function Home() {
             <DeckPreview deck={demoDeck} badge="DEMO DECK" />
           )}
 
-          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Early preview · Sprint 5</span></footer>
+          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Version 1.0</span></footer>
         </div>
       </section>
 

@@ -35,7 +35,7 @@ export default function DeckPage() {
         {deck && (
           <>
             <DeckPreview deck={deck} badge="AI GENERATED" onThemeChange={changeTheme} />
-            <p className="mt-3 text-[11px] text-[#6e6c80]">Saved in this browser only. Export and cloud saving arrive in the next sprints. AI-generated content may contain mistakes — review facts before presenting.</p>
+            <p className="mt-3 text-[11px] text-[#6e6c80]">This is the latest deck saved in this browser. Open it in the editor to export, present, or save it to your account. AI-generated content may contain mistakes — review facts before presenting.</p>
           </>
         )}
       </div>

@@ -1,0 +1,176 @@
+# Implementation roadmap — P0 MVP in sprints
+
+Each sprint ends with something you can open and try. Status: ✅ done · 🟡 in progress · ⬜ not started.
+
+| # | Sprint | Demo at the end | Status |
+|---|---|---|---|
+| 1 | Foundation: schema, themes, layouts, renderer, tests | Demo deck renders in 8 themes | ✅ |
+| 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
+| 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
+| 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ✅ |
+| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ✅ |
+| 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ✅ live at https://decko-ai.vercel.app |
+
+## When v1 is done (right after Sprint 6 is deployed) — agreed with the owner 2026-12-18
+1. **`releases/v1/` folder** in the repo (not a copy of the code — git keeps that):
+   - `Decko-AI-v1-sprint-report.pdf`: every sprint (goals, features, decisions/ADRs, tests, live checks, screenshots)
+   - `RELEASE-NOTES.md`, setup guides (Supabase, deploy), key screenshots
+2. **Git tag `v1.0`** on the deployed commit (permanent snapshot, downloadable as a zip on GitHub).
+
+## Version 2 — "Motion" (decided 2026-12-19, starts after v1 is live)
+Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
+- **First: cinematic transitions** — AI "Smart Morph" (elements glide/transform between slides), AI-ordered builds synced to speaker notes, living animated themes. ~2 sprints.
+- Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts → live audience polls + AI rehearsal coach.
+- Devices: **mixed, including older laptops** — full effects on capable machines, automatic lighter version on slow ones, calm fades when "reduce motion" is on.
+- Exports: PPTX/PDF get a clean static version; the full motion lives on the web link.
+
+Other P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
+
+## Sprint 1 — done (2026-12-17)
+- Project moved to `C:\dev\decko-ai`, own git repo; blueprint copied into `docs/`.
+- Fixed starter: Tailwind was imported but not installed.
+- Security: upgraded Next.js 15 → 16 and Zod 3 → 4 to clear 3 audit findings (2 high); `npm audit` now reports 0.
+- `src/slide-engine/schema` — full canonical schema (text, shape, image, chart, diagram, sources) + normalizer.
+- `src/slide-engine/themes` — 8 themes, all passing WCAG AA contrast checks.
+- `src/slide-engine/layouts` — 7 layouts (title, section, bullets, two-column, quote, stat, closing) with content length budgets.
+- `src/slide-engine/renderer/SlideRenderer.tsx` — scales to any size; text never rendered as HTML.
+- Dashboard shows the demo deck with thumbnails, navigation, theme switcher, speaker notes. Unbuilt nav items are disabled "Soon".
+- `/api/generate` returns the standard error envelope (still a placeholder until Sprint 2).
+- Tests: 30 unit tests (schema, normalizer, layouts, themes/contrast, renderer).
+
+## Sprint 2 — done (2026-12-17)
+- `/create`: topic, audience, tone, language, slide count (3–12), theme → AI outline → edit outline (titles, points, reorder, add/delete) → AI slides. Cancel, elapsed time, retry, friendly errors, privacy notice (content goes to Google Gemini).
+- `/deck`: shows the latest generated deck; theme change saved. Stored in this browser only (localStorage, re-validated on load) until Sprint 5.
+- API: `POST /api/generations/outline`, `POST /api/generations/slides` (Zod-validated input, 64 KB cap, error envelope, per-IP rate limit).
+- AI layer `src/lib/ai/`: provider adapter (Gemini REST + mock), prompts (versioned), orchestrator.
+  - Model picks a layout + words; code builds geometry. Slides written in parallel batches of 4 with an exact-count schema, mapped by order.
+  - Guards (enforced in code, not only prompts): text trimmed to layout budgets; big-number "stat" slides only when the number appears in the user's topic/outline (no invented statistics); "title" only first, "closing" only last; missing slides fall back to the approved outline.
+- Live test with Gemini: 7-slide deck ≈ 7 s outline + 2–8 s slides.
+- Tests: 49 unit tests (adds orchestrator, guards, rate limit, API routes with mock provider).
+
+## Sprint 3 — done (2026-12-18)
+- `/editor`: slide rail (thumbnails, drag or buttons to reorder, duplicate, delete, add by layout), canvas (select, drag to move, corner-resize, double-click/Enter to edit text in place, arrow-key nudge, Delete), properties panel (text: content, size, weight, font, list, alignment, colour token; shapes: type, fill, border/line; X/Y/W/H; bring forward/send backward), speaker notes, deck title, theme, insert text/rectangle/ellipse/line/arrow.
+- Undo/redo (buttons + Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y), typing and dragging merged into single steps, 100-step limit.
+- Autosave to this browser (600 ms debounce) with Saving / Saved / Not saved + Retry states; save-on-leave.
+- Change a slide's layout while keeping its text and notes.
+- AI "Rewrite this slide" with an optional instruction — only that slide changes; undoable. `POST /api/generations/slide`.
+- Typed operations in `src/features/editing/operations.ts` (pure, ID-checked, bounds-normalised) — the same ops will back the server API (Sprint 5) and AI chat edits (P1).
+- After generating, the create flow now opens the editor.
+- Tests: 85 (adds operations, history, slideToContent, editor UI via Testing Library, regenerate API).
+
+### Sprint 3 follow-up — editor panel fixes (2026-12-18)
+- Fixed: buttons/inputs in the editor ignored their font sizes (legacy unlayered CSS overrode Tailwind; ADR-014).
+- Fixed: size and X/Y/W/H boxes snapped while typing (clearing jumped to 8, "48" became "84"→200). New `NumberField` keeps a draft while typing, applies valid values live, reverts invalid ones on blur; size has −/+ and arrow-key steps.
+- Fixed: cut-off fields (X/Y/W/H now a 2×2 grid; font select shows "Heading"/"Body").
+- New: custom colours for text, shape fill and border (picker + hex box), clear selected-swatch check mark, duplicate theme swatches hidden, low-contrast warning (ADR-013).
+- Verified in real Chromium via Playwright screenshots: size typing, custom colour, drag-to-move and corner-resize all work; no console errors.
+- Tests: 92.
+
+### Sprint 3 extras — more options and editor tools (2026-12-18)
+- Deck length: "Let AI decide", "By talk length" (minutes) or "Exact number".
+- Lists:
+  - 8 bullet styles: • ◦ ▪ – → ✓ ★ ◆
+  - 5 numbering styles: 1. 1) a. A. i.
+  - optional accent-coloured markers
+- Text:
+  - 12 fonts: theme Heading/Body plus Inter, Manrope, DM Sans, Poppins, Montserrat, Space Grotesk, Source Serif, Playfair, Lora, Merriweather, JetBrains Mono, Caveat
+  - weights Light to Black; italic and underline
+  - case: as typed / UPPERCASE / Title Case / lowercase
+  - line spacing and letter spacing
+- Shapes: added triangle, diamond, pentagon, hexagon and star. Triangle and star also have toolbar buttons.
+- Create form: 12 tones, plus suggestion lists for audience and language (including Hindi and Gujarati).
+- New editor features:
+  - Deck health check, in its own Check tab (ADR-016)
+  - snapping guides while dragging (hold Alt to turn them off)
+  - element copy, cut, paste and duplicate (Ctrl+C/X/V/D)
+  - keyboard shortcuts dialog (press `?`)
+- Verified in Chromium with Playwright: markers, fonts, snapping guides, copy/paste, overflow detected then fixed by "Shrink text to fit", shortcuts dialog. No console errors.
+- Tests: 121.
+
+## Sprint 4 — done (2026-12-18)
+- **Presenter mode** (`/present`): full-screen audience view of the deck.
+  - Next slide: → / Space / click. Previous: ←. Home and End jump to the first and last slide.
+  - B: black screen. F: full screen. Esc: exit.
+  - The cursor and controls hide when the mouse is idle; there's an end screen after the last slide.
+  - "Present" in the editor starts from the current slide (`?slide=N`).
+- **Speaker view** (`/present/notes`, press S): current and next slide, speaker notes (resizable text), a timer you can pause and reset, the clock, and a black-screen toggle.
+  - Synced with the audience window both ways over BroadcastChannel (same browser; no server needed).
+- **PowerPoint export** (pptxgenjs, in the browser, loaded only when exporting).
+  - Native, editable text boxes and shapes, and real PowerPoint bullets and numbering.
+  - Theme and custom fonts, colours, speaker notes, stacking order.
+  - The mapping is a pure, unit-tested "plan" step (`features/export/pptx.ts`).
+- **PDF export** (`/print`): the browser's "Save as PDF" on a print view, using the same renderer as the editor (ADR-004).
+- The Export menu warns when the health check found problems ("Export anyway" / "Review issues").
+- Security: pptxgenjs 4.0.1 pulls in `image-size` 1.x, which has a high-severity advisory. pptxgenjs never actually loads it (verified), but we pin the fixed 2.x with npm `overrides`; `npm audit` is clean.
+  - It also depends on an empty npm package called `https`, which was inspected: package.json only, no code or install scripts.
+- Verified in Chromium:
+  - Present → speaker window sync in both directions.
+  - The downloaded .pptx, read back with python-pptx: 13.333×7.5 in, fonts, sizes, positions, ✓ bullets, notes.
+  - The PDF: 5 pages of 13.333×7.5 in, backgrounds kept, selectable text.
+- Tests: 138.
+
+**Export limitations (documented, acceptable for MVP)**
+- PowerPoint can't colour bullet markers separately, so "accent markers" use the text colour there.
+- PowerPoint has only regular and bold, so weights 300–500 become regular and 600–900 become bold.
+- Line spacing is converted approximately (PowerPoint's single spacing ≈ 1.2× font size).
+- Extra fonts (e.g. Poppins) look right only if the font is installed on the viewer's computer. Otherwise PowerPoint substitutes one. The PDF always embeds fonts.
+- PDF export needs the user to pick "Save as PDF" in the print window. A one-click server-generated PDF can come later.
+
+## Sprint 5 — ✅ done, verified live on Supabase (2026-12-18)
+- **Accounts:** email and password sign up (with email confirmation), sign in, sign out, forgot/reset password (`/login`, `/auth/callback`, `/account/password`).
+  - The session is refreshed by `src/proxy.ts` (Next 16's renamed middleware).
+- **Database:** `supabase/migrations/0001_accounts_and_presentations.sql` creates `profiles`, `presentations` and `presentation_versions`.
+  - Row Level Security on every table; owners can't be changed; size limits.
+  - A profile is created automatically at sign-up.
+- **API:** `/api/presentations` (list, create), `/:id` (get, save, delete), `/:id/versions` (list, save named), `/:id/versions/:vid/restore`.
+  - Every request checks sign-in (`getClaims`), the owner, a per-user rate limit, and blocks requests from other websites.
+  - Decks are Zod-validated on the way in and out.
+- **Saving to the account:**
+  - Autosave every 1.2 s after edits, one request at a time.
+  - If the deck was saved in another tab or device, autosave pauses and offers "Load the latest" or "Keep mine", instead of silently overwriting.
+  - Offline: shows "Offline — not saved" and retries when the connection returns.
+  - Warns before closing with unsaved changes.
+- **Version history:** automatic snapshot at most every 10 minutes while editing, "Save version" with a name, and restore (current state saved first, so a restore can be undone). The newest 50 versions are kept.
+- **Library on Home:** "Your presentations" with thumbnails, open, present, delete. A deck that is only in this browser can be moved into the account ("Save to my account").
+- New AI decks go straight into the account when signed in. Present, speaker view and PDF work with cloud decks (`?id=`).
+- Without Supabase settings the app runs exactly as before (browser-only mode); verified in Chromium.
+- The Supabase secret / service-role key is **not** used anywhere. Everything runs as the signed-in user under RLS.
+- Tests: 161, including an in-memory Supabase stand-in (`tests/helpers/fake-supabase.ts`) that enforces ownership like RLS.
+- **Live check (2026-12-18), real Supabase project:**
+  - Setup verified: correct publishable key; email sign-in on; all tables exist; RLS blocks anonymous reads and writes (insert rejected with 42501).
+  - First run passed: moving a browser deck into the account; the two-tab conflict warning; "Load the latest version"; presenting from the account; the library; delete, confirmed gone on the server (404).
+  - Found and fixed: right after opening a deck the status showed "Saving…" (React dev mode runs effects twice). Autosave now compares with the last saved state.
+  - **Re-run (2026-12-18, after the fix): all 13 checks passed, no page errors.** No save on open; autosave reached the server; still there after a reload; the stale tab did not overwrite; named version saved; restore correct on screen and on the server; "Before restoring version N" copy created so a restore can be undone; present; delete (404 afterwards).
+- **Email:** Supabase's built-in email only delivers to the project's own team addresses (and only a few per hour), so the confirmation email never arrived. For development, "Confirm email" is turned OFF in Supabase. **Before launch (Sprint 6):** add a real email service (e.g. Resend SMTP) and turn "Confirm email" back ON.
+- **Status:** Sprint 5 done and verified live. Merge `feat/present-export` (Sprint 4), then `feat/accounts` (Sprint 5), into `main` → start Sprint 6.
+
+## Sprint 6 — ✅ done, live at https://decko-ai.vercel.app (2026-12-19)
+- **Daily AI limits in the database (ADR-008)** — migration `0002_usage_limits_and_account_deletion.sql`:
+  - Per user per day (UTC): 25 outlines, 10 new decks, 60 slide rewrites. Whole site: 500 new decks/day.
+  - Limits live inside the database; users can read their own usage but can't write, reset or raise it. Only `consume_ai_quota()` changes counters (atomic).
+  - AI requires sign-in when accounts are on. Shared guard for all AI routes: same-site check → sign-in → short burst limit → validation (invalid requests never use allowance) → quota. Fails closed (503) if the database check is unavailable.
+  - Browser-only mode (no Supabase settings) keeps the old per-IP limits.
+- **Account page** (`/account`): today's usage bars, change password, delete account (type your email to confirm). Deletion uses `delete_my_account()` — no service-role key; everything the user owns is removed by cascade.
+- **Create page:** visitors see "Sign in to create with AI" (their topic is kept); signed-in users see "N of 10 new decks left today".
+- **Error pages:** 404, page error ("Try again"), global error. **Security headers:** CSP, frame-ancestors none / X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS (production).
+- **Playwright E2E** (`npm run test:e2e`): 11 journeys on a production build with the mock AI and accounts off — create from home, autosave + reload, undo/redo, drag, present + Esc, speaker-view sync, PPTX download, PDF page count, Check tab, 404, security headers, cross-site block. **11/11 pass.** Builds into `.next-e2e` so it never clashes with `npm run dev`.
+- **Live check (2026-12-19), real Supabase, throwaway account deleted afterwards — all passed:** anonymous visitors can't call the functions, read or write usage; usage starts at 0 and counts; unknown kinds rejected; a user can't insert or reset their own counter; the 11th deck is refused with "You've used all 10 new decks for today…"; real Gemini outline counted; create page shows decks left; account page; delete button disabled until the email is typed; account deleted → can't sign in, usage rows gone.
+  - Found and fixed: after deleting the account the page jumped to "sign in" instead of home with the "account deleted" message.
+- **Deployed** on Vercel (Hobby) from `main`: https://decko-ai.vercel.app. The Supabase Site URL and redirect URLs are set to the live address, with localhost kept for development.
+- **Live smoke test of the deployed site (2026-12-19), throwaway account deleted afterwards — passed:**
+  - Signed-out visitors are asked to sign in before creating.
+  - Sign-in works.
+  - Real Gemini: outline in ≈ 20 s, full deck ≈ 6 s later, saved straight to the account.
+  - Edit, autosave and reload all work.
+  - The PowerPoint download is 85 KB, and the PDF view has 5 pages.
+  - Present, including the next slide.
+  - Usage counted (1 of 10).
+  - The account deletes cleanly.
+  - No page errors.
+- Real email (Resend on an own domain): when the owner buys a domain. "Confirm email" stays off until then.
+
+### Known issues
+- ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
+- Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
+- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).
+- Generation is synchronous (one request per step). Fine for ≤12 slides (≈ 20–45 s in total on the live site); revisit in v2 (ADR-006).
