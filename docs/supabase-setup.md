@@ -16,6 +16,10 @@ This takes about 15 minutes. Until it's done, Decko AI works without accounts an
 2. Open `supabase/migrations/0001_accounts_and_presentations.sql` from this project, copy everything and paste it in.
 3. Click **Run**. You should see "Success. No rows returned".
 4. Check: **Table Editor** should show `profiles`, `presentations` and `presentation_versions`, each marked as protected by RLS.
+5. Do the same with `supabase/migrations/0002_usage_limits_and_account_deletion.sql` (Sprint 6): **New query** → paste → **Run** → "Success. No rows returned".
+   - Adds the `ai_usage` table (daily AI limits) and the functions `consume_ai_quota`, `my_ai_usage` and `delete_my_account`.
+   - Until it's run, AI generation answers "temporarily unavailable" when accounts are on (it fails closed on purpose, so AI never runs without limits).
+   - To change the limits later, edit the numbers in `ai_daily_limit` / `ai_site_daily_limit` in that file and run it again.
 
 ## 3. Set up sign-in
 In **Authentication**:

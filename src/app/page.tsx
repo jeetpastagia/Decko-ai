@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -30,6 +30,14 @@ export default function Home() {
   const auth = useAuth();
   const initial = auth.status === "signed-in" ? (auth.email[0] ?? "D").toUpperCase() : "D";
 
+  // After "Delete my account" the account page sends people here with ?deleted=1.
+  const [deletedNotice, setDeletedNotice] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("deleted") !== "1") return;
+    setDeletedNotice(true); // eslint-disable-line react-hooks/set-state-in-effect -- read once from the URL after mount
+    window.history.replaceState(null, "", "/");
+  }, []);
+
   const openCreate = (topic = prompt) => router.push(topic.trim() ? `/create?topic=${encodeURIComponent(topic.trim().slice(0, 1000))}` : "/create");
 
   return (
@@ -46,7 +54,9 @@ export default function Home() {
         <SoonItem icon={<Presentation size={17} />} label="Templates" />
         <div className="sidebar-bottom">
           <SoonItem icon={<CircleHelp size={17} />} label="Help & feedback" />
-          <SoonItem icon={<Settings2 size={17} />} label="Settings" />
+          {auth.status === "signed-in"
+            ? <Link className="nav-item no-underline" href="/account"><Settings2 size={17} />Account &amp; usage</Link>
+            : <SoonItem icon={<Settings2 size={17} />} label="Settings" />}
           {auth.status === "signed-in" ? (
             <div className="profile">
               <div className="profile-avatar">{initial}</div>
@@ -69,11 +79,18 @@ export default function Home() {
             {auth.status === "signed-out" ? (
               <Link href="/login" className="generate-button no-underline" style={{ padding: "7px 14px" }}><LogIn size={15} /> Sign in</Link>
             ) : (
-              <div className="top-avatar" aria-hidden>{initial}</div>
+              auth.status === "signed-in"
+                ? <Link href="/account" className="top-avatar no-underline" aria-label="Your account" title="Your account">{initial}</Link>
+                : <div className="top-avatar" aria-hidden>{initial}</div>
             )}
           </div>
         </header>
         <div className="page-content">
+          {deletedNotice && (
+            <p role="status" className="mb-4 rounded-xl border border-[#e9e6f2] bg-white px-4 py-3 text-[13px] text-[#4a4860]">
+              Your account and all its presentations have been deleted. Thanks for trying Decko.
+            </p>
+          )}
           <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div><h1>Good ideas look good <span>here.</span></h1><p>What will you bring to life today?</p></div><div className="welcome-sparkle"><Sparkles size={26} /></div></section>
 
           <section className="create-card">

@@ -11,7 +11,7 @@ export const isUuid = (value: string) => UUID.test(value);
 const repoStatus: Record<RepositoryError["code"], number> = { NOT_FOUND: 404, CONFLICT: 409, INVALID_DOCUMENT: 400, STORAGE_ERROR: 503 };
 
 /** Blocks state-changing requests sent from other websites (defence in depth on top of SameSite cookies). */
-function crossSite(request: Request): boolean {
+export function crossSite(request: Request): boolean {
   if (request.method === "GET" || request.method === "HEAD") return false;
   const origin = request.headers.get("origin");
   if (!origin) return false;

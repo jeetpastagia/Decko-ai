@@ -8,10 +8,23 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
 | 2 | AI generation (Gemini): prompt → outline (editable) → slides | Type a topic, get a real AI deck | ✅ |
 | 3 | Editor: edit text/shapes, add/delete/reorder/duplicate slides, undo/redo, speaker notes | Fully editable deck | ✅ |
 | 4 | Present + export: presenter mode, PPTX (PptxGenJS), PDF | Present in browser; open file in PowerPoint | ✅ |
-| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | 🟡 code done — waiting for the Supabase project |
-| 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | ⬜ |
+| 5 | Accounts: Supabase auth, autosave, project library, version snapshots | Sign in, save, reopen | ✅ |
+| 6 | Hardening: usage limits, error states, Playwright E2E, deploy (Vercel) | Live shareable link | 🟡 in progress (`feat/launch`) |
 
-After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
+## When v1 is done (right after Sprint 6 is deployed) — agreed with the owner 2026-12-18
+1. **`releases/v1/` folder** in the repo (not a copy of the code — git keeps that):
+   - `Decko-AI-v1-sprint-report.pdf`: every sprint (goals, features, decisions/ADRs, tests, live checks, screenshots)
+   - `RELEASE-NOTES.md`, setup guides (Supabase, deploy), key screenshots
+2. **Git tag `v1.0`** on the deployed commit (permanent snapshot, downloadable as a zip on GitHub).
+
+## Version 2 — "Motion" (decided 2026-12-19, starts after v1 is live)
+Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
+- **First: cinematic transitions** — AI "Smart Morph" (elements glide/transform between slides), AI-ordered builds synced to speaker notes, living animated themes. ~2 sprints.
+- Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts → live audience polls + AI rehearsal coach.
+- Devices: **mixed, including older laptops** — full effects on capable machines, automatic lighter version on slow ones, calm fades when "reduce motion" is on.
+- Exports: PPTX/PDF get a clean static version; the full motion lives on the web link.
+
+Other P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
 
 ## Sprint 1 — done (2026-12-17)
 - Project moved to `C:\dev\decko-ai`, own git repo; blueprint copied into `docs/`.
@@ -131,8 +144,22 @@ After the MVP, P1 candidates: charts/diagrams, AI chat editing, document import,
 - **Email:** Supabase's built-in email only delivers to the project's own team addresses (and only a few per hour), so the confirmation email never arrived. For development, "Confirm email" is turned OFF in Supabase. **Before launch (Sprint 6):** add a real email service (e.g. Resend SMTP) and turn "Confirm email" back ON.
 - **Status:** Sprint 5 done and verified live. Merge `feat/present-export` (Sprint 4), then `feat/accounts` (Sprint 5), into `main` → start Sprint 6.
 
+## Sprint 6 — 🟡 in progress (`feat/launch`, 2026-12-19)
+- **Daily AI limits in the database (ADR-008)** — migration `0002_usage_limits_and_account_deletion.sql`:
+  - Per user per day (UTC): 25 outlines, 10 new decks, 60 slide rewrites. Whole site: 500 new decks/day.
+  - Limits live inside the database; users can read their own usage but can't write, reset or raise it. Only `consume_ai_quota()` changes counters (atomic).
+  - AI requires sign-in when accounts are on. Shared guard for all AI routes: same-site check → sign-in → short burst limit → validation (invalid requests never use allowance) → quota. Fails closed (503) if the database check is unavailable.
+  - Browser-only mode (no Supabase settings) keeps the old per-IP limits.
+- **Account page** (`/account`): today's usage bars, change password, delete account (type your email to confirm). Deletion uses `delete_my_account()` — no service-role key; everything the user owns is removed by cascade.
+- **Create page:** visitors see "Sign in to create with AI" (their topic is kept); signed-in users see "N of 10 new decks left today".
+- **Error pages:** 404, page error ("Try again"), global error. **Security headers:** CSP, frame-ancestors none / X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS (production).
+- **Playwright E2E** (`npm run test:e2e`): 11 journeys on a production build with the mock AI and accounts off — create from home, autosave + reload, undo/redo, drag, present + Esc, speaker-view sync, PPTX download, PDF page count, Check tab, 404, security headers, cross-site block. **11/11 pass.** Builds into `.next-e2e` so it never clashes with `npm run dev`.
+- **Live check (2026-12-19), real Supabase, throwaway account deleted afterwards — all passed:** anonymous visitors can't call the functions, read or write usage; usage starts at 0 and counts; unknown kinds rejected; a user can't insert or reset their own counter; the 11th deck is refused with "You've used all 10 new decks for today…"; real Gemini outline counted; create page shows decks left; account page; delete button disabled until the email is typed; account deleted → can't sign in, usage rows gone.
+  - Found and fixed: after deleting the account the page jumped to "sign in" instead of home with the "account deleted" message.
+- **Left for v1:** deploy to Vercel (owner creates the account), set the Supabase Site URL / redirect URLs to the live address, live smoke test. Then the v1 release folder + `v1.0` tag (see top). Real email (Resend + own domain) when the owner buys a domain — "Confirm email" stays off until then.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
-- Rate limiting is in-memory per server instance (replaced by DB quotas in Sprint 6).
-- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — becomes a proper E2E test in Sprint 6.
+- Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
+- Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).
 - Generation is synchronous (one request per step). Fine for ≤12 slides; revisit in Sprint 6 (ADR-006).
