@@ -112,6 +112,18 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 **Consequences:**
 - The CSP allows inline scripts, because Next's bootstrap doesn't use nonces. Revisit with nonces if third-party scripts are ever added.
 
+## ADR-020 — Motion engine (v2, 2026-12-19)
+**Decision:**
+- Motion is data in the deck schema: deck style, slide transition, element build and morph key. All of it is optional, and a missing style means Smooth. It is edited through typed operations, so undo, autosave and versions work unchanged.
+- Animations use the Web Animations API on transform, opacity and clip-path only, with no animation library. This avoids layout work on every frame and keeps 60 fps on older laptops.
+- Smart Morph uses FLIP. It pairs elements by `morphKey` and type, and scales text by its font-size ratio. Pairs that look different dissolve into each other; pairs that look identical glide as one sharp copy. Duplicating a slide links the two copies.
+- Three device tiers, chosen in the browser: full; lite (few cores or little memory, or data saver); reduced (prefers-reduced-motion).
+- For now, a deterministic "director" plans the motion. The AI plan in Sprint 8 writes the same schema fields.
+- Exports stay static and show final states.
+**Consequences:**
+- Presenter state now has `step`, and window sync carries it.
+- jsdom can't run animations, so motion timing is checked in a real browser with Playwright.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

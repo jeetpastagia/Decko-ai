@@ -3,6 +3,8 @@
  * model response, and assembles a canonical PresentationDocument.
  * The model chooses layouts and words; code builds all geometry.
  */
+import { directMotion } from "@/features/motion/director";
+import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { AIOutline, AISlide, AISlides, Outline, slideRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { buildSlide } from "@/slide-engine/layouts";
@@ -139,7 +141,8 @@ export async function generateDeck(
     createdAt: now,
     updatedAt: now
   });
-  const valid = PresentationDocument.safeParse(doc);
+  // v2 motion: every new deck starts with a Smooth plan (owner decision 2026-12-19).
+  const valid = PresentationDocument.safeParse(directMotion(doc, DEFAULT_STYLE));
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The generated deck failed validation. Please try again.", true);
   return valid.data;
 }

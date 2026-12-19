@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize, Minimize, NotebookText, X } from "lucide-react";
-import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { getTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { keyToAction, startIndexFromSearch } from "@/features/present/state";
+import { browserMotionTier, stepsPerSlide } from "@/features/motion/engine";
+import { MotionStage } from "./MotionStage";
 import { usePresentation } from "./usePresentation";
 
 const IDLE_MS = 2500;
@@ -26,7 +27,9 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
   const total = deck.slides.length;
   const theme = getTheme(deck.themeId);
   const [initialIndex] = useState(() => startIndexFromSearch(window.location.search, total));
-  const [state, dispatch] = usePresentation(total, initialIndex);
+  const steps = useMemo(() => stepsPerSlide(deck), [deck]);
+  const [tier] = useState(browserMotionTier);
+  const [state, dispatch] = usePresentation(steps, initialIndex);
   const [idle, setIdle] = useState(false);
   const [hint, setHint] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
@@ -70,7 +73,7 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
   useEffect(() => () => window.clearTimeout(idleTimer.current), []);
 
   const ended = state.index >= total;
-  const slide = deck.slides[Math.min(state.index, total - 1)];
+  const builds = ended ? 0 : steps[state.index];
 
   return (
     <div
@@ -81,16 +84,22 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
       style={{ cursor: idle ? "none" : "default" }}
     >
       <div style={{ width: "min(100vw, calc(100vh * 16 / 9))" }}>
-        {ended ? (
-          <div className="grid aspect-video place-items-center text-center text-white/70">
-            <div>
-              <p className="m-0 text-[clamp(16px,2vw,28px)]">End of presentation</p>
-              <p className="m-0 mt-2 text-[13px] text-white/45">Click or press Esc to exit</p>
+        <MotionStage
+          deck={deck}
+          theme={theme}
+          index={state.index}
+          step={state.step}
+          tier={tier}
+          label={(i) => `Slide ${i + 1} of ${total}`}
+          endScreen={
+            <div className="grid aspect-video place-items-center bg-black text-center text-white/70">
+              <div>
+                <p className="m-0 text-[clamp(16px,2vw,28px)]">End of presentation</p>
+                <p className="m-0 mt-2 text-[13px] text-white/45">Click or press Esc to exit</p>
+              </div>
             </div>
-          </div>
-        ) : (
-          <SlideRenderer slide={slide} theme={theme} label={`Slide ${state.index + 1} of ${total}`} />
-        )}
+          }
+        />
       </div>
 
       {state.black && <div aria-label="Screen paused (press B to resume)" role="status" className="fixed inset-0 bg-black" />}
@@ -110,7 +119,10 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
         aria-label="Presentation controls"
       >
         <button type="button" className={controlBtn} aria-label="Previous slide" onClick={() => dispatch({ type: "prev" })}><ChevronLeft size={18} /></button>
-        <span className="min-w-[64px] text-center text-[13px] tabular-nums">{Math.min(state.index + 1, total)} / {total}</span>
+        <span className="min-w-[64px] text-center text-[13px] tabular-nums">
+          {Math.min(state.index + 1, total)} / {total}
+          {builds > 0 && <span className="ml-1.5 text-white/55" aria-label={`Build ${state.step} of ${builds}`}>· {state.step}/{builds}</span>}
+        </span>
         <button type="button" className={controlBtn} aria-label="Next slide" onClick={() => dispatch({ type: "next" })}><ChevronRight size={18} /></button>
         <span className="mx-1 h-5 w-px bg-white/25" />
         <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(cloudId)}><NotebookText size={16} /></button>

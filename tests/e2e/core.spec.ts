@@ -176,3 +176,30 @@ test("API rejects requests sent from other websites", async ({ request }) => {
   const res = await request.post("/api/generations/outline", { data: { topic: "Bees" }, headers: { origin: "https://evil.example" } });
   expect(res.status()).toBe(403);
 });
+
+test("motion: Motion tab, builds reveal one click at a time, transitions clean up", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.getByRole("tab", { name: "Motion" }).click();
+  await expect(page.getByRole("radio", { name: /Smooth/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: /Auto-plan motion/ }).click();
+  await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
+
+  // Find a slide with builds and present it.
+  const deck = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), DECK_KEY))!);
+  const index = deck.slides.findIndex((s: { elements: { build?: unknown }[] }) => s.elements.some((e) => e.build));
+  expect(index).toBeGreaterThanOrEqual(0);
+  await page.goto(`/present?slide=${index + 1}`);
+  await expect(page.getByRole("group", { name: new RegExp(`Slide ${index + 1} of`) })).toBeVisible();
+  const hidden = () => page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-build-step] > div, li[data-build-item]")].filter((e) => getComputedStyle(e).opacity === "0").length);
+  const before = await hidden();
+  expect(before).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(hidden).toBeLessThan(before);
+  await expect(page.getByRole("group", { name: new RegExp(`Slide ${index + 1} of`) })).toBeVisible(); // still the same slide
+  // Leaving layers are removed once a transition ends.
+  await page.keyboard.press("End");
+  await expect.poll(() => page.locator("[aria-hidden] [role=group]").count()).toBe(0);
+  expect(errors).toEqual([]);
+});

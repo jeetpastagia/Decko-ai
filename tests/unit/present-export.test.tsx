@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("presentation state", () => {
-  const s0 = { index: 0, black: false };
+  const s0 = { index: 0, step: 0, black: false };
   it("moves forward and back within the deck, with an end screen after the last slide", () => {
     let s = presentReducer(s0, { type: "prev" }, 3);
     expect(s.index).toBe(0);
@@ -32,9 +32,9 @@ describe("presentation state", () => {
     expect(presentReducer(s0, { type: "goto", index: 99 }, 3).index).toBe(2);
   });
   it("first key press on a black screen only un-blacks it", () => {
-    const black = presentReducer({ index: 1, black: false }, { type: "toggle_black" }, 3);
-    expect(black).toEqual({ index: 1, black: true });
-    expect(presentReducer(black, { type: "next" }, 3)).toEqual({ index: 1, black: false });
+    const black = presentReducer({ index: 1, step: 0, black: false }, { type: "toggle_black" }, 3);
+    expect(black).toEqual({ index: 1, step: 0, black: true });
+    expect(presentReducer(black, { type: "next" }, 3)).toEqual({ index: 1, step: 0, black: false });
   });
   it("maps keys like PowerPoint", () => {
     expect(keyToAction("ArrowRight")).toEqual({ type: "next" });

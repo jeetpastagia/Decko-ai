@@ -17,14 +17,45 @@ Each sprint ends with something you can open and try. Status: ✅ done · 🟡 i
    - `RELEASE-NOTES.md`, setup guides (Supabase, deploy), key screenshots
 2. **Git tag `v1.0`** on the deployed commit (permanent snapshot, downloadable as a zip on GitHub).
 
-## Version 2 — "Motion" (decided 2026-12-19, starts after v1 is live)
-Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
-- **First: cinematic transitions** — AI "Smart Morph" (elements glide/transform between slides), AI-ordered builds synced to speaker notes, living animated themes. ~2 sprints.
-- Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts → live audience polls + AI rehearsal coach.
-- Devices: **mixed, including older laptops** — full effects on capable machines, automatic lighter version on slow ones, calm fades when "reduce motion" is on.
-- Exports: PPTX/PDF get a clean static version; the full motion lives on the web link.
+## Versions after 1.0 (plan agreed 2026-12-19; order v1.1 → v2 → v3 → v4 → v5 → v6)
+Only v2's direction is fixed; later versions can be reordered. Rough total: 13–17 sprints.
 
-Other P1 candidates: charts/diagrams, AI chat editing, document import, research + citations, translation, brand kits.
+### v1.1 — Polish (~1 sprint, can run alongside v2 once the owner has a domain)
+- Own domain + real email (Resend SMTP), turn "Confirm email" back on.
+- Read-only share links (view/present without an account).
+- Templates (fills the "Soon" Templates button), Recent, Help & feedback.
+- Fixes from first real users.
+
+### v2 — "Motion" (in progress — Sprint 7 done, Sprint 8 next)
+Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
+- **First: cinematic transitions** — "Smart Morph" (elements glide/transform between slides), builds ordered to match the speaker notes, living animated themes. Smooth 60 fps (transform/opacity only). ~2 sprints.
+- Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts.
+- Devices: **mixed, including older laptops** — full effects on capable machines, an automatic lighter version on slow ones, calm fades when "reduce motion" is on.
+- Exports: PPTX/PDF get a clean static version; the full motion lives on the web link.
+- **Owner decisions (2026-12-19):** default style **Smooth**; builds — **AI decides per slide** (key slides step by step, simple slides at once; user can change any slide); control — **deck styles + per-slide edits** in a Motion tab, plus asking the AI in words. External 3D: **Three.js** (3D world) and **3D models** (free library + users' own `.glb` uploads, spinnable live — e.g. made in free **Blender** and exported as glTF .glb). A "Send to Decko" Blender add-on (needs personal access tokens) is a possible later extra (v5). Not now: Spline embeds; AI text-to-3D (paid, possible Pro feature later).
+- **Sprints:** 7 motion engine (transitions, Smart Morph, builds, styles, Motion tab, device tiers) → 8 AI motion plan + builds synced to notes + living themes → 9 3D world mode (Three.js) → 10 3D models + uploads.
+
+### v3 — Smart content (~3 sprints)
+- Editable charts and diagrams (timelines, flowcharts, comparisons) made by the AI from the user's data.
+- Images: AI-chosen or AI-generated, plus uploads (Supabase Storage).
+- Document import: PDF / Word / notes → deck.
+- Research with citations: facts looked up, sources shown on the slides.
+
+### v4 — AI co-pilot (~2–3 sprints)
+- Chat editing ("make slide 3 more visual"), applied as typed, undoable operations.
+- One-click translation of the whole deck.
+- Rehearsal coach (timing, pace, filler words).
+- Live audience: QR-code polls and Q&A.
+
+### v5 — Teams and brands (~3 sprints)
+- Brand kits (logo, colours, fonts on every deck).
+- Team workspaces with roles (owner / editor / viewer).
+- Real-time collaboration and comments.
+
+### v6 — Business (~2 sprints)
+- Plans and payments (free + Pro: higher AI limits, motion/3D, brand kits).
+- Viewer analytics for shared decks.
+- Mobile: phone-friendly editor, phone as a presenter remote.
 
 ## Sprint 1 — done (2026-12-17)
 - Project moved to `C:\dev\decko-ai`, own git repo; blueprint copied into `docs/`.
@@ -168,6 +199,21 @@ Other P1 candidates: charts/diagrams, AI chat editing, document import, research
   - The account deletes cleanly.
   - No page errors.
 - Real email (Resend on an own domain): when the owner buys a domain. "Confirm email" stays off until then.
+
+## Sprint 7 (v2 Motion) — ✅ done (2026-12-19), branch `feat/motion`
+- **Schema:** optional motion fields, so v1 decks still load unchanged: deck `motion.style` (off / subtle / smooth / cinematic; missing = Smooth), slide `transition` (auto / none / fade / slide / push / zoom / morph + speed), element `build` (click step, effect, one line per click) and `morphKey`.
+- **Engine** (`src/features/motion/`): pure functions for the reveal schedule, transition choice, Smart Morph pairing and device tiers. Only transform and opacity are animated, using the Web Animations API.
+- **Smart Morph:** elements with the same morph key glide and resize to their new place. If they look different, the old one dissolves into the new one along the same path. **Duplicate a slide → Magic Move:** copies are linked automatically.
+- **Builds:** each click reveals the next element or list line. Going back shows the slide complete. The speaker view shows "BUILD x OF y" and "NEXT CLICK", and it stays in sync with the audience window.
+- **Motion director:** plans every new AI deck as Smooth (titles and eyebrows morph; bullets, two-column and stat slides build). "Auto-plan" re-plans the whole deck in one undoable step.
+- **Motion tab** in the editor: deck style, auto-plan, the transition and speed for each slide, a build per element, and a preview button.
+- **Devices:** full; lite (≤ 4 cores / ≤ 4 GB / data saver: shorter, no zoom); reduced motion (≤ 250 ms fades only).
+- **Checks:**
+  - 199 unit tests pass (20 of them for motion), and Playwright E2E passes 12/12, including a new motion test.
+  - Real-browser check: morph layers clean up, builds go step by step, rapid key presses are safe, and reduced motion is fast.
+  - **60 fps** average on Cinematic at 1080p, with the worst frame at 17 ms.
+- Exports (PPTX/PDF) stay static and show every slide complete.
+- Next: Sprint 8. The AI writes the motion plan ("make it cinematic"), builds follow the order of the speaker notes, and themes come alive with animation.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.

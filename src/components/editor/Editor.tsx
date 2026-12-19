@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, History, Keyboard, Loader2, Minus, Play, Redo2, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, History, Keyboard, Loader2, Minus, Play, Redo2, Sparkles, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newShapeElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
@@ -13,6 +13,7 @@ import { ExportMenu } from "./ExportMenu";
 import { useDeckPersistence, type SaveTarget } from "./useDeckPersistence";
 import { VersionsDialog } from "./VersionsDialog";
 import { HealthPanel } from "./HealthPanel";
+import { MotionPanel } from "./MotionPanel";
 import { OverflowProbe } from "./OverflowProbe";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -43,7 +44,7 @@ export function Editor({ initialDeck, target = LOCAL, onRestored, saveToAccount,
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
-  const [sideTab, setSideTab] = useState<"design" | "check">("design");
+  const [sideTab, setSideTab] = useState<"design" | "motion" | "check">("design");
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
   const clipboardRef = useRef<SlideElement | null>(null);
@@ -102,6 +103,12 @@ export function Editor({ initialDeck, target = LOCAL, onRestored, saveToAccount,
     const href = e.currentTarget.href;
     await persistence.saveNow();
     window.location.assign(href);
+  }
+
+  /** Motion preview: start one slide earlier so this slide's transition plays. */
+  async function previewMotion() {
+    await persistence.saveNow();
+    window.location.assign(new URL(`/present?slide=${Math.max(1, index)}${idQuery}`, window.location.href).href);
   }
 
   // --- Keyboard shortcuts ---------------------------------------------------
@@ -252,18 +259,18 @@ export function Editor({ initialDeck, target = LOCAL, onRestored, saveToAccount,
 
         <div className="flex min-h-0 flex-col border-l border-[#e9e6f2] bg-white">
           <div role="tablist" aria-label="Side panel" className="flex shrink-0 border-b border-[#e9e6f2]">
-            {([["design", "Design"], ["check", "Check"]] as const).map(([id, label]) => (
+            {([["design", "Design"], ["motion", "Motion"], ["check", "Check"]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={sideTab === id} onClick={() => setSideTab(id)}
                 className={`flex flex-1 items-center justify-center gap-1.5 border-0 border-b-2 bg-transparent py-2 text-[12px] font-bold ${sideTab === id ? "border-[#6246dc] text-[#6246dc]" : "border-transparent text-[#6e6c80]"}`}>
-                {id === "check" && <Stethoscope size={13} />}{label}
+                {id === "check" && <Stethoscope size={13} />}{id === "motion" && <Sparkles size={13} />}{label}
                 {id === "check" && problemCount > 0 && <span className="rounded-full bg-[#e0455f] px-1.5 text-[10px] leading-4 text-white">{problemCount}</span>}
               </button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
-            {sideTab === "design"
-              ? <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} onSelect={setSelectedId} dispatch={dispatch} />
-              : <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}
+            {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} onSelect={setSelectedId} dispatch={dispatch} />}
+            {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
+            {sideTab === "check" && <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}
           </div>
         </div>
       </div>

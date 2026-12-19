@@ -29,6 +29,37 @@ const percent = z.number().finite().min(0).max(100);
 
 export const shapeKinds = ["rectangle", "roundedRectangle", "ellipse", "line", "arrow", "triangle", "diamond", "pentagon", "hexagon", "star"] as const;
 
+// --- Motion (v2, ADR-020). All optional: decks without them still validate. ---
+export const motionStyles = ["off", "subtle", "smooth", "cinematic"] as const;
+export const MotionStyle = z.enum(motionStyles);
+export type MotionStyle = z.infer<typeof MotionStyle>;
+/** "auto" lets the deck's style decide (Smart Morph when elements are linked). */
+export const transitionKinds = ["auto", "none", "fade", "slide", "push", "zoom", "morph"] as const;
+export const buildEffects = ["fade", "rise", "scale", "wipe"] as const;
+
+export const SlideTransition = z.object({
+  kind: z.enum(transitionKinds),
+  /** Omitted = the style's default speed. */
+  durationMs: z.number().int().min(150).max(2500).optional()
+});
+export type SlideTransition = z.infer<typeof SlideTransition>;
+
+/** When an element appears while presenting: on click number `step` (1 = first click). */
+export const ElementBuild = z.object({
+  step: z.number().int().min(1).max(30),
+  effect: z.enum(buildEffects),
+  /** Lists only: each line appears on its own click, starting at `step`. */
+  byItem: z.boolean().optional()
+});
+export type ElementBuild = z.infer<typeof ElementBuild>;
+
+export const DeckMotion = z.object({
+  style: MotionStyle,
+  /** Set when the plan came from the motion director or the AI (not hand-made). */
+  plannedBy: z.enum(["director", "ai", "user"]).optional()
+});
+export type DeckMotion = z.infer<typeof DeckMotion>;
+
 const BaseElement = z.object({
   id,
   x: percent,
@@ -37,7 +68,11 @@ const BaseElement = z.object({
   height: percent,
   rotation: z.number().finite().min(-360).max(360).optional(),
   zIndex: z.number().int().min(0).max(1000).optional(),
-  locked: z.boolean().optional()
+  locked: z.boolean().optional(),
+  /** Motion: build-in while presenting. */
+  build: ElementBuild.optional(),
+  /** Motion: elements with the same key on neighbouring slides glide into each other (Smart Morph). */
+  morphKey: z.string().min(1).max(64).optional()
 });
 
 export const TextStyle = z.object({
@@ -127,7 +162,9 @@ export const Slide = z.object({
   layoutId: z.string().min(1).max(64),
   elements: z.array(SlideElement).max(100),
   speakerNotes: z.string().max(10000),
-  sources: z.array(SourceReference).max(50)
+  sources: z.array(SourceReference).max(50),
+  /** Motion: how this slide arrives. */
+  transition: SlideTransition.optional()
 });
 
 export const PresentationDocument = z.object({
@@ -138,6 +175,8 @@ export const PresentationDocument = z.object({
   themeId: z.string().min(1).max(64),
   locale: z.string().min(2).max(35),
   slides: z.array(Slide).min(1).max(100),
+  /** Motion: deck style. Omitted = "smooth" (owner decision 2026-12-19). */
+  motion: DeckMotion.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });

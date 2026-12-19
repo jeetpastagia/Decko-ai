@@ -7,7 +7,8 @@
  * so fontSize N renders at N * 0.1cqw at every zoom level.
  */
 import type { CSSProperties } from "react";
-import type { ColorToken, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
+import type { ColorToken, ElementBuild, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
+import { buildDurationMs, EASE, hiddenStyle, revealSchedule, type MotionTier } from "@/features/motion/engine";
 import type { Theme } from "../themes";
 import { fonts } from "../fonts";
 import { isListStyle, isNumbered, listMarker } from "../lists";
@@ -54,7 +55,16 @@ export function textCss(style: TextElement["style"]): CSSProperties {
   };
 }
 
-function TextBox({ element }: { element: TextElement }) {
+/** Visible/hidden style for a build, with a CSS transition so reveals animate (opacity/transform only). */
+function revealCss(effect: ElementBuild["effect"], shown: boolean, durationMs: number): CSSProperties {
+  const transition = `opacity ${durationMs}ms ease-out, transform ${durationMs}ms ${EASE}, clip-path ${durationMs}ms ${EASE}`;
+  if (shown) return { opacity: 1, transform: "none", clipPath: "inset(0 0 0 0)", transition };
+  return { ...hiddenStyle(effect), transition };
+}
+
+type ItemReveal = { clicks: number[]; step: number; effect: ElementBuild["effect"]; durationMs: number };
+
+function TextBox({ element, items }: { element: TextElement; items?: ItemReveal }) {
   const { style } = element;
   const textStyle = textCss(style);
   const listStyle = style.listStyle;
@@ -66,7 +76,8 @@ function TextBox({ element }: { element: TextElement }) {
       {isListStyle(listStyle) ? (
         <List style={{ ...textStyle, listStyle: "none", padding: 0 }}>
           {element.content.split("\n").filter((line) => line.trim()).map((line, i) => (
-            <li key={i} style={{ display: "flex", gap: "0.45em", marginBottom: "0.35em" }}>
+            <li key={i} data-build-item={items ? items.clicks[i] : undefined}
+              style={{ display: "flex", gap: "0.45em", marginBottom: "0.35em", ...(items ? revealCss(items.effect, (items.clicks[i] ?? 0) <= items.step, items.durationMs) : null) }}>
               <span aria-hidden style={{ flexShrink: 0, minWidth: numbered ? "1.3em" : "0.8em", color: markerColor, fontWeight: numbered ? undefined : 700, textAlign: numbered ? "right" : "center" }}>
                 {listMarker(listStyle, i)}
               </span>
@@ -124,10 +135,10 @@ function PendingElement({ label }: { label: string }) {
   );
 }
 
-function ElementView({ element }: { element: SlideElement }) {
+function ElementView({ element, items }: { element: SlideElement; items?: ItemReveal }) {
   switch (element.type) {
     case "text":
-      return <TextBox element={element} />;
+      return <TextBox element={element} items={items} />;
     case "shape":
       return <ShapeBox element={element} />;
     case "image":
@@ -145,9 +156,17 @@ export type SlideRendererProps = {
   /** Accessible label, e.g. "Slide 2 of 7". */
   label?: string;
   className?: string;
+  /**
+   * Presenting only (v2 motion): how many build clicks have happened. Elements
+   * with a later build are hidden and animate in when `step` reaches them.
+   * Omitted (editor, thumbnails, print, export) = everything visible.
+   */
+  build?: { step: number; style: MotionStyle; tier?: MotionTier };
 };
 
-export function SlideRenderer({ slide, theme, label, className }: SlideRendererProps) {
+export function SlideRenderer({ slide, theme, label, className, build }: SlideRendererProps) {
+  const schedule = build ? revealSchedule(slide, build.style) : null;
+  const durationMs = build ? buildDurationMs(build.style, build.tier ?? "full") : 0;
   return (
     <div
       role="group"
@@ -165,11 +184,33 @@ export function SlideRenderer({ slide, theme, label, className }: SlideRendererP
         color: "var(--deck-text)"
       }}
     >
-      {slide.elements.map((element, index) => (
-        <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
-          <ElementView element={element} />
-        </div>
-      ))}
+      {slide.elements.map((element, index) => {
+        const click = schedule?.element.get(element.id);
+        const itemClicks = schedule?.items.get(element.id);
+        const effect = element.build?.effect ?? "fade";
+        if (!build || click === undefined) {
+          return (
+            <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
+              <ElementView element={element} />
+            </div>
+          );
+        }
+        // List built line by line: the box is there; each line reveals itself.
+        if (itemClicks) {
+          return (
+            <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
+              <ElementView element={element} items={{ clicks: itemClicks, step: build.step, effect, durationMs }} />
+            </div>
+          );
+        }
+        return (
+          <div key={element.id} data-element-id={element.id} data-build-step={click} style={boxStyle(element, index)}>
+            <div style={{ width: "100%", height: "100%", ...revealCss(effect, click <= build.step, durationMs) }}>
+              <ElementView element={element} />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
