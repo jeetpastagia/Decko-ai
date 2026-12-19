@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Decko AI — logo options</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;font-family:Manrope,sans-serif;background:#f6f5fb;color:#1d1a33}
+  .sheet{width:1400px;padding:40px 48px}
+  h1{margin:0 0 6px;font-size:30px;letter-spacing:-1px} p.lead{margin:0 0 28px;color:#6e6c80;font-weight:700}
+  .row{display:grid;grid-template-columns:70px 190px 330px 1fr;align-items:center;gap:28px;background:#fff;border:1px solid #e9e6f2;border-radius:20px;padding:22px 28px;margin-bottom:16px}
+  .num{font-size:44px;font-weight:800;color:#6246dc}
+  .name b{display:block;font-size:20px} .name span{color:#6e6c80;font-size:14px;font-weight:700;line-height:1.4;display:block;margin-top:4px}
+  .sizes{display:flex;align-items:flex-end;gap:18px}
+  .dark{background:#16141f;border-radius:14px;padding:14px;display:flex;align-items:center;gap:14px}
+  .lock{display:flex;align-items:center;gap:12px;font-weight:800;font-size:30px;letter-spacing:-1.4px}
+  .lock small{font-size:15px;color:#6246dc;letter-spacing:0}
+  .tab{display:flex;align-items:center;gap:8px;background:#e9e7f1;border-radius:10px 10px 0 0;padding:8px 14px;font-size:13px;font-weight:700;color:#3b3950;width:max-content}
+</style></head><body><div class="sheet">
+<h1>Decko AI — custom logo options</h1><p class="lead">Each shown as app icon (big), sidebar size, favicon size (16px in a browser tab), on dark, and with the name.</p>
+<div id="rows"></div></div>
+<script>
+const G = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c72ff"/><stop offset="1" stop-color="#5a3fd6"/></linearGradient></defs>`;
+const tile = (inner) => `${G}<rect width="64" height="64" rx="16" fill="url(#g)"/>${inner}`;
+const spark = (cx, cy, r, fill) => `<path d="M${cx} ${cy - r} C${cx + r * .18} ${cy - r * .18} ${cx + r * .18} ${cy - r * .18} ${cx + r} ${cy} C${cx + r * .18} ${cy + r * .18} ${cx + r * .18} ${cy + r * .18} ${cx} ${cy + r} C${cx - r * .18} ${cy + r * .18} ${cx - r * .18} ${cy + r * .18} ${cx - r} ${cy} C${cx - r * .18} ${cy - r * .18} ${cx - r * .18} ${cy - r * .18} ${cx} ${cy - r}Z" fill="${fill}"/>`;
+const logos = [
+  ["The Deck", "Three slides fanned out like a deck of cards, with a spark on the top one. Says “presentations” at a glance.",
+    tile(`<rect x="11" y="15" width="30" height="21" rx="4.5" fill="#fff" opacity=".35"/><rect x="16" y="21" width="30" height="21" rx="4.5" fill="#fff" opacity=".6"/><rect x="21" y="27" width="32" height="22" rx="4.5" fill="#fff"/>${spark(37, 38, 6.5, "#6246dc")}`)],
+  ["D ▶ Play", "A bold “D” for Decko with a play button inside — idea in, presentation out.",
+    tile(`<path d="M17 13h13.5C42.4 13 51 21.6 51 32s-8.6 19-20.5 19H17z" fill="#fff"/><path d="M27.5 24.5 L40 32 L27.5 39.5Z" fill="#6246dc"/>`)],
+  ["Spark Slide", "A slide with a spark breaking out of its corner — AI turning an idea into a slide.",
+    tile(`<rect x="11" y="19" width="38" height="27" rx="5" fill="none" stroke="#fff" stroke-width="4.5"/><rect x="18" y="29" width="16" height="4" rx="2" fill="#fff"/><rect x="18" y="36" width="10" height="4" rx="2" fill="#fff" opacity=".7"/>${spark(47, 18, 11, "#fff")}${spark(47, 18, 4.2, "#6246dc")}`)],
+  ["Monogram d", "A clean geometric lowercase “d” with a spark — simple, modern, very readable when tiny.",
+    tile(`<circle cx="28" cy="38" r="10.5" fill="none" stroke="#fff" stroke-width="7"/><rect x="35" y="13" width="7" height="36" rx="3.5" fill="#fff"/>${spark(20, 17, 6, "#fff")}`)],
+];
+document.getElementById("rows").innerHTML = logos.map(([name, desc, svg], i) => {
+  const icon = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 64 64">${svg.replaceAll('id="g"', `id="g${i}${s}"`).replaceAll("url(#g)", `url(#g${i}${s})`)}</svg>`;
+  return `<div class="row"><div class="num">${i + 1}</div>
+    <div class="name"><b>${name}</b><span>${desc}</span></div>
+    <div class="sizes">${icon(120)}${icon(48)}${icon(32)}<div><div class="tab">${icon(16)} Decko AI</div></div></div>
+    <div style="display:flex;flex-direction:column;gap:14px"><div class="lock">${icon(46)}<span>decko<small> AI</small></span></div>
+      <div class="dark">${icon(40)}<span style="color:#fff;font-weight:800;font-size:24px;letter-spacing:-1px">decko<small style="color:#b7a6ff;font-size:13px"> AI</small></span></div></div></div>`;
+}).join("");
+</script></body></html>

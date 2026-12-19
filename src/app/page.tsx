@@ -13,6 +13,7 @@ import { useLocalDeck } from "@/features/presentations/local-store";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 import { Library } from "@/components/library/Library";
 import { SearchBox } from "@/components/search/SearchBox";
+import { DeckoLogo } from "@/components/brand/DeckoLogo";
 
 /** Navigation entry that is not built yet: visibly disabled, never a dead click. */
 function SoonItem({ icon, label }: { icon: React.ReactNode; label: string }) {
@@ -55,7 +56,7 @@ export default function Home() {
       {navOpen && <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)} />}
       <aside id="main-nav" className={`sidebar${navOpen ? " open" : ""}`} aria-label="Main menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setNavOpen(false); }}>
         <button type="button" className="nav-close" aria-label="Close menu" onClick={() => setNavOpen(false)}><X size={18} /></button>
-        <div className="brand"><div className="brand-mark"><Sparkles size={19} /></div><span>decko<span className="brand-ai"> AI</span></span></div>
+        <div className="brand"><DeckoLogo size={32} className="logo-mark" title="Decko AI" /><span>decko<span className="brand-ai"> AI</span></span></div>
         <div className="workspace-select"><div className="workspace-avatar">A</div><span><b>Personal workspace</b><small>Free plan</small></span></div>
         <div className="nav-label">WORKSPACE</div>
         <button className="nav-item active" aria-current="page"><LayoutDashboard size={17} />Home <span className="nav-dot" /></button>
@@ -86,7 +87,7 @@ export default function Home() {
       <section className="main-area">
         <header className="topbar">
           <button type="button" className="menu-button" aria-label="Open menu" aria-expanded={navOpen} aria-controls="main-nav" onClick={() => setNavOpen(true)}><Menu size={19} /></button>
-          <div className="topbar-brand" aria-hidden><div className="brand-mark"><Sparkles size={15} /></div>decko</div>
+          <div className="topbar-brand" aria-hidden><DeckoLogo size={28} className="logo-mark" />decko</div>
           <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>Home</b></div>
           <div className="top-actions">
             <div className="search-slot"><SearchBox source={auth.status === "signed-in" ? { kind: "cloud" } : { kind: "local", deck: savedDeck }} /></div>
@@ -131,7 +132,7 @@ export default function Home() {
             <DeckPreview deck={demoDeck} badge="DEMO DECK" />
           )}
 
-          <footer className="footer"><span>✳ DECKO AI</span><span>Ideas, beautifully presented.</span><span>Version 1.0</span></footer>
+          <footer className="footer"><span className="inline-flex items-center gap-1.5"><DeckoLogo size={14} /> DECKO AI</span><span>Ideas, beautifully presented.</span><span>Version 1.0</span></footer>
         </div>
       </section>
 
