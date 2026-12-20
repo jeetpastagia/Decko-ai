@@ -95,7 +95,7 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 ## ADR-008 — Daily AI limits in the database (2026-12-19)
 **Decision:**
 - AI requires sign-in once accounts are on.
-- Per user per day (UTC): 25 outlines, 10 new decks, 60 slide rewrites. Whole site: 500 new decks a day, as a cap on the AI bill.
+- Per user per day (UTC): 25 outlines, 3 new decks (was 10 until migration 0004), 60 slide rewrites. Whole site: 500 new decks a day, as a cap on the AI bill.
 - Limits and counters live in Postgres (migration 0002). Users can only read their own row. One `security definer` function, `consume_ai_quota(kind)`, increments atomically and refuses past the limit. The limit is not a parameter, so a client can't raise it.
 - Every AI route runs one guard, in this order: same-site → sign-in → short burst limit → body validation → quota. An invalid request never uses allowance. If the quota check is unavailable, AI is refused (fail closed).
 - Account deletion uses `delete_my_account()` (`security definer`, deletes only `auth.uid()`; cascades remove everything owned). Still no service-role key.

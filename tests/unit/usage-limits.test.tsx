@@ -25,7 +25,7 @@ import { CreateFlow } from "@/components/create-flow/CreateFlow";
 const USER = "11111111-1111-4111-8111-111111111111";
 const EMAIL = "person@example.com";
 const RESETS = "2026-12-19T00:00:00+00:00";
-const limits: Record<string, number> = { outline: 25, deck: 10, slide: 60 };
+const limits: Record<string, number> = { outline: 25, deck: 3, slide: 60 };
 
 /** Mirrors consume_ai_quota() in supabase/migrations/0002 (per-user + site cap). */
 function makeClient(opts: { userId?: string | null; siteDecks?: number; rpcError?: string } = {}) {
@@ -116,14 +116,14 @@ describe("AI usage limits (ADR-008)", () => {
   it("stops at the daily limit with a clear, non-retryable message", async () => {
     const fake = makeClient();
     server.client = fake.client;
-    fake.used.deck = 10;
+    fake.used.deck = 3;
     const outline = { title: "Water", slides: [{ title: "A", points: ["x"] }, { title: "B", points: ["y"] }, { title: "C", points: ["z"] }] };
     const res = await slidesRoute.POST(post({ request: { topic: "Water cycle", slideCount: 3 }, outline }));
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
     const { error } = await res.json();
     expect(error.code).toBe("QUOTA_EXCEEDED");
-    expect(error.message).toMatch(/all 10 new decks for today/);
+    expect(error.message).toMatch(/all 3 new decks for today/);
   });
 
   it("stops when the whole-site cap is reached", async () => {
@@ -156,7 +156,7 @@ describe("AI usage limits (ADR-008)", () => {
     expect(res.status).toBe(200);
     const { usage } = await res.json();
     expect(usage.slide).toEqual({ used: 4, limit: 60 });
-    expect(usage.deck).toEqual({ used: 0, limit: 10 });
+    expect(usage.deck).toEqual({ used: 0, limit: 3 });
   });
 
   it("formats the reset time and message", () => {

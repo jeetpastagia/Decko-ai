@@ -177,12 +177,12 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 
 ## Sprint 6 — ✅ done, live at https://decko-ai.vercel.app (2026-12-19)
 - **Daily AI limits in the database (ADR-008)** — migration `0002_usage_limits_and_account_deletion.sql`:
-  - Per user per day (UTC): 25 outlines, 10 new decks, 60 slide rewrites. Whole site: 500 new decks/day.
+  - Per user per day (UTC): 25 outlines, 3 new decks (was 10 until migration 0004), 60 slide rewrites. Whole site: 500 new decks/day.
   - Limits live inside the database; users can read their own usage but can't write, reset or raise it. Only `consume_ai_quota()` changes counters (atomic).
   - AI requires sign-in when accounts are on. Shared guard for all AI routes: same-site check → sign-in → short burst limit → validation (invalid requests never use allowance) → quota. Fails closed (503) if the database check is unavailable.
   - Browser-only mode (no Supabase settings) keeps the old per-IP limits.
 - **Account page** (`/account`): today's usage bars, change password, delete account (type your email to confirm). Deletion uses `delete_my_account()` — no service-role key; everything the user owns is removed by cascade.
-- **Create page:** visitors see "Sign in to create with AI" (their topic is kept); signed-in users see "N of 10 new decks left today".
+- **Create page:** visitors see "Sign in to create with AI" (their topic is kept); signed-in users see "N of 3 new decks left today".
 - **Error pages:** 404, page error ("Try again"), global error. **Security headers:** CSP, frame-ancestors none / X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS (production).
 - **Playwright E2E** (`npm run test:e2e`): 11 journeys on a production build with the mock AI and accounts off — create from home, autosave + reload, undo/redo, drag, present + Esc, speaker-view sync, PPTX download, PDF page count, Check tab, 404, security headers, cross-site block. **11/11 pass.** Builds into `.next-e2e` so it never clashes with `npm run dev`.
 - **Live check (2026-12-19), real Supabase, throwaway account deleted afterwards — all passed:** anonymous visitors can't call the functions, read or write usage; usage starts at 0 and counts; unknown kinds rejected; a user can't insert or reset their own counter; the 11th deck is refused with "You've used all 10 new decks for today…"; real Gemini outline counted; create page shows decks left; account page; delete button disabled until the email is typed; account deleted → can't sign in, usage rows gone.
