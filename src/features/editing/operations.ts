@@ -9,7 +9,7 @@ import { buildSlide, slidePhoto, slideToContent, type LayoutId, type SlideConten
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
 import { Photo } from "@/slide-engine/schema";
-import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind } from "@/slide-engine/schema";
+import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
@@ -43,6 +43,7 @@ export type Operation =
   | { type: "set_element_build"; slideId: string; elementId: string; build: ElementBuild | null }
   | { type: "set_ambient"; ambient: AmbientKind }
   | { type: "set_world"; world: WorldKind }
+  | { type: "set_world_speed"; speed: WorldSpeed }
   | { type: "sync_builds_to_notes"; slideId: string }
   | { type: "apply_motion_plan"; plan: ResolvedMotionPlan };
 
@@ -262,6 +263,13 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
       return { ...doc, motion };
     }
 
+    case "set_world_speed": {
+      const motion = { ...doc.motion, style: deckStyle(doc) };
+      if (op.speed === "normal") delete motion.worldSpeed;
+      else motion.worldSpeed = op.speed;
+      return { ...doc, motion };
+    }
+
     case "set_world": {
       const motion = { ...doc.motion, style: deckStyle(doc) };
       if (op.world === "off") delete motion.world;
@@ -283,7 +291,8 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
           plannedBy: "ai",
           ...(op.plan.ambient !== "none" ? { ambient: op.plan.ambient } : {}),
           // The AI may switch 3D on or off; an older plan without the field keeps the deck's setting.
-          ...((op.plan.world ?? doc.motion?.world ?? "off") !== "off" ? { world: op.plan.world ?? doc.motion?.world } : {})
+          ...((op.plan.world ?? doc.motion?.world ?? "off") !== "off" ? { world: op.plan.world ?? doc.motion?.world } : {}),
+          ...(doc.motion?.worldSpeed ? { worldSpeed: doc.motion.worldSpeed } : {})
         },
         slides: base.slides.map((slide) => {
           const entry = bySlide.get(slide.id);

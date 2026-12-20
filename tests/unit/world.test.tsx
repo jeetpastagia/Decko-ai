@@ -132,7 +132,18 @@ describe("camera", () => {
     expect(ms("smooth")).toBeLessThan(ms("cinematic"));
     expect(ms("smooth", "lite")).toBeLessThan(ms("smooth"));
     expect(ms("smooth", "full", 4)).toBeGreaterThan(ms("smooth"));
-    expect(ms("cinematic", "full", 50)).toBeLessThanOrEqual(2000 * 1.6);
+    expect(ms("cinematic", "full", 50)).toBeLessThanOrEqual(2000 * 1.6 * 1.3); // long jumps are capped
+  });
+
+  it("camera speed: Slow is calmer, Fast is quicker, Normal is the default", () => {
+    const poses = worldLayout("space", 4);
+    const a = cameraAt(poses[0], 1200);
+    const b = cameraAt(poses[1], 1200);
+    const ms = (speed?: "slow" | "normal" | "fast") => planFlight("space", a, b, "smooth", "full", 1, true, speed).durationMs;
+    expect(ms()).toBe(ms("normal"));
+    expect(ms("slow")).toBeGreaterThan(ms("normal") * 1.3);
+    expect(ms("fast")).toBeLessThan(ms("normal") * 0.75);
+    expect(ms("slow")).toBeGreaterThan(1800); // a calm jump, about 2 seconds
   });
 
   it("Mosaic ends with the whole wall on screen, below the closing words", () => {
@@ -182,6 +193,18 @@ describe("deck setting", () => {
     expect(worldActive(deck({ style: "smooth" }), "full")).toBe(false);
   });
 
+  it("set_world_speed stores Slow/Fast, Normal removes it, and re-planning keeps it", () => {
+    const slow = applyOperation(deck({ style: "smooth", world: "orbit" }), { type: "set_world_speed", speed: "slow" });
+    expect(slow.motion).toMatchObject({ world: "orbit", worldSpeed: "slow" });
+    expect(parsePresentation(slow).success).toBe(true);
+    expect(applyOperation(slow, { type: "set_world_speed", speed: "normal" }).motion?.worldSpeed).toBeUndefined();
+    expect(applyOperation(slow, { type: "plan_motion", style: "cinematic" }).motion?.worldSpeed).toBe("slow");
+    const { body, refs } = motionPlanInput(slow, "make it cinematic");
+    void body;
+    expect(applyOperation(slow, { type: "apply_motion_plan", plan: resolveMotionPlan(slow, refs, { summary: "ok", style: "cinematic", ambient: "none", world: "space", slides: [] }) }).motion?.worldSpeed).toBe("slow");
+    expect(parsePresentation({ ...deck(), motion: { style: "smooth", worldSpeed: "turbo" } }).success).toBe(false);
+  });
+
   it("set_world stores it, Off removes it, and re-planning motion keeps it", () => {
     const on = applyOperation(deck(), { type: "set_world", world: "space" });
     expect(on.motion).toMatchObject({ style: "smooth", world: "space" });
@@ -228,6 +251,10 @@ describe("Motion tab", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Warp/ }));
     expect(dispatch).toHaveBeenLastCalledWith({ type: "set_world", world: "space" });
     expect(group).toBeInTheDocument();
+
+    expect(screen.getByRole("radio", { name: "Normal" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "Slow" }));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "set_world_speed", speed: "slow" });
 
     rerender(<MotionPanel doc={deck({ style: "off", world: "path" })} slideIndex={1} selectedId={null} onSelect={() => {}} dispatch={dispatch} onPreview={() => {}} />);
     expect(screen.getByRole("radio", { name: /Carousel/ })).toBeDisabled();

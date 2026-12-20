@@ -281,6 +281,8 @@ test("3D world: pick it in the Motion tab, the camera flies between slides, redu
   await openSeededEditor(page);
   await page.getByRole("tab", { name: "Motion" }).click();
   await page.getByRole("radiogroup", { name: "3D world" }).getByRole("radio", { name: /Carousel/ }).click();
+  await page.getByRole("radiogroup", { name: "Camera speed" }).getByRole("radio", { name: "Slow" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Camera speed" }).getByRole("radio", { name: "Slow" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
 
   await page.goto("/present?slide=1");
@@ -290,9 +292,9 @@ test("3D world: pick it in the Motion tab, the camera flies between slides, redu
   await page.keyboard.press("PageDown");
   // While flying the flat slide is hidden; it comes back once the camera lands on slide 2.
   await expect(page.getByRole("status").filter({ hasText: "Slide 2 of" })).toBeAttached();
-  await expect(page.getByRole("group", { name: /Slide 2 of/ })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("group", { name: /Slide 2 of/ })).toBeVisible({ timeout: 8000 });
   await page.keyboard.press("End");
-  await expect(page.getByRole("group", { name: /Slide (\d+) of \1$/ })).toBeVisible({ timeout: 6000 }); // the last slide
+  await expect(page.getByRole("group", { name: /Slide (\d+) of \1$/ })).toBeVisible({ timeout: 10000 }); // the last slide
   expect(errors).toEqual([]);
 
   const deck = (await page.evaluate((k) => localStorage.getItem(k), DECK_KEY)) ?? "";

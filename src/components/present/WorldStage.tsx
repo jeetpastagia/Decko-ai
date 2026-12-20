@@ -264,7 +264,7 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
     }
     const jumps = Math.abs(shown.index - from.index);
     engine.atEnd = false;
-    engine.flight = { plan: planFlight(kind, engine.cam, engine.place(shown.index), style, tier, jumps, shown.index > from.index), start: performance.now(), id: shown.id };
+    engine.flight = { plan: planFlight(kind, engine.cam, engine.place(shown.index), style, tier, jumps, shown.index > from.index, deck.motion?.worldSpeed ?? "normal"), start: performance.now(), id: shown.id };
     engine.kick();
   }, [shown.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per slide change
 

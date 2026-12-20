@@ -85,7 +85,8 @@ export function directMotion(doc: PresentationDocument, style: MotionStyle): Pre
       style,
       plannedBy: "director",
       ...(doc.motion?.ambient ? { ambient: doc.motion.ambient } : {}),
-      ...(doc.motion?.world ? { world: doc.motion.world } : {})
+      ...(doc.motion?.world ? { world: doc.motion.world } : {}),
+      ...(doc.motion?.worldSpeed ? { worldSpeed: doc.motion.worldSpeed } : {})
     },
     slides: doc.slides.map((slide) => {
       const copy = directSlide(slide, style);
