@@ -144,7 +144,11 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
     Promise.all(anims.map((a) => a.finished)).then(
       () => {
         if (cancelled) return;
-        for (const a of anims) a.cancel(); // drop fill styles; the final state is the normal render
+        // Hide the outgoing slide before dropping the fill styles: cancelling puts its pieces back at
+        // full opacity, and React removes the layer a frame or more later. Without this the old slide
+        // flashes over the new one at the end of every morph (it sits on top during a morph).
+        leave.style.visibility = "hidden";
+        for (const a of anims) a.cancel(); // the final state is the normal render
         done();
       },
       () => undefined
@@ -166,7 +170,7 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
         {layer(shown.index, shown.step)}
       </div>
       {shown.from && (
-        <div ref={leaveRef} aria-hidden style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", willChange: "transform, opacity" }}>
+        <div key={shown.id} ref={leaveRef} aria-hidden style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", willChange: "transform, opacity" }}>
           {layer(shown.from.index, shown.from.index < total ? Math.min(leavingSteps, revealSchedule(deck.slides[shown.from.index], style).total) : 0)}
         </div>
       )}
