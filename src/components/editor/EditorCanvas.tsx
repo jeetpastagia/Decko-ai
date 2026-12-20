@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { SlideRenderer, textCss, themeVariables } from "@/slide-engine/renderer/SlideRenderer";
+import { ModelMode } from "@/slide-engine/renderer/ModelBox";
 import type { Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
@@ -119,7 +120,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
       {/* Hide the rendered copy of the element being edited in place. */}
       {editing && SAFE_ID.test(editing.id) && <style>{`[data-canvas] [data-element-id="${editing.id}"]{visibility:hidden}`}</style>}
       <div data-canvas ref={surfaceRef} className="relative overflow-hidden rounded-lg shadow-[0_8px_30px_#1b173c26]" onPointerDown={() => { onSelect(null); setEditingId(null); }}>
-        <SlideRenderer slide={slide} theme={theme} label={`Slide ${slideIndex + 1} of ${total} (editing)`} />
+        <ModelMode mode="live"><SlideRenderer slide={slide} theme={theme} label={`Slide ${slideIndex + 1} of ${total} (editing)`} /></ModelMode>
         <div className="absolute inset-0" style={{ ...themeVariables(theme), containerType: "inline-size" }}>
           {slide.elements.map((el, i) => {
             const selected = el.id === selectedId;

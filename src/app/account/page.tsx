@@ -34,7 +34,7 @@ export default function AccountPage() {
   async function remove(e: FormEvent) {
     e.preventDefault();
     if (!matches || busy) return;
-    if (!window.confirm("Permanently delete your account and all presentations? This can't be undone.")) return;
+    if (!window.confirm("Permanently delete your account, all presentations and uploaded 3D models? This can't be undone.")) return;
     setBusy(true);
     setError(null);
     try {
@@ -63,7 +63,7 @@ export default function AccountPage() {
 
       <form onSubmit={remove} className="mt-6 space-y-3 rounded-xl border border-[#f3c9d1] bg-[#fff8f9] p-4" aria-labelledby="delete-h">
         <h2 id="delete-h" className="m-0 flex items-center gap-2 text-[13px] font-bold text-[#8a1f35]"><Trash2 size={14} /> Delete account</h2>
-        <p className="m-0 text-[12.5px] leading-relaxed text-[#6e4a52]">Permanently deletes your account, every presentation and all version history. Download anything you want to keep first (Export → PowerPoint).</p>
+        <p className="m-0 text-[12.5px] leading-relaxed text-[#6e4a52]">Permanently deletes your account, every presentation, all version history and your uploaded 3D models. Download anything you want to keep first (Export → PowerPoint).</p>
         <label className="block"><span className={authLabel}>Type your email to confirm</span>
           <input className={authField} type="email" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={auth.email} />
         </label>

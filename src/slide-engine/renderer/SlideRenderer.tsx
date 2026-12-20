@@ -12,6 +12,7 @@ import { buildDurationMs, EASE, hiddenStyle, revealSchedule, type MotionTier } f
 import type { Theme } from "../themes";
 import { fonts } from "../fonts";
 import { Ambient } from "./Ambient";
+import { ModelBox } from "./ModelBox";
 import { isListStyle, isNumbered, listMarker } from "../lists";
 import { authorLink, photoSrc, unsplashLink } from "../photos";
 
@@ -152,7 +153,7 @@ function PendingElement({ label }: { label: string }) {
   );
 }
 
-function ElementView({ element, items }: { element: SlideElement; items?: ItemReveal }) {
+function ElementView({ element, items, theme }: { element: SlideElement; items?: ItemReveal; theme: Theme }) {
   switch (element.type) {
     case "text":
       return <TextBox element={element} items={items} />;
@@ -164,6 +165,8 @@ function ElementView({ element, items }: { element: SlideElement; items?: ItemRe
       return <PendingElement label={`Chart: ${element.title}`} />;
     case "diagram":
       return <PendingElement label={`Diagram (${element.diagramType})`} />;
+    case "model":
+      return <ModelBox element={element} colors={theme.colors} />;
   }
 }
 
@@ -214,7 +217,7 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         if (!build || click === undefined) {
           return (
             <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
-              <ElementView element={element} />
+              <ElementView element={element} theme={theme} />
             </div>
           );
         }
@@ -222,14 +225,14 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         if (itemClicks) {
           return (
             <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
-              <ElementView element={element} items={{ clicks: itemClicks, step: build.step, effect, durationMs }} />
+              <ElementView element={element} theme={theme} items={{ clicks: itemClicks, step: build.step, effect, durationMs }} />
             </div>
           );
         }
         return (
           <div key={element.id} data-element-id={element.id} data-build-step={click} style={boxStyle(element, index)}>
             <div style={{ width: "100%", height: "100%", ...revealCss(effect, click <= build.step, durationMs) }}>
-              <ElementView element={element} />
+              <ElementView element={element} theme={theme} />
             </div>
           </div>
         );

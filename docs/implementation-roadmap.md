@@ -26,7 +26,7 @@ Only v2's direction is fixed; later versions can be reordered. Rough total: 13�
 - Templates (fills the "Soon" Templates button), Recent, Help & feedback.
 - Fixes from first real users.
 
-### v2 — "Motion" (in progress — Sprints 7–9 done, Sprint 10 3D models next)
+### v2 — "Motion" (Sprints 7–10 done)
 Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
 - **First: cinematic transitions** — "Smart Morph" (elements glide/transform between slides), builds ordered to match the speaker notes, living animated themes. Smooth 60 fps (transform/opacity only). ~2 sprints.
 - Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts.
@@ -246,7 +246,18 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
   - **Carousel:** stand inside a ring of slides and turn to each. Floor rings and a star dome; at the end the ring slowly turns around you.
   - **Warp:** hyperspace jumps, with a stretching view, a roll and streaking stars. At the end you cruise on into space.
   - 60 fps on dark and light themes.
-- Next: Sprint 10. 3D models: a free model library plus users' own `.glb` uploads, spinnable live on slides.
+- Sprint 10 followed (below).
+
+### Sprint 10 — 3D models (2026-12-21, branch `feat/3d-models`, ADR-026)
+- **Add 3D model** in the editor toolbar. **Library:** 10 built-in models made in code (globe, planet, DNA, atom, rocket, gears, crystal, 3D bar chart, knot, light bulb), coloured by the deck theme, with no downloads or licences.
+- **My uploads:** your own `.glb` (glTF Binary) files, up to 15 MB and 20 per account, in a private Supabase Storage bucket (only you can read your files). Files are checked before upload: wrong format, Draco/meshopt/Basis compression, links to outside files and empty files are refused with a clear message.
+- **On slides:** models turn slowly in the editor and while presenting; drag to turn them while presenting (a tap still goes to the next slide). Side panel: change model, turn on its own, colour (built-ins), description for screen readers.
+- **Still pictures** for slide thumbnails, Library, PDF and PowerPoint. Only the editor canvas and the slide being presented run live 3D, so phones stay smooth.
+- Deleting an account also deletes its uploaded models. **Setup:** run `supabase/migrations/0005_models_storage.sql` once.
+
+### Slideshow flash and phone header (owner feedback, 2026-12-20, branch `fix/present-flash`)
+- At the end of every slide change the old slide flashed back over the new one for a frame (all styles, all backgrounds): it is now hidden before its animations are cleared.
+- Slide shapes could paint over the sticky header on phones: each slide is now its own stacking layer (`isolation: isolate`).
 
 ### 3D camera speed (owner feedback, 2026-12-20, branch `feat/world-speed`)
 - Motion tab → 3D world → **Camera speed: Slow / Normal / Fast** (`motion.worldSpeed`; missing = Normal). Flights felt too fast, so **Normal is now 1.3× the first version's length**, Slow is 1.9× (calm, about 2–3 s per move) and Fast is 0.85×. Kept when motion is re-planned or the AI plans motion.

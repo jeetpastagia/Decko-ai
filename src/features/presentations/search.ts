@@ -33,7 +33,7 @@ const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /**
  * The searchable text of a slide: text boxes, chart titles and series, diagram
- * labels and image descriptions, plus speaker notes separately. Reads unknown
+ * labels and image / 3D model descriptions, plus speaker notes separately. Reads unknown
  * data defensively, so the server can index stored decks without a full parse.
  */
 export function slideSearchText(slide: unknown): SearchSlide {
@@ -47,7 +47,7 @@ export function slideSearchText(slide: unknown): SearchSlide {
       if (Array.isArray(el.series)) for (const series of el.series) parts.push(str((series as { label?: unknown })?.label));
     } else if (el.type === "diagram" && Array.isArray(el.nodes)) {
       for (const node of el.nodes) parts.push(str((node as { label?: unknown })?.label));
-    } else if (el.type === "image") parts.push(str(el.altText));
+    } else if (el.type === "image" || el.type === "model") parts.push(str(el.altText));
   }
   return {
     text: squash(parts.filter(Boolean).join(" · ")).slice(0, MAX_SLIDE_TEXT),

@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Loader2, ShieldCheck, Sparkles, Trash2, Underline } from "lucide-react";
-import { shapeKinds, type ImageElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
+import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Loader2, ShieldCheck, Sparkles, Trash2, Underline } from "lucide-react";
+import { shapeKinds, type ColorToken, type ImageElement, type ModelElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
 import { layouts, layoutIds, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
 import { authorLink, photoSrc } from "@/slide-engine/photos";
 import { PhotoPicker } from "./PhotoPicker";
+import { ModelPicker } from "./ModelPicker";
+import { modelName } from "@/features/models/catalog";
 import type { Theme } from "@/slide-engine/themes";
 import { fontIds, fonts, type FontId } from "@/slide-engine/fonts";
 import { bulletStyles, isListStyle, listStyleLabels, numberStyles, type ListStyle } from "@/slide-engine/lists";
@@ -252,6 +254,51 @@ function ImageProperties({ el, slideId, dispatch }: { el: ImageElement; slideId:
   );
 }
 
+const modelColors: { token: ColorToken; label: string }[] = [
+  { token: "accent", label: "Accent" },
+  { token: "accent2", label: "Second accent" },
+  { token: "text", label: "Text colour" },
+  { token: "muted", label: "Muted" }
+];
+
+function ModelProperties({ el, slideId, theme, dispatch }: { el: ModelElement; slideId: string; theme: Theme; dispatch: (op: Operation) => void }) {
+  const [picking, setPicking] = useState(false);
+  const update = (patch: Extract<Operation, { type: "update_model" }>["patch"]) => dispatch({ type: "update_model", slideId, elementId: el.id, patch });
+  const current = el.colorToken ?? "accent";
+  return (
+    <div className="space-y-2.5">
+      <p className="m-0 flex items-center gap-1.5 text-[12.5px] font-semibold text-[#25233a]">
+        <Box size={14} className="text-[#6246dc]" aria-hidden /> {modelName(el.source)}
+        <span className="font-normal text-[#8a88a0]">· {el.source.kind === "library" ? "built-in" : "your upload"}</span>
+      </p>
+      <button type="button" onClick={() => setPicking(true)} className="generate-button w-full justify-center"><Box size={14} /> Change model</button>
+      <label className="flex items-center gap-2 text-[12px] text-[#3b3950]">
+        <input type="checkbox" checked={el.autoSpin !== false} onChange={(e) => update({ autoSpin: e.target.checked })} />
+        Turn slowly on its own
+      </label>
+      {el.source.kind === "library" && (
+        <div>
+          <span className={labelCls}>COLOUR</span>
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Model colour">
+            {modelColors.map((c) => (
+              <button key={c.token} type="button" role="radio" aria-checked={current === c.token} aria-label={c.label} title={c.label}
+                onClick={() => update({ colorToken: c.token })}
+                className={`h-7 w-7 rounded-full border-2 ${current === c.token ? "border-[#6246dc]" : "border-[#e4e1ee]"}`}
+                style={{ background: theme.colors[c.token] }} />
+            ))}
+          </div>
+        </div>
+      )}
+      <label className="block">
+        <span className={labelCls}>DESCRIPTION (FOR SCREEN READERS)</span>
+        <input className={field} maxLength={500} value={el.altText} onChange={(e) => update({ altText: e.target.value })} />
+      </label>
+      <p className="m-0 text-[10.5px] text-[#8a88a0]">While presenting, drag the model to turn it. PowerPoint and PDF get a still picture.</p>
+      {picking && <ModelPicker theme={theme} onClose={() => setPicking(false)} onPick={(source, altText) => update({ source, altText })} />}
+    </div>
+  );
+}
+
 function RegeneratePanel({ slide, slideIndex, allSlides, deckTitle, dispatch, onSelect }: Pick<Props, "slide" | "slideIndex" | "allSlides" | "deckTitle" | "dispatch" | "onSelect">) {
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -314,11 +361,12 @@ export function PropertiesPanel(props: Props) {
     <aside aria-label="Properties" className="h-full overflow-y-auto">
       {selected ? (
         <>
-          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type}>
+          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type === "model" ? "3D model" : selected.type}>
             {selected.type === "text" && <TextProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "shape" && <ShapeProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "image" && <ImageProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
-            {selected.type !== "text" && selected.type !== "shape" && selected.type !== "image" && <p className="m-0 text-[12px] text-[#6e6c80]">Editing for this element type arrives in a later sprint.</p>}
+            {selected.type === "model" && <ModelProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
+            {selected.type !== "text" && selected.type !== "shape" && selected.type !== "image" && selected.type !== "model" && <p className="m-0 text-[12px] text-[#6e6c80]">Editing for this element type arrives in a later sprint.</p>}
           </Section>
           <Section title="Position & size">
             <GeometryFields el={selected} slideId={slide.id} dispatch={dispatch} />

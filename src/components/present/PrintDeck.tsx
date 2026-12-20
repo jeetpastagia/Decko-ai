@@ -29,7 +29,13 @@ export function PrintDeck({ deck, autoPrint, backHref = "/editor" }: { deck: Pre
       ),
       new Promise<void>((done) => setTimeout(done, 10_000))
     ]);
-    Promise.all([fonts, photos]).then(() => requestAnimationFrame(() => { if (!cancelled) window.print(); })).catch(() => undefined);
+    // 3D models are drawn as still pictures after mount: wait until none is still pending.
+    const models = new Promise<void>((done) => {
+      const started = Date.now();
+      const check = () => (!document.querySelector("[data-model-pending]") || Date.now() - started > 10_000 ? done() : setTimeout(check, 100));
+      check();
+    });
+    Promise.all([fonts, photos, models]).then(() => requestAnimationFrame(() => { if (!cancelled) window.print(); })).catch(() => undefined);
     return () => { cancelled = true; };
   }, [autoPrint]);
 

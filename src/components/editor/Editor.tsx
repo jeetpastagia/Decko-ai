@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Check, Circle, CloudOff, History, ImageIcon, Keyboard, Loader2, Minus, Play, Redo2, Sparkles, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Box, Check, Circle, CloudOff, History, ImageIcon, Keyboard, Loader2, Minus, Play, Redo2, Sparkles, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
-import { cloneElement, newImageElement, newShapeElement, newTextElement, type Operation } from "@/features/editing/operations";
+import { cloneElement, newImageElement, newModelElement, newShapeElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
 import { getTheme, themes } from "@/slide-engine/themes";
-import type { Photo, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
+import type { ModelSource, Photo, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
 import { EditorCanvas } from "./EditorCanvas";
 import { ExportMenu } from "./ExportMenu";
 import { useDeckPersistence, type SaveTarget } from "./useDeckPersistence";
@@ -18,6 +18,7 @@ import { OverflowProbe } from "./OverflowProbe";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { PhotoPicker } from "./PhotoPicker";
+import { ModelPicker } from "./ModelPicker";
 import { SlideRail } from "./SlideRail";
 
 
@@ -50,6 +51,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [sideTab, setSideTab] = useState<"design" | "motion" | "check">("design");
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
   const clipboardRef = useRef<SlideElement | null>(null);
 
@@ -151,6 +153,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
+  function addModel(source: ModelSource, altText: string) {
+    const el = newModelElement(source, altText);
+    dispatch({ type: "add_element", slideId: slide.id, element: el });
+    setSelectedId(el.id);
+  }
   function addShape(shape: ShapeElement["shape"]) {
     const el = newShapeElement(shape);
     dispatch({ type: "add_element", slideId: slide.id, element: el });
@@ -178,6 +185,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
         <div className="flex items-center gap-1" role="group" aria-label="Insert">
           <button type="button" className={toolButton} aria-label="Add text box" title="Add text box" onClick={addText}><Type size={15} /></button>
           <button type="button" className={toolButton} aria-label="Add photo" title="Add photo (free photos from Unsplash)" onClick={() => setPhotoPickerOpen(true)}><ImageIcon size={15} /></button>
+          <button type="button" className={toolButton} aria-label="Add 3D model" title="Add 3D model (built-in or your own .glb)" onClick={() => setModelPickerOpen(true)}><Box size={15} /></button>
           <button type="button" className={toolButton} aria-label="Add rectangle" title="Add rectangle" onClick={() => addShape("roundedRectangle")}><Square size={15} /></button>
           <button type="button" className={toolButton} aria-label="Add ellipse" title="Add ellipse" onClick={() => addShape("ellipse")}><Circle size={15} /></button>
           <button type="button" className={toolButton} aria-label="Add line" title="Add line" onClick={() => addShape("line")}><Minus size={15} /></button>
@@ -290,6 +298,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           onRestored={(deck, revision) => { setShowVersions(false); onRestored?.(deck, revision); }} />
       )}
       <ShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      {modelPickerOpen && <ModelPicker theme={theme} onClose={() => setModelPickerOpen(false)} onPick={addModel} />}
       {photoPickerOpen && <PhotoPicker initialQuery="" onClose={() => setPhotoPickerOpen(false)} onPick={addPhoto} />}
     </div>
   );

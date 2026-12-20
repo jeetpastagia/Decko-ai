@@ -308,6 +308,46 @@ test("3D world: pick it in the Motion tab, the camera flies between slides, redu
   await calm.close();
 });
 
+test("3D models: add a built-in model, change its settings, present it live, export a still picture", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.getByRole("button", { name: "Add 3D model" }).click();
+  const picker = page.getByRole("dialog", { name: "Add a 3D model" });
+  await expect(picker.getByRole("button", { name: "Add Rocket" }).locator("img")).toBeVisible({ timeout: 15000 }); // theme-coloured preview
+  await picker.getByRole("button", { name: "Add Rocket" }).click();
+  await expect(picker).toBeHidden();
+
+  // Live on the editor canvas, with its settings in the panel.
+  await expect(page.locator("[data-canvas] [role=img][aria-label='A rocket'] canvas")).toBeAttached({ timeout: 15000 });
+  await page.getByRole("radiogroup", { name: "Model colour" }).getByRole("radio", { name: "Second accent" }).click();
+  await page.getByLabel("Turn slowly on its own").uncheck();
+  await expect.poll(async () => JSON.parse((await page.evaluate((k) => localStorage.getItem(k), DECK_KEY))!).slides[0].elements.at(-1))
+    .toMatchObject({ type: "model", source: { kind: "library", model: "rocket" }, colorToken: "accent2", autoSpin: false });
+
+  // Uploads need an account (off in tests): the tab says so instead of failing.
+  await page.getByRole("button", { name: "Add 3D model" }).click();
+  await page.getByRole("tab", { name: "My uploads" }).click();
+  await expect(page.getByText("Upload your own 3D models")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Presenting: the model is live; dragging it turns it instead of changing slide.
+  await page.goto("/present?slide=1");
+  const live = page.locator("[role=img][aria-label='A rocket']");
+  await expect(live.locator("canvas")).toBeAttached({ timeout: 15000 });
+  const box = (await live.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole("status").filter({ hasText: "Slide 1 of" })).toBeAttached();
+
+  // PDF view: a still picture, not a live canvas.
+  await page.goto("/print");
+  await expect(page.locator(".print-page img[alt='A rocket']").first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".print-page canvas")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("phone: menu drawer, full-width search, no sideways scrolling, swipe in present", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

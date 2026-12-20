@@ -28,7 +28,7 @@ const RESETS = "2026-12-19T00:00:00+00:00";
 const limits: Record<string, number> = { outline: 25, deck: 3, slide: 60 };
 
 /** Mirrors consume_ai_quota() in supabase/migrations/0002 (per-user + site cap). */
-function makeClient(opts: { userId?: string | null; siteDecks?: number; rpcError?: string } = {}) {
+function makeClient(opts: { userId?: string | null; siteDecks?: number; rpcError?: string; models?: string[]; removeFails?: boolean } = {}) {
   const used: Record<string, number> = {};
   const calls: string[] = [];
   const rpc: Rpc = async (fn, args) => {
@@ -51,8 +51,22 @@ function makeClient(opts: { userId?: string | null; siteDecks?: number; rpcError
   };
   const signOut = vi.fn(async () => ({ error: null }));
   const userId = opts.userId === undefined ? USER : opts.userId;
+  // Storage: the user's uploaded 3D models (Sprint 10).
+  let files = [...(opts.models ?? [])];
+  const storage = {
+    from: () => ({
+      list: async () => ({ data: files.map((name) => ({ name })), error: null }),
+      remove: async (paths: string[]) => {
+        calls.push(`remove:${paths.join(",")}`);
+        if (opts.removeFails) return { data: null, error: { message: "boom" } };
+        files = files.filter((f) => !paths.includes(`${userId}/${f}`));
+        return { data: [], error: null };
+      }
+    })
+  };
   const client = {
     rpc,
+    storage,
     auth: {
       getClaims: async () => ({ data: userId ? { claims: { sub: userId } } : null, error: null }),
       getUser: async () => ({ data: { user: userId ? { id: userId, email: EMAIL } : null }, error: null }),
@@ -193,6 +207,19 @@ describe("DELETE /api/account", () => {
     expect(res.status).toBe(200);
     expect(fake.calls).toContain("delete_my_account");
     expect(fake.signOut).toHaveBeenCalled();
+  });
+
+  it("removes the user's uploaded 3D models first, and stops if that fails", async () => {
+    const fake = makeClient({ models: ["a__x.glb", "b__y.glb"] });
+    server.client = fake.client;
+    expect((await accountRoute.DELETE(del({ confirmEmail: EMAIL }))).status).toBe(200);
+    expect(fake.calls.indexOf(`remove:${USER}/a__x.glb,${USER}/b__y.glb`)).toBeGreaterThan(-1);
+    expect(fake.calls.indexOf(`remove:${USER}/a__x.glb,${USER}/b__y.glb`)).toBeLessThan(fake.calls.indexOf("delete_my_account"));
+
+    const failing = makeClient({ models: ["a__x.glb"], removeFails: true });
+    server.client = failing.client;
+    expect((await accountRoute.DELETE(del({ confirmEmail: EMAIL }))).status).toBe(503);
+    expect(failing.calls).not.toContain("delete_my_account");
   });
 
   it("requires sign-in and is blocked from other websites", async () => {
