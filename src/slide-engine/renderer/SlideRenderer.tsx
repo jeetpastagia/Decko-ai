@@ -199,6 +199,9 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         aspectRatio: "16 / 9",
         containerType: "inline-size",
         overflow: "hidden",
+        // Own stacking layer: element z-indexes stay inside the slide, so a thumbnail's shapes
+        // can never paint over the page around it (e.g. the sticky header on phones).
+        isolation: "isolate",
         background: "var(--deck-background)",
         color: "var(--deck-text)"
       }}
