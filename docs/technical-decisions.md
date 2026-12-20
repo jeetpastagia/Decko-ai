@@ -172,6 +172,14 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - New dependency: `three` (+ `@types/three`), only in the lazily loaded presenter chunk.
 - jsdom can't run WebGL/CSS3D, so the maths is unit-tested and the stage is checked with Playwright.
 
+## ADR-025 — Three distinct 3D worlds (v2, 2026-12-20)
+**Context:** owner feedback: the first three worlds (Path / Orbit / Deep space) felt alike: slides scattered in space, camera gliding over.
+**Decision:** each world now has its own kind of motion, scenery and ending. The stored ids stay the same, so saved decks keep working.
+- **Mosaic** (`path`): slides pinned slightly askew on a flat wall in reading order, over a glowing blueprint grid. Each change zooms far out (to see the wall around both slides) and dives in. The ending shows the whole wall under the closing words.
+- **Carousel** (`orbit`): a ring of slides facing inwards, with the audience inside. Each change steps back to the middle and turns (always the short way round) to face the next slide. Star dome and glowing floor rings. The ending rises above the middle and slowly turns, showing every slide.
+- **Warp** (`space`): slides down a tunnel. Each change is a short hyperspace jump: the field of view stretches (+30° at Smooth), the camera rolls, and stars become light streaks (their length follows the camera's speed). Stars behind the camera are recycled ahead, so the tunnel never ends. The ending flies on past the last slide and keeps cruising.
+- Flights carry `lift`, `fovPulse`, `roll`, `spin` and an easing (`features/motion/world.ts`). The field of view always returns to 40° at rest, so the flat slide still lines up exactly. Scenery lives in `components/present/world-scenery.ts`; shaders are compiled up front to avoid a first-flight stutter.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

@@ -23,9 +23,9 @@ const ambientInfo: Record<AmbientKind, { name: string; hint: string }> = {
 };
 const worldInfo: Record<WorldKind, { name: string; hint: string }> = {
   off: { name: "Off", hint: "Flat slides" },
-  path: { name: "Path", hint: "A winding gallery walk" },
-  orbit: { name: "Orbit", hint: "Slides circle a centre" },
-  space: { name: "Deep space", hint: "Fly forward through space" }
+  path: { name: "Mosaic", hint: "Zoom out over a wall, dive into the next" },
+  orbit: { name: "Carousel", hint: "Stand inside a ring and turn" },
+  space: { name: "Warp", hint: "Hyperspace jumps, stars streak" }
 };
 const suggestions = ["Make it cinematic and dynamic", "Fly through it in 3D", "Calm and professional", "Reveal points in the order I speak"];
 const kindNames: Record<SlideTransition["kind"], string> = { auto: "Auto", none: "None (instant)", fade: "Fade", slide: "Slide in", push: "Push", zoom: "Zoom", morph: "Smart Morph" };
@@ -148,7 +148,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
             </button>
           ))}
         </div>
-        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">While presenting, your slides float in 3D and the camera flies from one to the next; at the end it pulls back to show them all. Lighter on older laptops; calm fades with &ldquo;reduce motion&rdquo;.</p>
+        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">While presenting, your slides live in a 3D world and the camera travels from one to the next. Each world moves in its own way, with its own ending. Lighter on older laptops; calm fades with &ldquo;reduce motion&rdquo;.</p>
       </section>
 
       <section aria-labelledby="motion-ambient">

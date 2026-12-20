@@ -241,6 +241,11 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
   - 279 unit tests (18 new) and 16 Playwright E2E tests pass.
   - Real browser: **60 fps** with the worst frame at 17 ms during flights in all three worlds, on dark and light themes. No console errors.
   - Phone landscape works with no sideways scrolling; reduce motion → no 3D.
+- **Three distinct worlds** (owner feedback, same day, branch `feat/world-styles`, ADR-025): each one now has its own move, scenery and ending.
+  - **Mosaic:** zoom out over a wall of slides on a glowing grid, then dive into the next.
+  - **Carousel:** stand inside a ring of slides and turn to each. Floor rings and a star dome; at the end the ring slowly turns around you.
+  - **Warp:** hyperspace jumps, with a stretching view, a roll and streaking stars. At the end you cruise on into space.
+  - 60 fps on dark and light themes.
 - Next: Sprint 10. 3D models: a free model library plus users' own `.glb` uploads, spinnable live on slides.
 
 ### Richer decks (owner feedback, 2026-12-19, branch `feat/richer-decks`)

@@ -8,7 +8,7 @@ import { deckWorld, worldActive } from "@/features/motion/engine";
 import { directMotion } from "@/features/motion/director";
 import { motionPlanInput, resolveMotionPlan, type AIMotionPlan } from "@/features/motion/ai-plan";
 import {
-  cameraAt, cameraPosition, depthOpacity, flightAt, FOV, overviewCamera, planFlight, restDistance, SLIDE_H, worldLayout
+  cameraAt, cameraPosition, depthOpacity, endCamera, flightAt, FOV, planFlight, restDistance, ringRadius, SLIDE_H, WARP_GAP, worldLayout, yawOf
 } from "@/features/motion/world";
 import { applyOperation } from "@/features/editing/operations";
 import { planMotion } from "@/lib/ai/orchestrator";
@@ -34,78 +34,129 @@ const halfFov = (FOV * Math.PI) / 360;
 const close = (a: Vector3, b: Vector3) => a.distanceTo(b) < 1e-6;
 
 describe("world layouts", () => {
-  it.each(["path", "orbit", "space"] as const)("%s: one finite, distinct, well-spaced pose per slide, the same every time", (kind) => {
+  it.each(["path", "orbit", "space"] as const)("%s: one finite, non-overlapping pose per slide, the same every time", (kind) => {
     const poses = worldLayout(kind, 12);
     expect(poses).toHaveLength(12);
     for (const p of poses) expect([p.position.x, p.position.y, p.position.z].every(Number.isFinite)).toBe(true);
-    for (let i = 1; i < poses.length; i++) expect(poses[i].position.distanceTo(poses[i - 1].position)).toBeGreaterThan(1600); // neighbours never overlap
+    for (let i = 0; i < poses.length; i++)
+      for (let j = i + 1; j < poses.length; j++) {
+        const d = poses[i].position.clone().sub(poses[j].position);
+        // Boxes don't overlap: apart sideways, vertically, or in depth.
+        expect(Math.abs(d.x) > 1650 || Math.abs(d.y) > 950 || Math.hypot(d.x, d.z) > 1650 || Math.abs(d.z) > 1600).toBe(true);
+      }
     expect(worldLayout(kind, 12)[5].position.equals(poses[5].position)).toBe(true);
   });
 
-  it("orbit slides face outwards, away from the ring's centre", () => {
-    for (const p of worldLayout("orbit", 8)) {
+  it("Mosaic: a flat wall in reading order (left to right, then the next row down)", () => {
+    const poses = worldLayout("path", 9);
+    for (const p of poses) expect(Math.abs(p.position.z)).toBeLessThan(200);
+    expect(poses[1].position.x).toBeGreaterThan(poses[0].position.x);
+    expect(poses.at(-1)!.position.y).toBeLessThan(poses[0].position.y);
+  });
+
+  it("Carousel: a ring around the viewer, every slide facing the centre", () => {
+    const poses = worldLayout("orbit", 8);
+    for (const p of poses) {
+      expect(Math.hypot(p.position.x, p.position.z)).toBeCloseTo(ringRadius(8), 6);
       const normal = new Vector3(0, 0, 1).applyQuaternion(p.quaternion);
-      const outward = new Vector3(p.position.x, 0, p.position.z).normalize();
-      expect(normal.dot(outward)).toBeGreaterThan(0.99);
+      const inward = new Vector3(-p.position.x, 0, -p.position.z).normalize();
+      expect(normal.dot(inward)).toBeGreaterThan(0.999);
+      // At rest the camera stands inside the ring.
+      expect(Math.hypot(cameraPosition(cameraAt(p, restDistance(1920, 1080))).x, cameraPosition(cameraAt(p, restDistance(1920, 1080))).z)).toBeLessThan(ringRadius(8));
     }
+  });
+
+  it("Warp: straight down a tunnel", () => {
+    const poses = worldLayout("space", 5);
+    for (let i = 1; i < poses.length; i++) expect(poses[i].position.z).toBeCloseTo(poses[i - 1].position.z - WARP_GAP, 6);
   });
 });
 
 describe("camera", () => {
   it("at rest, a slide fills the same 16:9 box as the flat presenter (so the swap is invisible)", () => {
     const wide = restDistance(1920, 1080);
-    expect(wide).toBeCloseTo(SLIDE_H / 2 / Math.tan(halfFov), 6); // exact fit on a 16:9 screen
-    // A taller screen letterboxes: the slide covers less of the height, so the camera sits further back.
-    expect(restDistance(1280, 1024)).toBeGreaterThan(restDistance(1280, 720));
-    expect(restDistance(2560, 1080)).toBeCloseTo(wide, 6); // ultra-wide: limited by height, same as 16:9
+    expect(wide).toBeCloseTo(SLIDE_H / 2 / Math.tan(halfFov), 6);
+    expect(restDistance(1280, 1024)).toBeGreaterThan(restDistance(1280, 720)); // letterboxed: further back
+    expect(restDistance(2560, 1080)).toBeCloseTo(wide, 6);
   });
 
-  it("faces the slide squarely from in front", () => {
-    const [p] = worldLayout("space", 3).slice(1);
-    const at = cameraPosition(cameraAt(p, 1000));
-    const normal = new Vector3(0, 0, 1).applyQuaternion(p.quaternion);
-    expect(close(at, p.position.clone().addScaledVector(normal, 1000))).toBe(true);
+  it.each(["path", "orbit", "space"] as const)("%s flights start and end exactly on the slides, with the normal field of view", (kind) => {
+    const poses = worldLayout(kind, 6);
+    const a = cameraAt(poses[1], 1200);
+    const b = cameraAt(poses[4], 1200);
+    const f = planFlight(kind, a, b, "smooth", "full", 3);
+    expect(close(cameraPosition(flightAt(f, 0).state), cameraPosition(a))).toBe(true);
+    expect(close(cameraPosition(flightAt(f, 1).state), cameraPosition(b))).toBe(true);
+    expect(close(cameraPosition(flightAt(f, 7).state), cameraPosition(b))).toBe(true); // clamped
+    expect(flightAt(f, 0).fov).toBeCloseTo(FOV, 6);
+    expect(flightAt(f, 1).fov).toBeCloseTo(FOV, 6);
   });
 
-  it("flights start and end exactly on the slides and pull back in between", () => {
-    const poses = worldLayout("path", 5);
-    const a = cameraAt(poses[0], 1200);
-    const b = cameraAt(poses[3], 1200);
-    const f = planFlight(a, b, "smooth", "full", 3);
-    expect(close(cameraPosition(flightAt(f, 0)), cameraPosition(a))).toBe(true);
-    expect(close(cameraPosition(flightAt(f, 1)), cameraPosition(b))).toBe(true);
-    expect(close(cameraPosition(flightAt(f, 7)), cameraPosition(b))).toBe(true); // clamped
-    expect(flightAt(f, 0.5).distance).toBeGreaterThan(1200 * 1.2);
+  it("each world moves in its own way", () => {
+    const flight = (kind: "path" | "orbit" | "space") => {
+      const poses = worldLayout(kind, 8);
+      return planFlight(kind, cameraAt(poses[1], 1200), cameraAt(poses[2], 1200), "smooth", "full");
+    };
+    // Mosaic zooms far out mid-way.
+    const mosaic = flight("path");
+    expect(flightAt(mosaic, 0.5).state.distance).toBeGreaterThan(1200 * 1.8);
+    expect(mosaic.fovPulse).toBe(0);
+    // Carousel turns in place: the camera stays inside the ring the whole way.
+    const carousel = flight("orbit");
+    expect(carousel.spin).toBe(true);
+    for (const t of [0.25, 0.5, 0.75]) {
+      const p = cameraPosition(flightAt(carousel, t).state);
+      expect(Math.hypot(p.x, p.z)).toBeLessThan(ringRadius(8));
+    }
+    // Warp stretches the view and rolls.
+    const warp = flight("space");
+    expect(flightAt(warp, 0.5).fov).toBeGreaterThan(FOV + 20);
+    expect(Math.abs(warp.roll)).toBeGreaterThan(0.2);
+    expect(warp.durationMs).toBeLessThan(mosaic.durationMs);
+  });
+
+  it("Carousel turns the short way round, even across the ring's seam", () => {
+    const poses = worldLayout("orbit", 8);
+    const f = planFlight("orbit", cameraAt(poses[7], 1200), cameraAt(poses[0], 1200), "smooth", "full");
+    const yaws = [0, 0.5, 1].map((t) => yawOf(flightAt(f, t).state.quaternion));
+    const turned = Math.abs(Math.atan2(Math.sin(yaws[1] - yaws[0]), Math.cos(yaws[1] - yaws[0])));
+    expect(turned).toBeLessThan(Math.PI / 8 + 1e-6); // half of one 45° step, not 157°
   });
 
   it("timing follows the style, the device and the distance", () => {
-    const poses = worldLayout("orbit", 6);
+    const poses = worldLayout("path", 6);
     const a = cameraAt(poses[0], 1200);
     const b = cameraAt(poses[1], 1200);
-    const ms = (style: "subtle" | "smooth" | "cinematic", tier: "full" | "lite" = "full", jumps = 1) => planFlight(a, b, style, tier, jumps).durationMs;
+    const ms = (style: "subtle" | "smooth" | "cinematic", tier: "full" | "lite" = "full", jumps = 1) => planFlight("path", a, b, style, tier, jumps).durationMs;
     expect(ms("subtle")).toBeLessThan(ms("smooth"));
     expect(ms("smooth")).toBeLessThan(ms("cinematic"));
     expect(ms("smooth", "lite")).toBeLessThan(ms("smooth"));
     expect(ms("smooth", "full", 4)).toBeGreaterThan(ms("smooth"));
-    expect(ms("cinematic", "full", 50)).toBeLessThanOrEqual(1900 * 1.6); // long jumps are capped
-    expect(planFlight(a, b, "cinematic", "full").lift).toBeGreaterThan(planFlight(a, b, "subtle", "full").lift);
+    expect(ms("cinematic", "full", 50)).toBeLessThanOrEqual(2000 * 1.6);
   });
 
-  it.each(["path", "orbit", "space"] as const)("%s overview keeps every slide on screen", (kind) => {
-    const poses = worldLayout(kind, 10);
+  it("Mosaic ends with the whole wall on screen, below the closing words", () => {
+    const poses = worldLayout("path", 10);
     const aspect = 16 / 9;
-    const cam = overviewCamera(kind, poses, aspect);
+    const cam = endCamera("path", poses, aspect, 1200);
     const eye = cameraPosition(cam);
-    const forward = new Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
-    const up = new Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-    const right = new Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
     for (const p of poses) {
       const v = p.position.clone().sub(eye);
-      const depth = v.dot(forward);
+      const depth = -v.z;
       expect(depth).toBeGreaterThan(0);
-      expect(Math.abs(v.dot(up) / depth)).toBeLessThan(Math.tan(halfFov));
-      expect(Math.abs(v.dot(right) / depth)).toBeLessThan(Math.tan(halfFov) * aspect);
+      expect(v.y / depth).toBeLessThan(Math.tan(halfFov) * 0.3); // lower part of the screen
+      expect(v.y / depth).toBeGreaterThan(-Math.tan(halfFov));
+      expect(Math.abs(v.x / depth)).toBeLessThan(Math.tan(halfFov) * aspect);
     }
+  });
+
+  it("Carousel ends above the middle of the ring; Warp flies on past the last slide", () => {
+    const ring = worldLayout("orbit", 8);
+    const end = cameraPosition(endCamera("orbit", ring, 16 / 9, 1200));
+    expect(Math.hypot(end.x, end.z)).toBeLessThan(ringRadius(8));
+    expect(end.y).toBeGreaterThan(0);
+    const tunnel = worldLayout("space", 5);
+    expect(endCamera("space", tunnel, 16 / 9, 1200).target.z).toBeLessThan(tunnel.at(-1)!.position.z - WARP_GAP);
   });
 
   it("fades far slides, never completely", () => {
@@ -172,13 +223,13 @@ describe("Motion tab", () => {
     const dispatch = vi.fn();
     const { rerender } = render(<MotionPanel doc={deck({ style: "smooth", world: "path" })} slideIndex={1} selectedId={null} onSelect={() => {}} dispatch={dispatch} onPreview={() => {}} />);
     const group = screen.getByRole("radiogroup", { name: "3D world" });
-    expect(screen.getByRole("radio", { name: /Path/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Mosaic/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText(/the camera flies here instead/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: /Deep space/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Warp/ }));
     expect(dispatch).toHaveBeenLastCalledWith({ type: "set_world", world: "space" });
     expect(group).toBeInTheDocument();
 
     rerender(<MotionPanel doc={deck({ style: "off", world: "path" })} slideIndex={1} selectedId={null} onSelect={() => {}} dispatch={dispatch} onPreview={() => {}} />);
-    expect(screen.getByRole("radio", { name: /Orbit/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Carousel/ })).toBeDisabled();
   });
 });

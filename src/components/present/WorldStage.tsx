@@ -2,18 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import {
-  BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Fog, PerspectiveCamera, Points, PointsMaterial, Scene, WebGLRenderer
-} from "three";
+import { Color, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import type { Theme } from "@/slide-engine/themes";
-import type { PresentationDocument, WorldKind } from "@/slide-engine/schema";
+import type { PresentationDocument } from "@/slide-engine/schema";
 import { deckStyle, deckWorld, type MotionTier } from "@/features/motion/engine";
 import {
-  cameraAt, cameraPosition, depthOpacity, flightAt, FOV, overviewCamera, planFlight, restDistance, SLIDE_H, SLIDE_W, worldLayout,
-  type CameraState, type Flight
+  cameraAt, cameraPosition, depthOpacity, endCamera, flightAt, FOV, planFlight, restDistance, SLIDE_H, SLIDE_W, worldLayout,
+  type CameraState, type Flight, type World
 } from "@/features/motion/world";
+import { buildScenery, type Scenery } from "./world-scenery";
 
 export type WorldStageProps = {
   deck: PresentationDocument;
@@ -34,8 +33,10 @@ type Engine = {
   objects: CSS3DObject[];
   gl: WebGLRenderer | null;
   glScene: Scene;
-  points: Points | null;
+  scenery: Scenery | null;
   cam: CameraState;
+  /** True once the camera has arrived at the end view (Carousel turns, Warp cruises on). */
+  atEnd: boolean;
   flight: { plan: Flight; start: number; id: number } | null;
   rest: number;
   raf: number;
@@ -66,31 +67,18 @@ function worldColor(theme: Theme): string {
   return isDark(background) ? mix(mix(background, "#000000", 0.5), accent, 0.04) : mix(mix(background, text, 0.09), accent, 0.05);
 }
 
-function dotTexture(): CanvasTexture | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, "rgba(255,255,255,1)");
-  g.addColorStop(0.35, "rgba(255,255,255,0.55)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  return new CanvasTexture(canvas);
-}
-
 /**
  * Audience stage for 3D world mode (v2, Sprint 9, ADR-024). Every slide floats
  * in a 3D space (CSS3D, so slides keep their real text, photos and links) over
- * a soft WebGL particle field in the theme's colours. Changing slide flies the
- * camera there. At rest, the normal flat slide sits exactly on top, so text is
+ * WebGL scenery in the theme's colours. Each world moves differently: Mosaic
+ * zooms out over a wall, Carousel turns inside a ring, Warp jumps through
+ * hyperspace (see features/motion/world.ts). At rest, the normal flat slide sits exactly on top, so text is
  * sharp and builds work as usual. Loaded lazily: Three.js only downloads for
  * decks that use it.
  */
 export default function WorldStage({ deck, theme, index, step, tier, label, endContent }: WorldStageProps) {
   const total = deck.slides.length;
-  const kind: Exclude<WorldKind, "off"> = deckWorld(deck) === "off" ? "path" : (deckWorld(deck) as Exclude<WorldKind, "off">);
+  const kind: World = deckWorld(deck) === "off" ? "path" : (deckWorld(deck) as World);
   const style = deckStyle(deck);
   const poses = useMemo(() => worldLayout(kind, total), [kind, total]);
   const worldRef = useRef<HTMLDivElement>(null);
@@ -145,60 +133,35 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
       return obj;
     });
 
-    // Particle field. Optional: if WebGL isn't available, the slides still fly.
+    // Scenery. Optional: if WebGL isn't available, the slides still fly.
     const glScene = new Scene();
     let gl: WebGLRenderer | null = null;
-    let points: Points | null = null;
+    let scenery: Scenery | null = null;
     try {
-      gl = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: "low-power" });
+      gl = new WebGLRenderer({ antialias: kind === "orbit" && tier === "full", alpha: false, powerPreference: "low-power" });
       gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, tier === "lite" ? 1 : 1.5));
       gl.setClearColor(new Color(space), 1);
       gl.domElement.style.position = "absolute";
       gl.domElement.style.inset = "0";
       gl.domElement.style.width = "100%";
       gl.domElement.style.height = "100%";
-      const min = { x: Infinity, y: Infinity, z: Infinity };
-      const max = { x: -Infinity, y: -Infinity, z: -Infinity };
-      for (const p of poses) {
-        for (const a of ["x", "y", "z"] as const) {
-          min[a] = Math.min(min[a], p.position[a]);
-          max[a] = Math.max(max[a], p.position[a]);
-        }
-      }
-      const pad = 7000;
-      const count = tier === "lite" ? 450 : 1400;
-      const pos: number[] = [];
-      const col: number[] = [];
-      const a = new Color(theme.colors.accent);
-      const b = new Color(theme.colors.accent2);
-      for (let i = 0; i < count; i++) {
-        const r = (s: number) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
-        pos.push(min.x - pad + r(1) * (max.x - min.x + 2 * pad), min.y - pad + r(2) * (max.y - min.y + 2 * pad), min.z - pad + r(3) * (max.z - min.z + 2 * pad));
-        const c = i % 3 === 0 ? b : a;
-        col.push(c.r, c.g, c.b);
-      }
-      const geometry = new BufferGeometry();
-      geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
-      geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
-      const material = new PointsMaterial({
-        size: 9, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false,
-        opacity: dark ? 0.8 : 0.5, map: dotTexture() ?? undefined, fog: true
-      });
-      points = new Points(geometry, material);
-      glScene.add(points);
+      scenery = buildScenery(kind, poses, { accent: theme.colors.accent, accent2: theme.colors.accent2, space, dark }, tier);
+      glScene.add(scenery.root);
       root.appendChild(gl.domElement);
     } catch {
+      gl?.dispose();
       gl = null;
-      points = null;
+      scenery = null;
     }
     root.appendChild(css.domElement);
 
     const place = (i: number): CameraState =>
-      i >= total || !poses[i] ? overviewCamera(kind, poses, width() / height()) : cameraAt(poses[i], restDistance(width(), height()));
+      i >= total || !poses[i] ? endCamera(kind, poses, width() / height(), restDistance(width(), height())) : cameraAt(poses[i], restDistance(width(), height()));
 
     const engine: Engine = {
-      camera, css, cssScene, objects, gl, glScene, points,
+      camera, css, cssScene, objects, gl, glScene, scenery,
       cam: place(index),
+      atEnd: index >= total,
       flight: null,
       rest: restDistance(width(), height()),
       raf: 0,
@@ -208,9 +171,13 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
     };
     engineRef.current = engine;
 
-    const drift = tier === "full" && points !== null;
-    const draw = (moved: boolean) => {
+    const lastPos = cameraPosition(engine.cam);
+    const draw = (moved: boolean, fov: number) => {
       if (moved) {
+        if (camera.fov !== fov) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
         camera.position.copy(cameraPosition(engine.cam));
         camera.quaternion.copy(engine.cam.quaternion);
         camera.updateMatrixWorld();
@@ -220,24 +187,39 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
       gl?.render(glScene, camera);
     };
 
+    const up = new Vector3(0, 1, 0);
     function frame(now: number) {
       engine.raf = 0;
       const dt = Math.min(64, now - engine.last);
       engine.last = now;
       let moved = false;
+      let fov = FOV;
       const f = engine.flight;
       if (f) {
         const t = (now - f.start) / f.plan.durationMs;
-        engine.cam = t >= 1 ? f.plan.to : flightAt(f.plan, t);
+        const at = flightAt(f.plan, t);
+        engine.cam = at.state;
+        fov = at.fov;
         moved = true;
         if (t >= 1) {
           engine.flight = null;
           setShown((s) => (s.id === f.id ? { ...s, from: null } : s));
         }
+      } else if (engine.atEnd && kind === "orbit") {
+        // The carousel slowly turns, showing every slide around you.
+        engine.cam = { ...engine.cam, quaternion: new Quaternion().setFromAxisAngle(up, dt * 0.00009).multiply(engine.cam.quaternion) };
+        moved = true;
+      } else if (engine.atEnd && kind === "space") {
+        // Cruise on through open space.
+        engine.cam = { ...engine.cam, target: engine.cam.target.clone().add(new Vector3(0, 0, -dt * (tier === "full" ? 2.6 : 1.4))) };
+        moved = true;
       }
-      if (drift && points) points.rotation.y += dt * 0.000012;
-      draw(moved);
-      if (engine.flight || drift) engine.raf = requestAnimationFrame(frame);
+      const pos = cameraPosition(engine.cam);
+      const speed = dt > 0 ? pos.distanceTo(lastPos) / dt : 0;
+      lastPos.copy(pos);
+      const ambient = engine.scenery?.update(dt, speed, pos) ?? false;
+      draw(moved, fov);
+      if (engine.flight || moved || ambient) engine.raf = requestAnimationFrame(frame);
     }
 
     const resize = () => {
@@ -246,11 +228,13 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
       css.setSize(width(), height());
       gl?.setSize(width(), height(), false);
       engine.rest = restDistance(width(), height());
-      glScene.fog = new Fog(new Color(space), engine.rest * 1.5, engine.rest * 16);
+      glScene.fog = scenery?.fog(engine.rest) ?? null;
       if (!engine.flight) engine.cam = place(shownRef.current);
-      draw(true);
+      draw(true, camera.fov);
     };
     resize();
+    // Compile the scenery's shaders now, so the first flight doesn't stutter.
+    try { gl?.compile(glScene, camera); } catch { /* decoration only */ }
     window.addEventListener("resize", resize);
     engine.kick();
 
@@ -260,12 +244,7 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
       engineRef.current = null;
       cssScene.clear();
       css.domElement.remove();
-      if (points) {
-        points.geometry.dispose();
-        const m = points.material as PointsMaterial;
-        m.map?.dispose();
-        m.dispose();
-      }
+      scenery?.dispose();
       if (gl) {
         gl.dispose();
         gl.domElement.remove();
@@ -284,9 +263,19 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
       return;
     }
     const jumps = Math.abs(shown.index - from.index);
-    engine.flight = { plan: planFlight(engine.cam, engine.place(shown.index), style, tier, jumps), start: performance.now(), id: shown.id };
+    engine.atEnd = false;
+    engine.flight = { plan: planFlight(kind, engine.cam, engine.place(shown.index), style, tier, jumps, shown.index > from.index), start: performance.now(), id: shown.id };
     engine.kick();
   }, [shown.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per slide change
+
+  // Once the camera has landed at the end, the end view keeps moving (Carousel, Warp).
+  const landedAtEnd = shown.index >= total && shown.from === null;
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.atEnd = landedAtEnd;
+    if (landedAtEnd) engine.kick();
+  }, [landedAtEnd]);
 
   const ended = shown.index >= total;
   const flying = shown.from !== null;

@@ -280,7 +280,7 @@ test("3D world: pick it in the Motion tab, the camera flies between slides, redu
   const errors = trackErrors(page);
   await openSeededEditor(page);
   await page.getByRole("tab", { name: "Motion" }).click();
-  await page.getByRole("radiogroup", { name: "3D world" }).getByRole("radio", { name: /Orbit/ }).click();
+  await page.getByRole("radiogroup", { name: "3D world" }).getByRole("radio", { name: /Carousel/ }).click();
   await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
 
   await page.goto("/present?slide=1");
