@@ -262,7 +262,7 @@ function bulb(p: ModelPalette): Object3D {
   const g = new Group();
   const profile: Vector2[] = [];
   for (let i = 0; i <= 24; i++) {
-    const t = (i / 24) * Math.PI * 0.82 - Math.PI / 2;
+    const t = -0.3 * Math.PI + (i / 24) * Math.PI * 0.8; // from the neck (-54°) up to the top (90°)
     profile.push(new Vector2(Math.cos(t) * 0.85, Math.sin(t) * 0.85 + 0.55));
   }
   const glassProfile = [...profile.reverse(), new Vector2(0.4, -0.45), new Vector2(0.36, -0.6)].reverse();
