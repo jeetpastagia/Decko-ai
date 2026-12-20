@@ -16,7 +16,7 @@
  * field of view, so the flat slide drawn on top lines up exactly.
  */
 import { Euler, Quaternion, Vector3 } from "three";
-import type { MotionStyle, WorldKind } from "@/slide-engine/schema";
+import type { MotionStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import type { MotionTier } from "./engine";
 
 export const SLIDE_W = 1600;
@@ -155,19 +155,25 @@ export type Flight = {
   ease: (t: number) => number;
 };
 
+/**
+ * Flight length per speed choice (owner feedback 2026-12-20: flights felt too fast).
+ * "normal" is a little calmer than the first version; "fast" is about the original pace.
+ */
+export const worldSpeedFactor: Record<WorldSpeed, number> = { slow: 1.9, normal: 1.3, fast: 0.85 };
+
 const boldness: Record<MotionStyle, number> = { off: 0, subtle: 0.6, smooth: 1, cinematic: 1.35 };
 
 /**
  * Plans a flight between two camera states, in the manner of the deck's world.
  * `forward` says which way the deck is moving (the Warp roll alternates with it).
  */
-export function planFlight(kind: World, from: CameraState, to: CameraState, style: MotionStyle, tier: MotionTier, jumps = 1, forward = true): Flight {
+export function planFlight(kind: World, from: CameraState, to: CameraState, style: MotionStyle, tier: MotionTier, jumps = 1, forward = true, speed: WorldSpeed = "normal"): Flight {
   const b = boldness[style];
   const gap = from.target.distanceTo(to.target);
   // Into or out of the end view (different distance or height), rather than slide to slide.
   const endLeg = Math.abs(from.distance - to.distance) > Math.min(from.distance, to.distance) * 0.3 || Math.abs(from.target.y - to.target.y) > SLIDE_H * 1.5 && kind === "orbit";
   const reach = 1 + Math.min(0.6, Math.max(0, jumps - 1) * 0.15);
-  const pace = tier === "lite" ? 0.8 : 1;
+  const pace = (tier === "lite" ? 0.8 : 1) * worldSpeedFactor[speed];
   const ms = (subtle: number, smooth: number, cinematic: number) => (style === "cinematic" ? cinematic : style === "subtle" ? subtle : smooth);
   const flight = (o: Partial<Flight> & { durationMs: number }): Flight =>
     ({ from, to, lift: 0, fovPulse: 0, roll: 0, spin: false, ease: easeInOutCubic, ...o, durationMs: Math.round(o.durationMs * pace) });

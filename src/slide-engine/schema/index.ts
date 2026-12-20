@@ -63,6 +63,11 @@ export const worldKinds = ["off", "path", "orbit", "space"] as const;
 export const WorldKind = z.enum(worldKinds);
 export type WorldKind = z.infer<typeof WorldKind>;
 
+/** How fast the camera travels in the 3D world. Omitted = "normal". */
+export const worldSpeeds = ["slow", "normal", "fast"] as const;
+export const WorldSpeed = z.enum(worldSpeeds);
+export type WorldSpeed = z.infer<typeof WorldSpeed>;
+
 export const DeckMotion = z.object({
   style: MotionStyle,
   /** Set when the plan came from the motion director or the AI (not hand-made). */
@@ -70,7 +75,9 @@ export const DeckMotion = z.object({
   /** Living background while presenting. Omitted = "none". */
   ambient: AmbientKind.optional(),
   /** 3D world while presenting. Omitted = "off" (flat slides). */
-  world: WorldKind.optional()
+  world: WorldKind.optional(),
+  /** Camera speed in the 3D world. Omitted = "normal". */
+  worldSpeed: WorldSpeed.optional()
 });
 export type DeckMotion = z.infer<typeof DeckMotion>;
 

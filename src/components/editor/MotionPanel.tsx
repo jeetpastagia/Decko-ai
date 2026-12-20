@@ -7,7 +7,7 @@ import { GenerationClientError, requestMotionPlan } from "@/features/generation/
 import { motionPlanInput, resolveMotionPlan } from "@/features/motion/ai-plan";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
 import { deckStyle, deckWorld, listLines, morphPairs, resolveTransition, revealSchedule } from "@/features/motion/engine";
-import { ambientKinds, buildEffects, motionStyles, transitionKinds, worldKinds, type AmbientKind, type WorldKind, type ElementBuild, type MotionStyle, type PresentationDocument, type SlideElement, type SlideTransition } from "@/slide-engine/schema";
+import { ambientKinds, buildEffects, motionStyles, transitionKinds, worldKinds, worldSpeeds, type AmbientKind, type WorldKind, type WorldSpeed, type ElementBuild, type MotionStyle, type PresentationDocument, type SlideElement, type SlideTransition } from "@/slide-engine/schema";
 
 const styleInfo: Record<MotionStyle, { name: string; hint: string }> = {
   off: { name: "Off", hint: "Slides change instantly" },
@@ -27,6 +27,7 @@ const worldInfo: Record<WorldKind, { name: string; hint: string }> = {
   orbit: { name: "Carousel", hint: "Stand inside a ring and turn" },
   space: { name: "Warp", hint: "Hyperspace jumps, stars streak" }
 };
+const speedInfo: Record<WorldSpeed, string> = { slow: "Slow", normal: "Normal", fast: "Fast" };
 const suggestions = ["Make it cinematic and dynamic", "Fly through it in 3D", "Calm and professional", "Reveal points in the order I speak"];
 const kindNames: Record<SlideTransition["kind"], string> = { auto: "Auto", none: "None (instant)", fade: "Fade", slide: "Slide in", push: "Push", zoom: "Zoom", morph: "Smart Morph" };
 const effectNames: Record<ElementBuild["effect"], string> = { fade: "Fade", rise: "Rise", scale: "Scale up", wipe: "Wipe" };
@@ -69,6 +70,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
   const setBuild = (el: SlideElement, build: ElementBuild | null) => dispatch({ type: "set_element_build", slideId: slide.id, elementId: el.id, build });
   const ambient = doc.motion?.ambient ?? "none";
   const world = deckWorld(doc);
+  const worldSpeed = doc.motion?.worldSpeed ?? "normal";
   const followsNotes = syncBuildsToNotes(slide) === slide;
 
   // "Ask in words": the AI plans the whole deck's motion; applied as one undoable step.
@@ -148,6 +150,19 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
             </button>
           ))}
         </div>
+        {world !== "off" && style !== "off" && (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-[#4a4860]">Camera speed</span>
+            <div role="radiogroup" aria-label="Camera speed" className="flex flex-1 rounded-lg border border-[#e4e1ee] bg-[#f7f6fb] p-0.5">
+              {worldSpeeds.map((sp) => (
+                <button key={sp} type="button" role="radio" aria-checked={worldSpeed === sp} onClick={() => dispatch({ type: "set_world_speed", speed: sp })}
+                  className={`flex-1 rounded-md border-0 px-2 py-1 text-[11.5px] font-semibold ${worldSpeed === sp ? "bg-white text-[#4b3aa8] shadow-sm" : "bg-transparent text-[#6e6c80] hover:text-[#4b3aa8]"}`}>
+                  {speedInfo[sp]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">While presenting, your slides live in a 3D world and the camera travels from one to the next. Each world moves in its own way, with its own ending. Lighter on older laptops; calm fades with &ldquo;reduce motion&rdquo;.</p>
       </section>
 
