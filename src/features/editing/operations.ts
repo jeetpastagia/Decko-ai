@@ -5,10 +5,11 @@
  * The same operations will later be sent to the server (Sprint 5) and proposed
  * by AI chat editing (P1), so they must stay serialisable.
  */
-import { buildSlide, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
+import { buildSlide, slidePhoto, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
-import type { AmbientKind, ColorToken, ElementBuild, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle } from "@/slide-engine/schema";
+import { Photo } from "@/slide-engine/schema";
+import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
@@ -22,6 +23,7 @@ export type Operation =
   | { type: "update_text"; slideId: string; elementId: string; content: string }
   | { type: "update_text_style"; slideId: string; elementId: string; style: Partial<TextStyle> }
   | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">> }
+  | { type: "set_photo"; slideId: string; elementId: string; photo: Photo | null; altText?: string }
   | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
   | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
   | { type: "add_element"; slideId: string; element: SlideElement }
@@ -115,6 +117,23 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         return { ...el, ...op.patch };
       });
 
+    case "set_photo":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.type !== "image") throw new OperationError(`Element ${el.id} is not an image`);
+        const next: ImageElement = { ...el, altText: (op.altText ?? el.altText).slice(0, 500) };
+        if (op.photo) {
+          // Same rules as a saved deck: Unsplash hosts only.
+          const photo = Photo.safeParse(op.photo);
+          if (!photo.success) throw new OperationError("That photo can't be used");
+          next.photo = photo.data;
+          next.assetId = photo.data.id;
+        } else {
+          delete next.photo;
+          next.assetId = "pending";
+        }
+        return next;
+      });
+
     case "move_element":
       return withElement(doc, op.slideId, op.elementId, (el) => (el.locked ? el : normalizeElement({ ...el, x: op.x, y: op.y })));
 
@@ -196,14 +215,22 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
     case "change_layout":
       return withSlide(doc, op.slideId, (slide) => {
         if (slide.layoutId === op.layoutId) return slide;
-        const rebuilt = buildSlide(op.layoutId, slideToContent(slide), () => newId("el"));
+        // A photo travels with the slide into the "photo" layout.
+        const photo = slidePhoto(slide);
+        const rebuilt = buildSlide(op.layoutId, slideToContent(slide), () => newId("el"), undefined, photo ? { photo } : undefined);
         // Keep identity, notes and sources; only geometry/text boxes change.
         return { ...rebuilt, id: slide.id, speakerNotes: slide.speakerNotes, sources: slide.sources };
       });
 
     case "replace_slide":
       return withSlide(doc, op.slideId, (old) => {
-        const slide: Slide = { ...op.slide, id: op.slideId, elements: op.slide.elements.map(normalizeElement), transition: old.transition };
+        // A rewrite that kept the photo's subject comes back with an empty frame: keep the old photo.
+        const oldImage = old.elements.find((e): e is ImageElement => e.type === "image" && Boolean(e.photo));
+        const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+        const elements = op.slide.elements.map((e) =>
+          e.type === "image" && !e.photo && oldImage?.photo && same(e.altText, oldImage.altText) ? { ...e, photo: oldImage.photo, assetId: oldImage.photo.id } : e
+        );
+        const slide: Slide = { ...op.slide, id: op.slideId, elements: elements.map(normalizeElement), transition: old.transition };
         if (!slide.transition) delete slide.transition;
         // Keep the deck's motion plan when the AI rewrites a slide.
         return doc.motion?.plannedBy === "director" || doc.motion?.plannedBy === "ai" ? directSlide(slide, deckStyle(doc)) : slide;
@@ -294,6 +321,11 @@ export function newTextElement(overrides: Partial<TextElement> = {}): TextElemen
     style: { fontFamilyToken: "body", fontSize: 24, fontWeight: 400, colorToken: "text", align: "left", verticalAlign: "top", lineHeight: 1.35 },
     ...overrides
   };
+}
+
+/** An empty photo frame in the middle of the slide; "Change photo" fills it. */
+export function newImageElement(photo?: Photo, altText = ""): ImageElement {
+  return { id: newId("el"), type: "image", x: 30, y: 22, width: 40, height: 56, assetId: photo?.id ?? "pending", altText: altText.slice(0, 500), fit: "cover", ...(photo ? { photo } : {}) };
 }
 
 export function newShapeElement(shape: ShapeElement["shape"], fillToken: ColorToken = "accent"): ShapeElement {

@@ -7,12 +7,13 @@
  * so fontSize N renders at N * 0.1cqw at every zoom level.
  */
 import type { CSSProperties } from "react";
-import type { AmbientKind, ColorToken, ElementBuild, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
+import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
 import { buildDurationMs, EASE, hiddenStyle, revealSchedule, type MotionTier } from "@/features/motion/engine";
 import type { Theme } from "../themes";
 import { fonts } from "../fonts";
 import { Ambient } from "./Ambient";
 import { isListStyle, isNumbered, listMarker } from "../lists";
+import { authorLink, photoSrc, unsplashLink } from "../photos";
 
 const color = (token: ColorToken | undefined) => (token ? `var(--deck-${token})` : "transparent");
 
@@ -127,6 +128,21 @@ function ShapeBox({ element }: { element: ShapeElement }) {
   return <div style={{ width: "100%", height: "100%", background: fillColor, border: stroke, borderRadius: radius }} />;
 }
 
+/** A stock photo filling its frame, with the photographer credit Unsplash requires. */
+function PhotoBox({ element }: { element: ImageElement }) {
+  const photo = element.photo!;
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", background: photo.color ?? "var(--deck-surface)" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- hotlinked from Unsplash's CDN, as their API terms require */}
+      <img src={photoSrc(photo, 1600)} alt={element.altText} loading="lazy" decoding="async" draggable={false}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: element.fit, display: "block" }} />
+      <span className="deck-photo-credit" style={{ position: "absolute", right: "0.8cqw", bottom: "0.8cqw", maxWidth: "calc(100% - 1.6cqw)", padding: "0.25cqw 0.7cqw", borderRadius: "0.6cqw", background: "#0008", color: "#fff", fontSize: "0.85cqw", lineHeight: 1.3, fontFamily: "var(--deck-font-body)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        Photo: <a href={authorLink(photo)} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>{photo.author}</a> / <a href={unsplashLink} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Unsplash</a>
+      </span>
+    </div>
+  );
+}
+
 /** Placeholder for element types whose renderer lands in a later sprint. */
 function PendingElement({ label }: { label: string }) {
   return (
@@ -143,7 +159,7 @@ function ElementView({ element, items }: { element: SlideElement; items?: ItemRe
     case "shape":
       return <ShapeBox element={element} />;
     case "image":
-      return <PendingElement label={`Image: ${element.altText || "no description"}`} />;
+      return element.photo ? <PhotoBox element={element} /> : <PendingElement label="Empty photo frame" />;
     case "chart":
       return <PendingElement label={`Chart: ${element.title}`} />;
     case "diagram":

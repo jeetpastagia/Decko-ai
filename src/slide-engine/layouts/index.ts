@@ -4,9 +4,9 @@
  * positioned, theme-token-based elements. See docs/blueprint/05_AI_PIPELINE.md.
  */
 import { z } from "zod";
-import type { ShapeElement, Slide, SlideElement, TextElement, TextStyle } from "../schema";
+import type { ImageElement, Photo, ShapeElement, Slide, SlideElement, TextElement, TextStyle } from "../schema";
 
-export const layoutIds = ["title", "section", "bullets", "two-column", "quote", "stat", "closing"] as const;
+export const layoutIds = ["title", "section", "bullets", "two-column", "photo", "quote", "stat", "closing"] as const;
 export const LayoutId = z.enum(layoutIds);
 export type LayoutId = z.infer<typeof LayoutId>;
 
@@ -21,7 +21,9 @@ export const SlideContent = z.object({
   rightHeading: z.string().trim().max(60).optional(),
   rightBullets: z.array(z.string().trim().min(1).max(120)).max(5).optional(),
   stat: z.string().trim().max(16).optional(),
-  attribution: z.string().trim().max(120).optional()
+  attribution: z.string().trim().max(120).optional(),
+  /** "photo" layout: what the photo should show, in a few English words (used to search stock photos). */
+  imageQuery: z.string().trim().max(100).optional()
 });
 export type SlideContent = z.infer<typeof SlideContent>;
 
@@ -30,8 +32,11 @@ export type LayoutDefinition = {
   name: string;
   /** Guidance for the AI layout-selection step. */
   purpose: string;
-  build: (content: SlideContent, makeId: () => string) => SlideElement[];
+  build: (content: SlideContent, makeId: () => string, media?: LayoutMedia) => SlideElement[];
 };
+
+/** Pictures a layout can place. Found by the server (or picked in the editor), never by the model. */
+export type LayoutMedia = { photo?: Photo };
 
 const style = (overrides: Partial<TextStyle>): TextStyle => ({
   fontFamilyToken: "body",
@@ -61,6 +66,10 @@ function shape(
   fillToken: ShapeElement["fillToken"]
 ): ShapeElement {
   return { id: makeId(), type: "shape", shape: kind, ...box, fillToken };
+}
+
+function image(makeId: () => string, box: { x: number; y: number; width: number; height: number }, altText: string, photo: Photo | undefined): ImageElement {
+  return { id: makeId(), type: "image", ...box, assetId: photo?.id ?? "pending", altText: altText.slice(0, 500), fit: "cover", ...(photo ? { photo } : {}) };
 }
 
 const eyebrow = (makeId: () => string, value: string | undefined, y: number): TextElement[] =>
@@ -162,6 +171,17 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       fitted(id, (c.rightBullets ?? []).join("\n"), { x: 55, y: 49, width: 34, height: 38 }, "body", { fontSize: 20, listStyle: "bullet" }, 13)
     ]
   },
+  photo: {
+    id: "photo",
+    name: "Text and photo",
+    purpose: "One idea with 2–4 points beside a real-world photo that shows it (a place, object, animal, activity or scene). Needs imageQuery.",
+    build: (c, id, media) => [
+      ...eyebrow(id, c.eyebrow, 10),
+      fitted(id, c.title, { x: 6, y: 16, width: 46, height: 22 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 26),
+      fitted(id, (c.bullets ?? []).join("\n"), { x: 6, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, 13),
+      image(id, { x: 57, y: 0, width: 43, height: 100 }, c.imageQuery ?? c.title, media?.photo)
+    ]
+  },
   quote: {
     id: "quote",
     name: "Quote / key message",
@@ -201,10 +221,17 @@ export function buildSlide(
   layoutId: LayoutId,
   content: SlideContent,
   makeId: () => string,
-  extras: Pick<Slide, "speakerNotes" | "sources"> = { speakerNotes: "", sources: [] }
+  extras: Pick<Slide, "speakerNotes" | "sources"> = { speakerNotes: "", sources: [] },
+  media?: LayoutMedia
 ): Slide {
   const parsed = SlideContent.parse(content);
-  return { id: makeId(), layoutId, elements: layouts[layoutId].build(parsed, makeId), ...extras };
+  return { id: makeId(), layoutId, elements: layouts[layoutId].build(parsed, makeId, media), ...extras };
+}
+
+/** The first photo on a slide, so a layout change or rewrite can keep it. */
+export function slidePhoto(slide: Slide): Photo | undefined {
+  for (const el of slide.elements) if (el.type === "image" && el.photo) return el.photo;
+  return undefined;
 }
 
 /**
@@ -248,6 +275,8 @@ export function slideToContent(slide: Slide): SlideContent {
       content.bullets = bodies.flatMap((b) => lines(b.content));
   }
 
+  const picture = slide.elements.find((e): e is ImageElement => e.type === "image");
+  if (picture?.altText.trim()) content.imageQuery = picture.altText.trim();
   if (!content.title) content.title = content.subtitle ?? content.bullets?.[0] ?? "Untitled slide";
   // Respect content budgets so the result always passes SlideContent validation.
   const cut = (v: string | undefined, max: number) => (v === undefined ? undefined : v.slice(0, max).trim() || undefined);
@@ -265,6 +294,7 @@ export function slideToContent(slide: Slide): SlideContent {
     rightHeading: cut(content.rightHeading, 60),
     rightBullets: list(content.rightBullets, 5, 120),
     stat: cut(content.stat, 16),
-    attribution: cut(content.attribution, 120)
+    attribution: cut(content.attribution, 120),
+    imageQuery: cut(content.imageQuery, 100)
   };
 }

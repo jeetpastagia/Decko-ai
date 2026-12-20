@@ -123,12 +123,41 @@ export const ShapeElement = BaseElement.extend({
   customStroke: HexColor.optional()
 });
 
+/** True when `value` is an https URL on exactly `host`. */
+const onHost = (value: string, host: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === host;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A stock photo (ADR-022). Only Unsplash for now: the image is hotlinked from
+ * Unsplash's CDN (their API terms) and the photographer is always credited.
+ * URLs are locked to Unsplash hosts so a deck can't point images anywhere else.
+ */
+export const Photo = z.object({
+  provider: z.literal("unsplash"),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+  /** Unsplash "raw" URL; size/crop parameters are added when drawing. */
+  url: z.string().max(1000).refine((v) => onHost(v, "images.unsplash.com"), "Photo must come from images.unsplash.com"),
+  author: z.string().trim().min(1).max(120),
+  authorUrl: z.string().max(300).refine((v) => onHost(v, "unsplash.com"), "Author link must be on unsplash.com"),
+  /** Average colour, shown while the photo loads. */
+  color: HexColor.optional()
+});
+export type Photo = z.infer<typeof Photo>;
+
 export const ImageElement = BaseElement.extend({
   type: z.literal("image"),
   assetId: id,
   altText: z.string().max(500),
   fit: z.enum(["contain", "cover"]),
-  crop: z.object({ x: percent, y: percent, width: percent, height: percent }).optional()
+  crop: z.object({ x: percent, y: percent, width: percent, height: percent }).optional(),
+  /** Decko addition (ADR-022): the stock photo shown. Omitted = empty photo frame. */
+  photo: Photo.optional()
 });
 
 export const ChartElement = BaseElement.extend({

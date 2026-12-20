@@ -12,6 +12,7 @@ import type { PresentationDocument, ShapeElement, Slide, SlideElement, TextEleme
 import { getTheme, type Theme } from "@/slide-engine/themes";
 import { fonts } from "@/slide-engine/fonts";
 import { bulletChars, isListStyle, isNumbered, type ListStyle } from "@/slide-engine/lists";
+import { authorLink, photoCredit, photoSrc } from "@/slide-engine/photos";
 
 export const SLIDE_W_IN = 13.333;
 export const SLIDE_H_IN = 7.5;
@@ -54,7 +55,9 @@ export type PlannedShape = Box & {
 
 export type PlannedLine = Box & { kind: "line"; color: string; width: number; arrow: boolean };
 export type PlannedPlaceholder = Box & { kind: "placeholder"; label: string; color: string };
-export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder;
+/** A photo, pre-cropped by the CDN to the frame's exact shape (PowerPoint can't "cover"-crop). */
+export type PlannedImage = Box & { kind: "image"; url: string; altText: string; credit: { text: string; url: string }; fallback: PlannedPlaceholder };
+export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder | PlannedImage;
 
 export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string };
 export type DeckPlan = { title: string; headingFont: string; bodyFont: string; slides: PlannedSlide[] };
@@ -140,7 +143,14 @@ function planElement(el: SlideElement, theme: Theme): PlannedItem {
   switch (el.type) {
     case "text": return planText(el, theme);
     case "shape": return planShape(el, theme);
-    case "image": return { kind: "placeholder", ...box(el), label: `Image: ${el.altText || "no description"}`, color: hex(theme.colors.muted) };
+    case "image": {
+      const fallback: PlannedPlaceholder = { kind: "placeholder", ...box(el), label: `Photo: ${el.altText || "no description"}`, color: hex(theme.colors.muted) };
+      if (!el.photo) return fallback;
+      // 1600 px across the full slide width; at least 400 px for small frames.
+      const pxW = Math.max(400, Math.round(16 * el.width));
+      const pxH = Math.round((pxW * (el.height * 9)) / (el.width * 16));
+      return { kind: "image", ...box(el), url: photoSrc(el.photo, pxW, el.fit === "cover" ? pxH : undefined), altText: el.altText, credit: { text: photoCredit(el.photo), url: authorLink(el.photo) }, fallback };
+    }
     case "chart": return { kind: "placeholder", ...box(el), label: `Chart: ${el.title}`, color: hex(theme.colors.muted) };
     case "diagram": return { kind: "placeholder", ...box(el), label: `Diagram (${el.diagramType})`, color: hex(theme.colors.muted) };
   }
@@ -162,6 +172,23 @@ export function exportFileName(title: string, ext: "pptx" | "pdf"): string {
   return `${base}.${ext}`;
 }
 
+/** Download a photo as a data URL so it's embedded in the file (works offline). Null on failure. */
+async function fetchDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { mode: "cors", credentials: "omit" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** Build the PowerPoint file with pptxgenjs (dynamically imported — it's ~400 KB). */
 export async function buildPptx(doc: PresentationDocument) {
   const { default: PptxGenJS } = await import("pptxgenjs");
@@ -171,6 +198,10 @@ export async function buildPptx(doc: PresentationDocument) {
   pptx.title = plan.title;
   pptx.company = "Made with Decko AI";
   pptx.theme = { headFontFace: plan.headingFont, bodyFontFace: plan.bodyFont };
+
+  // Fetch every photo once, in parallel, before building slides.
+  const urls = [...new Set(plan.slides.flatMap((s) => s.items.flatMap((i) => (i.kind === "image" ? [i.url] : []))))];
+  const images = new Map(await Promise.all(urls.map(async (u) => [u, await fetchDataUrl(u)] as const)));
 
   for (const planned of plan.slides) {
     const slide = pptx.addSlide();
@@ -204,6 +235,20 @@ export async function buildPptx(doc: PresentationDocument) {
           line: item.line ? { color: item.line.color, width: item.line.width } : { type: "none" },
           rectRadius: item.rectRadius
         });
+      } else if (item.kind === "image") {
+        const data = images.get(item.url);
+        if (data) {
+          slide.addImage({ ...pos, data, altText: item.altText });
+          // Photographer credit (Unsplash guideline), small in the frame's corner.
+          const cw = Math.min(item.w - 0.1, 3.2);
+          slide.addText([{ text: item.credit.text, options: { hyperlink: { url: item.credit.url } } }], {
+            x: item.x + item.w - cw - 0.08, y: item.y + item.h - 0.3, w: cw, h: 0.22, margin: [0, 4, 0, 4],
+            fontSize: 7, color: "FFFFFF", align: "right", valign: "middle", fill: { color: "000000", transparency: 50 }, fit: "shrink"
+          });
+        } else {
+          const f = item.fallback;
+          slide.addText(f.label, { ...pos, margin: 6, fontSize: 12, color: f.color, align: "center", valign: "middle", line: { color: f.color, width: 1, dashType: "dash" } });
+        }
       } else if (item.kind === "line") {
         slide.addShape("line", { ...pos, line: { color: item.color, width: item.width, endArrowType: item.arrow ? "triangle" : undefined } });
       } else {

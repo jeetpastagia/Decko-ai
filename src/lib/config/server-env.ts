@@ -12,7 +12,9 @@ const EnvSchema = z.object({
   GEMINI_MODEL: z.string().trim().min(1).default("gemini-flash-lite-latest"),
   /** Lower thinking = faster, cheaper. Empty = provider default. */
   GEMINI_THINKING_LEVEL: z.enum(["minimal", "low", "medium", "high", ""]).default(""),
-  AI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(90_000)
+  AI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(90_000),
+  /** Unsplash "Access Key" (not the secret key). Empty = photos turned off. */
+  UNSPLASH_ACCESS_KEY: z.string().trim().optional()
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;
@@ -23,6 +25,7 @@ export function getServerEnv(): ServerEnv {
     GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
     GEMINI_THINKING_LEVEL: process.env.GEMINI_THINKING_LEVEL ?? undefined,
-    AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS || undefined
+    AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS || undefined,
+    UNSPLASH_ACCESS_KEY: process.env.UNSPLASH_ACCESS_KEY || undefined
   });
 }
