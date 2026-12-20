@@ -19,14 +19,23 @@ const blob = (color: string, alpha: number): CSSProperties => ({
   willChange: "transform, opacity"
 });
 
-/** Deterministic particle layout (no randomness, so every render matches). */
-const particles = Array.from({ length: 14 }, (_, i) => ({
-  left: (i * 37 + 11) % 96,
-  size: 0.5 + ((i * 7) % 5) * 0.18,
-  duration: 22 + ((i * 13) % 11),
-  delay: -((i * 5.3) % 30),
-  color: i % 3 === 0 ? "accent2" : "accent"
-}));
+/**
+ * Drift: soft bokeh lights (blurred-looking discs made from radial gradients,
+ * no filters) that rise slowly and sway. A few large, very faint ones for depth,
+ * more small ones. Deterministic, so every render matches.
+ */
+const particles = Array.from({ length: 12 }, (_, i) => {
+  const big = i % 4 === 0;
+  return {
+    left: (i * 37 + 7) % 94,
+    size: big ? 7 + (i % 3) * 1.5 : 1.6 + ((i * 7) % 5) * 0.45,
+    alpha: big ? 16 : 34,
+    duration: (big ? 38 : 26) + ((i * 13) % 11),
+    delay: -((i * 5.3) % 34),
+    sway: (i % 2 ? 1 : -1) * (1.5 + (i % 3)),
+    color: i % 3 === 0 ? "accent2" : "accent"
+  };
+});
 
 export function Ambient({ kind, tier }: { kind: AmbientKind; tier: MotionTier }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -69,10 +78,12 @@ export function Ambient({ kind, tier }: { kind: AmbientKind; tier: MotionTier })
               top: still ? `${(i * 29) % 90}%` : "100%",
               width: `${p.size}cqw`,
               height: `${p.size}cqw`,
+              marginLeft: `${-p.size / 2}cqw`,
               borderRadius: "50%",
-              background: `color-mix(in srgb, var(--deck-${p.color}) 45%, transparent)`,
+              background: `radial-gradient(closest-side, color-mix(in srgb, var(--deck-${p.color}) ${p.alpha}%, transparent), color-mix(in srgb, var(--deck-${p.color}) ${Math.round(p.alpha * 0.45)}%, transparent) 55%, transparent)`,
+              ["--sway" as string]: `${p.sway}cqw`,
               willChange: "transform, opacity",
-              ...(still ? { opacity: 0.6 } : { animation: `decko-drift ${p.duration}s linear infinite`, animationDelay: `${p.delay}s` })
+              ...(still ? { opacity: 0.7 } : { animation: `decko-drift ${p.duration}s linear infinite`, animationDelay: `${p.delay}s` })
             }}
           />
         ))}
