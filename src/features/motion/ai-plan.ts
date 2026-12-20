@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import {
-  AmbientKind, buildEffects, MotionStyle, transitionKinds,
+  AmbientKind, buildEffects, MotionStyle, transitionKinds, WorldKind,
   type ElementBuild, type PresentationDocument, type SlideElement, type SlideTransition
 } from "@/slide-engine/schema";
 import { listLines } from "./engine";
@@ -23,6 +23,7 @@ const elementKinds = ["title", "subtitle", "body", "list", "label", "caption", "
 export const MotionPlanRequest = z.object({
   instruction: z.string().trim().min(2, "Describe the motion you'd like.").max(300),
   currentStyle: MotionStyle,
+  currentWorld: WorldKind.default("off"),
   deckTitle: z.string().trim().max(200).default(""),
   slides: z
     .array(
@@ -52,6 +53,7 @@ export const AIMotionPlan = z.object({
   summary: z.string(),
   style: MotionStyle,
   ambient: AmbientKind,
+  world: WorldKind,
   slides: z.array(
     z.object({
       slide: z.number(),
@@ -67,6 +69,7 @@ export type AIMotionPlan = z.infer<typeof AIMotionPlan>;
 export const ResolvedMotionPlan = z.object({
   style: MotionStyle,
   ambient: AmbientKind,
+  world: WorldKind.optional(),
   slides: z
     .array(
       z.object({
@@ -120,7 +123,7 @@ export function motionPlanInput(doc: PresentationDocument, instruction: string):
     return { layout: slide.layoutId ?? "custom", notes: slide.speakerNotes.slice(0, 600), elements };
   });
   return {
-    body: { instruction: instruction.trim().slice(0, 300), currentStyle: doc.motion?.style ?? "smooth", deckTitle: doc.title.slice(0, 200), slides },
+    body: { instruction: instruction.trim().slice(0, 300), currentStyle: doc.motion?.style ?? "smooth", currentWorld: doc.motion?.world ?? "off", deckTitle: doc.title.slice(0, 200), slides },
     refs
   };
 }
@@ -164,5 +167,5 @@ export function resolveMotionPlan(doc: PresentationDocument, refs: { slideId: st
     }
     slides.push({ slideId: slide.id, transition, builds });
   }
-  return { style: plan.style, ambient: plan.ambient, slides };
+  return { style: plan.style, ambient: plan.ambient, world: plan.world, slides };
 }

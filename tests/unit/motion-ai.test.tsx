@@ -89,6 +89,7 @@ describe("AI motion plan", () => {
     summary: "ok",
     style: "cinematic",
     ambient: "aurora",
+    world: "off",
     slides: over.map((o, i) => ({ slide: i + 1, transition: "auto", speed: "default", builds: [], ...o }))
   });
 

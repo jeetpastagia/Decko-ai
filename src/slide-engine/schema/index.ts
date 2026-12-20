@@ -58,12 +58,19 @@ export const ambientKinds = ["none", "aurora", "glow", "drift"] as const;
 export const AmbientKind = z.enum(ambientKinds);
 export type AmbientKind = z.infer<typeof AmbientKind>;
 
+/** 3D world mode (Sprint 9): slides float in a 3D space and the camera flies between them. */
+export const worldKinds = ["off", "path", "orbit", "space"] as const;
+export const WorldKind = z.enum(worldKinds);
+export type WorldKind = z.infer<typeof WorldKind>;
+
 export const DeckMotion = z.object({
   style: MotionStyle,
   /** Set when the plan came from the motion director or the AI (not hand-made). */
   plannedBy: z.enum(["director", "ai", "user"]).optional(),
   /** Living background while presenting. Omitted = "none". */
-  ambient: AmbientKind.optional()
+  ambient: AmbientKind.optional(),
+  /** 3D world while presenting. Omitted = "off" (flat slides). */
+  world: WorldKind.optional()
 });
 export type DeckMotion = z.infer<typeof DeckMotion>;
 

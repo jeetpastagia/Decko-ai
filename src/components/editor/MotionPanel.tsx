@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2, MessageSquareText, Play, Sparkles, WandSparkles } from "lucide-react";
+import { Box, Loader2, MessageSquareText, Play, Sparkles, WandSparkles } from "lucide-react";
 import type { Operation } from "@/features/editing/operations";
 import { GenerationClientError, requestMotionPlan } from "@/features/generation/client";
 import { motionPlanInput, resolveMotionPlan } from "@/features/motion/ai-plan";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
-import { deckStyle, listLines, morphPairs, resolveTransition, revealSchedule } from "@/features/motion/engine";
-import { ambientKinds, buildEffects, motionStyles, transitionKinds, type AmbientKind, type ElementBuild, type MotionStyle, type PresentationDocument, type SlideElement, type SlideTransition } from "@/slide-engine/schema";
+import { deckStyle, deckWorld, listLines, morphPairs, resolveTransition, revealSchedule } from "@/features/motion/engine";
+import { ambientKinds, buildEffects, motionStyles, transitionKinds, worldKinds, type AmbientKind, type WorldKind, type ElementBuild, type MotionStyle, type PresentationDocument, type SlideElement, type SlideTransition } from "@/slide-engine/schema";
 
 const styleInfo: Record<MotionStyle, { name: string; hint: string }> = {
   off: { name: "Off", hint: "Slides change instantly" },
@@ -21,7 +21,13 @@ const ambientInfo: Record<AmbientKind, { name: string; hint: string }> = {
   glow: { name: "Glow", hint: "Soft breathing light" },
   drift: { name: "Drift", hint: "Floating particles" }
 };
-const suggestions = ["Make it cinematic and dynamic", "Calm and professional", "Reveal points in the order I speak", "Playful, with floating particles"];
+const worldInfo: Record<WorldKind, { name: string; hint: string }> = {
+  off: { name: "Off", hint: "Flat slides" },
+  path: { name: "Path", hint: "A winding gallery walk" },
+  orbit: { name: "Orbit", hint: "Slides circle a centre" },
+  space: { name: "Deep space", hint: "Fly forward through space" }
+};
+const suggestions = ["Make it cinematic and dynamic", "Fly through it in 3D", "Calm and professional", "Reveal points in the order I speak"];
 const kindNames: Record<SlideTransition["kind"], string> = { auto: "Auto", none: "None (instant)", fade: "Fade", slide: "Slide in", push: "Push", zoom: "Zoom", morph: "Smart Morph" };
 const effectNames: Record<ElementBuild["effect"], string> = { fade: "Fade", rise: "Rise", scale: "Scale up", wipe: "Wipe" };
 const speeds = [
@@ -62,6 +68,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
 
   const setBuild = (el: SlideElement, build: ElementBuild | null) => dispatch({ type: "set_element_build", slideId: slide.id, elementId: el.id, build });
   const ambient = doc.motion?.ambient ?? "none";
+  const world = deckWorld(doc);
   const followsNotes = syncBuildsToNotes(slide) === slide;
 
   // "Ask in words": the AI plans the whole deck's motion; applied as one undoable step.
@@ -130,6 +137,20 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
         <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">Links titles across slides for Smart Morph and builds the slides that benefit, in the order your speaker notes mention them. Replaces earlier builds — undo with Ctrl+Z.</p>
       </section>
 
+      <section aria-labelledby="motion-world">
+        <h2 id="motion-world" className={`${label} flex items-center gap-1.5`}><Box size={12} className="text-[#6246dc]" /> 3D WORLD</h2>
+        <div role="radiogroup" aria-label="3D world" className="grid grid-cols-2 gap-2">
+          {worldKinds.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={world === k} disabled={style === "off"} onClick={() => dispatch({ type: "set_world", world: k })}
+              className={`rounded-lg border-2 bg-white px-2.5 py-1.5 text-left disabled:opacity-50 ${world === k ? "border-[#6a4ee6] bg-[#f6f3ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
+              <b className="block text-[12px] text-[#25233a]">{worldInfo[k].name}</b>
+              <span className="block text-[10.5px] leading-tight text-[#6e6c80]">{worldInfo[k].hint}</span>
+            </button>
+          ))}
+        </div>
+        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">While presenting, your slides float in 3D and the camera flies from one to the next; at the end it pulls back to show them all. Lighter on older laptops; calm fades with &ldquo;reduce motion&rdquo;.</p>
+      </section>
+
       <section aria-labelledby="motion-ambient">
         <h2 id="motion-ambient" className={label}>LIVING BACKGROUND</h2>
         <div role="radiogroup" aria-label="Living background" className="grid grid-cols-2 gap-2">
@@ -141,7 +162,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
             </button>
           ))}
         </div>
-        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">Moves gently behind your slides while presenting. Still when the viewer prefers reduced motion; not in exports.</p>
+        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">{world !== "off" ? "Not used in the 3D world, which has its own floating lights. " : ""}Moves gently behind your slides while presenting. Still when the viewer prefers reduced motion; not in exports.</p>
       </section>
 
       {style === "off" ? (
@@ -160,6 +181,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
                 {speeds.map((s) => <option key={s.label} value={s.value}>{s.label}</option>)}
               </select>
             </div>
+            {world !== "off" && <p className="m-0 text-[10.5px] text-[#6e6c80]">3D world is on: the camera flies here instead. This transition is used when 3D is off or the viewer prefers reduced motion.</p>}
             {slideIndex === 0 && <p className="m-0 text-[10.5px] text-[#8a88a0]">The first slide appears when the presentation starts.</p>}
             {slideIndex > 0 && (
               <p className="m-0 flex items-start gap-1 text-[10.5px] text-[#6e6c80]">
