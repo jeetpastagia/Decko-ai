@@ -15,6 +15,8 @@ import { Library } from "@/components/library/Library";
 import { SearchBox } from "@/components/search/SearchBox";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
 import { UserCount } from "@/components/stats/UserCount";
+import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
+import { setPendingAttachments } from "@/features/attachments/handoff";
 
 /** Navigation entry that is not built yet: visibly disabled, never a dead click. */
 function SoonItem({ icon, label }: { icon: React.ReactNode; label: string }) {
@@ -50,7 +52,12 @@ export default function Home() {
     window.history.replaceState(null, "", "/");
   }, []);
 
-  const openCreate = (topic = prompt) => router.push(topic.trim() ? `/create?topic=${encodeURIComponent(topic.trim().slice(0, 1000))}` : "/create");
+  const tray = useAttachments();
+  const openCreate = (topic = prompt) => {
+    // Attached files ride along to the create page (client-side navigation keeps them in memory).
+    setPendingAttachments(tray.items);
+    router.push(topic.trim() ? `/create?topic=${encodeURIComponent(topic.trim().slice(0, 1000))}` : "/create");
+  };
 
   return (
     <main className="app-shell">
@@ -109,11 +116,12 @@ export default function Home() {
           )}
           <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div><h1>Good ideas look good <span>here.</span></h1><p>What will you bring to life today?</p><UserCount /></div><div className="welcome-sparkle"><Sparkles size={26} /></div></section>
 
-          <section className="create-card">
+          <section className="create-card" {...tray.dropProps}>
             <div className="create-card-top"><div className="create-icon"><WandSparkles size={18} /></div><div><h2>Start with an idea</h2><p>One thought is all it takes to get started.</p></div><span className="ai-pill"><span /> AI POWERED</span></div>
             <label htmlFor="prompt-main" className="sr-only">Presentation topic</label>
-            <textarea id="prompt-main" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Create a presentation explaining how AI is changing education..." rows={3} maxLength={500} />
-            <div className="prompt-bottom"><div className="prompt-hints"><span><FileText size={14} /> Topic or idea</span><span className="hint-divider">·</span><span>Next: refine audience, tone and outline</span></div><button className="generate-button" onClick={() => openCreate()}><Sparkles size={16} /> Create presentation <ArrowRight size={15} /></button></div>
+            <textarea id="prompt-main" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Create a presentation explaining how AI is changing education... or attach a PDF, notes or photos and say what to make" rows={3} maxLength={500} />
+            <AttachmentChips tray={tray} />
+            <div className="prompt-bottom"><div className="prompt-hints"><AttachButton tray={tray} /><span>PDF, Word, photos… · Next: refine audience, tone and outline</span></div><button className="generate-button" disabled={tray.busy} onClick={() => openCreate()}><Sparkles size={16} /> Create presentation <ArrowRight size={15} /></button></div>
           </section>
 
           <section className="quick-options">

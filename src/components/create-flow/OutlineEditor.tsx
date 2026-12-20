@@ -70,6 +70,8 @@ export function cleanOutline(outline: Outline): Outline {
       purpose: s.purpose,
       keyPoints: s.keyPoints.map((p) => p.trim()).filter(Boolean),
       ...(s.kind ? { kind: s.kind } : {})
-    }))
+    })),
+    // Facts from attached files travel on to the slide writer.
+    ...(outline.brief ? { brief: outline.brief } : {})
   };
 }

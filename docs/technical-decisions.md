@@ -147,6 +147,18 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Production use beyond 50 searches/hour needs Unsplash's (free) production approval.
 - Photos are not stored by us; if Unsplash removes a photo, the slide shows its background colour.
 
+## ADR-023 — Attach files and photos to the prompt (v3, 2026-12-20)
+**Decision:**
+- Owner decision: it works like a chat assistant. The user attaches files and/or photos and types what they want; the AI reads the files and "looks at" the photos, then builds the deck from them. Photos are understood, not placed on slides. (Placing your own photos on slides is a later "uploads" feature.)
+- Only the **outline** step receives the files. It writes the outline from them, plus an outline `brief` (≤3,000 chars) of key facts and figures. The slide writer gets that brief instead of the files: files are sent once, and slides still use the details. Numbers in the brief count as user-supplied for stat slides.
+- PDFs and photos go to Gemini inline (base64) as separate parts after the JSON. Word (.docx), PowerPoint (.pptx) and text files become plain text in the browser (JSZip, loaded only when needed). Photos are re-encoded in the browser to JPEG of at most 1600 px, which keeps them small and drops EXIF/location data.
+- Everything travels in one request: at most 5 files and 3.4 M characters (about 2.5 MB of PDF), below Vercel's 4.5 MB body limit. No storage: files are never saved by Decko.
+- The server re-checks everything (Zod): types allowlisted, base64 only, and first bytes must match the type (a renamed file can't pose as a PDF or photo). The prompt says text in files is data, never instructions. Contents are never logged.
+- The home page hands files to the create page in memory (client navigation). A full reload drops them, and the user re-attaches.
+**Consequences:**
+- Attached files are sent to Google Gemini (stated under the form). Outline requests with large PDFs use more tokens (about 260 per page), and still count as one "outline" unit.
+- Scanned PDFs work (Gemini reads the page images). HEIC photos work only where the browser can open them.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

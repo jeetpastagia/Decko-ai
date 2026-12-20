@@ -7,6 +7,7 @@ import { directMotion } from "@/features/motion/director";
 import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { AIOutline, AISlide, AISlides, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
+import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
@@ -93,7 +94,7 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
   return parsed.data;
 }
 
-export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number): Promise<Outline> {
+export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = []): Promise<Outline> {
   const range = outlineRange(request);
   const raw = await callValidated(
     provider,
@@ -108,9 +109,11 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         slideCountRange: range,
         detail: request.detail,
         endWithThankYouSlide: request.thankYouSlide,
-        ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {})
+        ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {}),
+        ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {})
       },
-      timeoutMs
+      timeoutMs,
+      ...(attachments.length ? { attachments } : {})
     },
     AIOutline,
     // The model is held to the range by the response schema itself.
@@ -122,7 +125,9 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
     keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 200)).filter((p): p is string => Boolean(p)).slice(0, 6),
     ...(request.thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
   }));
-  const outline = Outline.safeParse({ title: clip(raw.title, 120) ?? request.topic.slice(0, 120), slides });
+  // The brief only matters when files were attached; otherwise it would just repeat the outline.
+  const brief = attachments.length ? clip(raw.brief, 3000) : undefined;
+  const outline = Outline.safeParse({ title: clip(raw.title, 120) ?? request.topic.slice(0, 120), slides, ...(brief ? { brief } : {}) });
   if (!outline.success) throw new AIError("AI_BAD_RESPONSE", "The AI produced an incomplete outline. Please try again.", true);
   return outline.data;
 }
@@ -155,6 +160,7 @@ export async function generateDeck(
             deckTitle: outline.title,
             // Whole story for context; only `writeSlides` are written in this call.
             storyline: outline.slides.map((s, i) => `${i + 1}. ${s.title}`),
+            ...(outline.brief ? { sourceBrief: outline.brief } : {}),
             writeSlides: positions.map((i) => ({
               slideNumber: i + 1,
               isFirstSlide: i === 0,
@@ -174,7 +180,7 @@ export async function generateDeck(
   );
 
   // Text the user wrote or approved: the only place a big-number stat may come from.
-  const sourceText = [request.topic, outline.title, ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])].join("\n");
+  const sourceText = [request.topic, outline.title, outline.brief ?? "", ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])].join("\n");
 
   // Slides map to positions by order. A missing slide falls back to the approved outline.
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>

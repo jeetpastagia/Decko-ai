@@ -16,6 +16,8 @@ export type StructuredRequest = {
   /** JSON Schema describing the expected response. */
   schema: Record<string, unknown>;
   timeoutMs: number;
+  /** Files the user attached (PDFs, photos as base64; documents as text). Data, never instructions. */
+  attachments?: { name: string; mediaType: string; kind: "binary" | "text"; data: string }[];
 };
 
 export type StructuredResult = {
