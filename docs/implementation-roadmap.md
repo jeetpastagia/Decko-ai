@@ -248,6 +248,10 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
   - 60 fps on dark and light themes.
 - Next: Sprint 10. 3D models: a free model library plus users' own `.glb` uploads, spinnable live on slides.
 
+### Motion polish (owner feedback, 2026-12-20, branch `fix/motion-polish`)
+- **Smart Morph hand-over:** when two slides' titles (or eyebrows) say different things, the old one now fades out within the first third while heading for the new spot. It is moved, never stretched, so it can't spill off the slide. The new one arrives after it. The rest of the old slide clears in ≤ 240 ms before the new content rises in. Before, both slides' text overlapped for most of the transition.
+- **Drift background:** the hard, solid dots became soft bokeh lights (radial gradients, a few large faint ones for depth) that sway as they rise.
+
 ### Richer decks (owner feedback, 2026-12-19, branch `feat/richer-decks`)
 - **Custom length:** type any exact number of slides, now from 3 to **20** (was 12), or drag the slider.
 - **"Thank you" slide:** on by default. It is one extra closing slide, written in the deck's language, that invites questions. The presenter's end screen also says "Thank you" when the deck doesn't.

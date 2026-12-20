@@ -110,20 +110,30 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
             a.style.visibility = "hidden";
             animate(b, [{ transform: flipFrom(ra, rb, isText, ratio), transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }]);
           } else {
-            // Different text or style: both travel the same path while the old one dissolves into the new.
-            animate(a, [{ transform: "none", transformOrigin: "0 0", opacity: 1 }, { transform: flipFrom(rb, ra, isText, ratio ? 1 / ratio : undefined), transformOrigin: "0 0", opacity: 0 }], { duration: d * 0.85 });
-            animate(b, [{ transform: flipFrom(ra, rb, isText, ratio), transformOrigin: "0 0", opacity: 0 }, { opacity: 0.35, offset: 0.3 }, { transform: "none", transformOrigin: "0 0", opacity: 1 }]);
+            // Different text or style: a hand-over, not a double exposure. The old one heads towards the
+            // new place and is gone within the first third (moved only, never stretched, so it can't spill
+            // off the slide); the new one arrives along the same path, appearing once the old has faded.
+            const dx = rb.left - ra.left;
+            const dy = rb.top - ra.top;
+            animate(a, [{ transform: "none", opacity: 1 }, { transform: `translate(${dx * 0.35}px, ${dy * 0.35}px)`, opacity: 0 }], { duration: d * 0.35, easing: "ease-in" });
+            animate(b, [
+              { transform: flipFrom(ra, rb, isText, ratio), transformOrigin: "0 0", opacity: 0 },
+              { opacity: 0, offset: 0.3 },
+              { transform: "none", transformOrigin: "0 0", opacity: 1 }
+            ]);
           }
         }
-        // Everything else cross-fades: old content out quickly, new content in a little later.
+        // Everything else hands over: old content clears quickly, then the new content rises in,
+        // so the two slides' text never sits on top of each other.
         const pairedFrom = new Set(pairs.map((p) => p.from));
+        const clear = Math.min(d * 0.25, 240);
         for (const el of leave.querySelectorAll<HTMLElement>("[data-element-id]")) {
           if (pairedFrom.has(el.dataset.elementId ?? "")) continue;
-          animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: d * 0.5, easing: "ease-out" });
+          animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: clear, easing: "ease-in" });
         }
         for (const el of enter.querySelectorAll<HTMLElement>("[data-element-id]")) {
           if (paired.has(el.dataset.elementId ?? "")) continue;
-          animate(el, [{ opacity: 0, transform: "translateY(1.2cqw)" }, { opacity: 1, transform: "none" }], { delay: d * 0.25, duration: d * 0.75 });
+          animate(el, [{ opacity: 0, transform: "translateY(1.2cqw)" }, { opacity: 1, transform: "none" }], { delay: clear * 0.9, duration: Math.max(200, d - clear * 0.9), easing: "cubic-bezier(.2,.7,.2,1)" });
         }
         break;
       }
