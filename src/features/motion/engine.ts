@@ -6,10 +6,18 @@
  *  - Smart Morph pairs: elements that glide from one slide into the next.
  * Only transform and opacity are animated, so motion stays smooth on older laptops.
  */
-import type { MotionStyle, PresentationDocument, Slide, SlideElement, SlideTransition } from "@/slide-engine/schema";
+import type { MotionStyle, PresentationDocument, Slide, SlideElement, SlideTransition, WorldKind } from "@/slide-engine/schema";
 
 export const DEFAULT_STYLE: MotionStyle = "smooth";
 export const deckStyle = (doc: Pick<PresentationDocument, "motion">): MotionStyle => doc.motion?.style ?? DEFAULT_STYLE;
+export const deckWorld = (doc: Pick<PresentationDocument, "motion">): WorldKind => doc.motion?.world ?? "off";
+
+/**
+ * Whether the presenter flies through the 3D world (Sprint 9). Never with motion
+ * off or "reduce motion": those viewers get the normal calm transitions.
+ */
+export const worldActive = (doc: Pick<PresentationDocument, "motion">, tier: MotionTier): boolean =>
+  deckWorld(doc) !== "off" && deckStyle(doc) !== "off" && tier !== "reduced";
 
 // --- Builds -------------------------------------------------------------------
 

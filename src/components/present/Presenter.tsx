@@ -1,13 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Maximize, Minimize, NotebookText, X } from "lucide-react";
 import { getTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { keyToAction, startIndexFromSearch } from "@/features/present/state";
-import { browserMotionTier, stepsPerSlide } from "@/features/motion/engine";
+import { browserMotionTier, stepsPerSlide, worldActive } from "@/features/motion/engine";
 import { MotionStage } from "./MotionStage";
 import { usePresentation } from "./usePresentation";
+import type { WorldStageProps } from "./WorldStage";
+
+/** Flat stage used while the 3D code downloads, or if it can't load. */
+function FlatStage({ deck, theme, index, step, tier, label, endContent }: WorldStageProps) {
+  return <MotionStage deck={deck} theme={theme} index={index} step={step} tier={tier} label={label} endScreen={<div className="grid aspect-video place-items-center bg-black text-center text-white">{endContent}</div>} />;
+}
+/** 3D world mode (Sprint 9): Three.js only downloads for decks that use it. */
+const WorldStage = lazy(() => import("./WorldStage").catch(() => ({ default: FlatStage })));
 
 const IDLE_MS = 2500;
 const controlBtn = "grid h-9 w-9 place-items-center rounded-full border-0 bg-white/10 text-white hover:bg-white/25";
@@ -82,6 +90,14 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
 
   const ended = state.index >= total;
   const builds = ended ? 0 : steps[state.index];
+  const endContent: ReactNode = (
+    <div>
+      {!endsWithThanks && <p className="m-0 mb-3 text-[clamp(32px,6vw,84px)] font-extrabold tracking-tight">Thank you</p>}
+      <p className="m-0 text-[clamp(16px,2vw,28px)] opacity-80">End of presentation</p>
+      <p className="m-0 mt-2 text-[13px] opacity-60">Click or press Esc to exit</p>
+    </div>
+  );
+  const stageProps: WorldStageProps = { deck, theme, index: state.index, step: state.step, tier, label: (i) => `Slide ${i + 1} of ${total}`, endContent };
 
   return (
     <div
@@ -106,23 +122,13 @@ export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloud
       style={{ cursor: idle ? "none" : "default" }}
     >
       <div style={{ width: "min(100vw, calc(100vh * 16 / 9))" }}>
-        <MotionStage
-          deck={deck}
-          theme={theme}
-          index={state.index}
-          step={state.step}
-          tier={tier}
-          label={(i) => `Slide ${i + 1} of ${total}`}
-          endScreen={
-            <div className="grid aspect-video place-items-center bg-black text-center text-white/70">
-              <div>
-                {!endsWithThanks && <p className="m-0 mb-3 text-[clamp(32px,6vw,84px)] font-extrabold tracking-tight text-white">Thank you</p>}
-                <p className="m-0 text-[clamp(16px,2vw,28px)]">End of presentation</p>
-                <p className="m-0 mt-2 text-[13px] text-white/45">Click or press Esc to exit</p>
-              </div>
-            </div>
-          }
-        />
+        {worldActive(deck, tier) ? (
+          <Suspense fallback={<FlatStage {...stageProps} />}>
+            <WorldStage {...stageProps} />
+          </Suspense>
+        ) : (
+          <FlatStage {...stageProps} />
+        )}
       </div>
 
       {state.black && <div aria-label="Screen paused (press B to resume)" role="status" className="fixed inset-0 bg-black" />}

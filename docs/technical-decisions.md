@@ -159,6 +159,19 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Attached files are sent to Google Gemini (stated under the form). Outline requests with large PDFs use more tokens (about 260 per page), and still count as one "outline" unit.
 - Scanned PDFs work (Gemini reads the page images). HEIC photos work only where the browser can open them.
 
+## ADR-024 — 3D world mode (v2, Sprint 9, 2026-12-20)
+**Decision:**
+- `DeckMotion.world` (optional): `off` / `path` (winding gallery walk) / `orbit` (rising ring, slides face outwards) / `space` (deep flight forward). Missing = off, so existing decks are unchanged. Set by the Motion tab (`set_world` operation) or by the AI motion plan (`world` field; the request sends `currentWorld`).
+- **Hybrid renderer:** slides are real DOM placed in 3D with Three.js's CSS3DRenderer (text, photos and links stay real; no rasterising slides to textures). A WebGL `Points` particle field in the theme's accent colours sits behind them, with fog. WebGL is optional: if it fails, the slides still fly.
+- **Sharp at rest:** the camera's rest distance is computed so a slide fills exactly the same letterboxed 16:9 box as the flat presenter. When the camera lands, the normal flat `SlideRenderer` shows on top (builds work as before); while flying it is hidden. The swap is invisible.
+- **Flights:** pure maths in `features/motion/world.ts`. The camera is "target + orientation + distance". Target is lerped, orientation slerped, and distance bulges mid-way (`lift`, more for far jumps and bolder styles) so the audience sees the world. Ease in-out cubic. A second key press re-aims from wherever the camera is. Subtle 1.0 s, Smooth 1.4 s, Cinematic 1.9 s; ×0.8 on the "lite" tier; longer for multi-slide jumps (capped).
+- **End of deck:** the camera pulls back to an overview of every slide, with the closing words above.
+- **Performance:** Three.js is lazy-loaded (`React.lazy`) only for decks with a world. If loading fails, the flat stage is used. Slides more than 4 away from where the camera is or is going aren't drawn. Only the particle field animates at rest (full tier only); the CSS3D layer re-renders only while flying. Measured 60 fps (worst frame 17 ms) at 1600×900.
+- **Fallbacks:** reduced motion or motion "Off" → the normal flat stage with its calm transitions. Per-slide transitions are kept and used whenever the world isn't. Living backgrounds aren't drawn in the world (it has its own particles). Exports stay static; the speaker view stays flat.
+**Consequences:**
+- New dependency: `three` (+ `@types/three`), only in the lazily loaded presenter chunk.
+- jsdom can't run WebGL/CSS3D, so the maths is unit-tested and the stage is checked with Playwright.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

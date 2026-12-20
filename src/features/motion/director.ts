@@ -81,7 +81,12 @@ export function directSlide(slide: Slide, style: MotionStyle): Slide {
 export function directMotion(doc: PresentationDocument, style: MotionStyle): PresentationDocument {
   return {
     ...doc,
-    motion: { style, plannedBy: "director", ...(doc.motion?.ambient ? { ambient: doc.motion.ambient } : {}) },
+    motion: {
+      style,
+      plannedBy: "director",
+      ...(doc.motion?.ambient ? { ambient: doc.motion.ambient } : {}),
+      ...(doc.motion?.world ? { world: doc.motion.world } : {})
+    },
     slides: doc.slides.map((slide) => {
       const copy = directSlide(slide, style);
       delete copy.transition;

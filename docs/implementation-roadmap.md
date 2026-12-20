@@ -26,7 +26,7 @@ Only v2's direction is fixed; later versions can be reordered. Rough total: 13�
 - Templates (fills the "Soon" Templates button), Recent, Help & feedback.
 - Fixes from first real users.
 
-### v2 — "Motion" (in progress — Sprints 7–8 done, Sprint 9 3D world next)
+### v2 — "Motion" (in progress — Sprints 7–9 done, Sprint 10 3D models next)
 Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**. The user asks for "dynamic / cinematic / 3D" and the AI writes a *motion plan* for the whole deck (typed in the schema, like everything else).
 - **First: cinematic transitions** — "Smart Morph" (elements glide/transform between slides), builds ordered to match the speaker notes, living animated themes. Smooth 60 fps (transform/opacity only). ~2 sprints.
 - Then: 3D world mode (camera flights between slides) → interactive 3D objects / 3D charts.
@@ -228,6 +228,20 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
   - 217 unit tests and 14 Playwright E2E tests pass.
   - Real Gemini plan on a 9-slide deck: sensible choices (zoom on the opening and closing; each two-column slide builds left then right, line by line).
   - **60 fps** at 1080p with Aurora, Glow and Drift, including during transitions (worst frame 17 ms). Reduced motion runs 0 ambient animations.
+
+## Sprint 9 (v2 Motion) — ✅ done (2026-12-20), branch `feat/3d-world`
+- **3D world mode** (Motion tab → "3D world", or ask the AI "fly through it in 3D"). While presenting, slides float in a 3D space and the camera flies from one to the next. At the end it pulls back to show the whole deck under the closing words.
+  - Worlds: **Path** (a winding gallery walk), **Orbit** (slides circle a centre), **Deep space** (fly forward through space).
+  - Soft floating lights in the theme's colours, with depth fog. The world is a deeper shade of the theme, so slide edges stay clear.
+  - When the camera lands, the normal flat slide takes over: text stays sharp, builds and links work as before.
+- **Devices:** Three.js only downloads for decks with a world turned on. Older laptops get shorter flights and fewer lights. "Reduce motion" and motion "Off" keep the normal flat slides. If WebGL is missing, slides still fly without the lights.
+- **AI:** the motion plan can switch the world on or off (`world`; it keeps the current world unless asked).
+- Exports and the speaker view stay flat.
+- **Checks:**
+  - 279 unit tests (18 new) and 16 Playwright E2E tests pass.
+  - Real browser: **60 fps** with the worst frame at 17 ms during flights in all three worlds, on dark and light themes. No console errors.
+  - Phone landscape works with no sideways scrolling; reduce motion → no 3D.
+- Next: Sprint 10. 3D models: a free model library plus users' own `.glb` uploads, spinnable live on slides.
 
 ### Richer decks (owner feedback, 2026-12-19, branch `feat/richer-decks`)
 - **Custom length:** type any exact number of slides, now from 3 to **20** (was 12), or drag the slider.

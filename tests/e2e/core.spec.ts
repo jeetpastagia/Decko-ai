@@ -276,6 +276,36 @@ test("motion AI: ask in words, living background, builds follow notes", async ({
   expect(errors).toEqual([]);
 });
 
+test("3D world: pick it in the Motion tab, the camera flies between slides, reduced motion stays flat", async ({ page, browser }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.getByRole("tab", { name: "Motion" }).click();
+  await page.getByRole("radiogroup", { name: "3D world" }).getByRole("radio", { name: /Orbit/ }).click();
+  await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
+
+  await page.goto("/present?slide=1");
+  await expect(page.locator("[data-world=orbit]")).toBeAttached();
+  await expect(page.locator("[data-world] canvas")).toBeAttached(); // particle field
+  await expect(page.getByRole("group", { name: /Slide 1 of/ })).toBeVisible(); // the flat slide sits on top at rest
+  await page.keyboard.press("PageDown");
+  // While flying the flat slide is hidden; it comes back once the camera lands on slide 2.
+  await expect(page.getByRole("status").filter({ hasText: "Slide 2 of" })).toBeAttached();
+  await expect(page.getByRole("group", { name: /Slide 2 of/ })).toBeVisible({ timeout: 5000 });
+  await page.keyboard.press("End");
+  await expect(page.getByRole("group", { name: /Slide (\d+) of \1$/ })).toBeVisible({ timeout: 6000 }); // the last slide
+  expect(errors).toEqual([]);
+
+  const deck = (await page.evaluate((k) => localStorage.getItem(k), DECK_KEY)) ?? "";
+  const calm = await browser.newContext({ reducedMotion: "reduce" });
+  const calmPage = await calm.newPage();
+  await calmPage.goto("/");
+  await calmPage.evaluate(([key, d]) => localStorage.setItem(key, d), [DECK_KEY, deck]);
+  await calmPage.goto("/present?slide=1");
+  await expect(calmPage.getByRole("group", { name: /Slide 1 of/ })).toBeVisible();
+  await expect(calmPage.locator("[data-world]")).toHaveCount(0);
+  await calm.close();
+});
+
 test("phone: menu drawer, full-width search, no sideways scrolling, swipe in present", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();

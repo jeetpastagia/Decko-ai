@@ -39,11 +39,13 @@ function defaultResponder(input: StructuredRequest): unknown {
     };
   }
   if (input.task === "motion_plan") {
-    const m = input.user as { slides: { elements: { ref: string; kind: string; side: string; lines?: number }[] }[] };
+    const m = input.user as { instruction?: string; currentWorld?: string; slides: { elements: { ref: string; kind: string; side: string; lines?: number }[] }[] };
+    const world = /\b3d\b|world|fly/i.test(m.instruction ?? "") ? "orbit" : (m.currentWorld ?? "off");
     return {
-      summary: "Cinematic style with an aurora background; lists build point by point (mock provider).",
+      summary: `Cinematic style with an aurora background${world !== "off" ? " in a 3D world" : ""}; lists build point by point (mock provider).`,
       style: "cinematic",
       ambient: "aurora",
+      world,
       slides: m.slides.map((slide, i) => ({
         slide: i + 1,
         transition: i === 0 ? "zoom" : "auto",
