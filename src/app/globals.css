@@ -58,3 +58,11 @@
 @keyframes decko-aurora-b{from{transform:translate(0,0) scale(1.1)}to{transform:translate(-16%,-8%) scale(.92)}}
 @keyframes decko-glow{from{transform:scale(.94);opacity:.55}to{transform:scale(1.08);opacity:1}}
 @keyframes decko-drift{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:.8}100%{transform:translateY(-62cqw);opacity:0}}
+
+/* Attachments in the prompt box (ADR-023) */
+.attach-button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e1ee;border-radius:10px;background:#fff;color:#4a4860;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}.attach-button:hover:not(:disabled){border-color:#cfc4ff;color:#6246dc}.attach-button:disabled{opacity:.5;cursor:default}
+.attachment-chips{margin-top:10px}.attachment-chips ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.attachment-chip{display:flex;align-items:center;gap:8px;max-width:260px;padding:5px 6px 5px 5px;border:1px solid #ebe6fb;border-radius:10px;background:#faf8ff}.attachment-chip img,.attachment-chip .chip-icon{width:30px;height:30px;flex:none;border-radius:7px;object-fit:cover}.attachment-chip .chip-icon{display:grid;place-items:center;background:#efeaff;color:#6246dc}.attachment-chip .chip-icon.pdf{background:#fdecef;color:#c0264b}
+.attachment-chip .chip-text{display:flex;min-width:0;flex-direction:column;line-height:1.2}.attachment-chip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#2a2640}.attachment-chip small{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#8a88a0}
+.attachment-chip button{display:grid;place-items:center;width:22px;height:22px;flex:none;border:0;border-radius:6px;background:transparent;color:#8a88a0;cursor:pointer}.attachment-chip button:hover{background:#f0ecff;color:#a3123a}
+.attachment-error{margin:6px 0 0;font-size:12px;color:#a3123a}

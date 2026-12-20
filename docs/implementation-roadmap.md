@@ -250,6 +250,11 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 - **Setup:** `UNSPLASH_ACCESS_KEY` in `.env.local` and Vercel (Access Key, not the secret). The free tier allows 50 searches an hour; apply for production on Unsplash (free) before launch traffic.
 - **Checks:** 20 new unit tests. Live Unsplash search; editor add/change photo and photo layout; the PPTX contains 2 embedded JPEGs and the credits; the print view loads photos. A real Gemini 7-slide volcano deck got 1 photo slide, with its text at a readable size.
 
+### Attach files and photos (v3, 2026-12-20, branch `feat/attachments`, ADR-023)
+- **📎 Attach** in the home page's "Start with an idea" box and on the create page, plus drag-and-drop and pasting a screenshot (Ctrl+V). PDF, Word, PowerPoint, text/Markdown/CSV and photos: up to 5 files, about 3 MB in total.
+- Type what you want ("summarise this report for my team in 8 slides"), or leave the box empty to present the files' main content. The AI builds the outline from the files and reads photos (whiteboards, charts, handwritten notes). Key facts are passed on to the slide writer.
+- **Check, real Gemini:** a PDF report plus a whiteboard photo → an 8-slide outline using every fact from both (₹4.8 crore, +31%, 19,400 loaves, Surat, Annapurna food bank, loyalty card, Sunday classes, 2 bakers). 11 new unit tests.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

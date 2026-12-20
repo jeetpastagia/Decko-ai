@@ -1,6 +1,7 @@
 /** Contracts shared by the create flow (browser) and generation API (server). */
 import { z } from "zod";
 import { LayoutId } from "@/slide-engine/layouts";
+import { Attachments } from "@/features/attachments/schema";
 
 export const MIN_SLIDES = 3;
 export const MAX_SLIDES = 20;
@@ -70,11 +71,21 @@ export type OutlineSlide = z.infer<typeof OutlineSlide>;
 
 export const Outline = z.object({
   title: z.string().trim().min(1).max(120),
-  slides: z.array(OutlineSlide).min(MIN_SLIDES).max(MAX_OUTLINE_SLIDES)
+  slides: z.array(OutlineSlide).min(MIN_SLIDES).max(MAX_OUTLINE_SLIDES),
+  /**
+   * Key facts, figures and terms taken from the user's attached files (ADR-023),
+   * written by the outline step and given to the slide writer, so slides can use
+   * the files' details without sending the files twice.
+   */
+  brief: z.string().trim().max(3000).optional()
 });
 export type Outline = z.infer<typeof Outline>;
 
 export const SlidesRequest = z.object({ request: GenerationRequest, outline: Outline });
+
+/** Outline step: the usual request plus optional attached files. */
+export const OutlineRequest = GenerationRequest.extend({ attachments: Attachments.optional() });
+export type OutlineRequest = z.infer<typeof OutlineRequest>;
 export type SlidesRequest = z.infer<typeof SlidesRequest>;
 
 /**
@@ -83,6 +94,7 @@ export type SlidesRequest = z.infer<typeof SlidesRequest>;
  */
 export const AIOutline = z.object({
   title: z.string(),
+  brief: z.string().optional(),
   slides: z.array(z.object({ title: z.string(), purpose: z.string().optional(), keyPoints: z.array(z.string()).optional() }))
 });
 

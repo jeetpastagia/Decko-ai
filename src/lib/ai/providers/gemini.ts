@@ -16,6 +16,15 @@ type GeminiResponse = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Attached files as Gemini parts: PDFs/photos inline, document text labelled with its file name. */
+function attachmentParts(input: StructuredRequest) {
+  return (input.attachments ?? []).flatMap((a) =>
+    a.kind === "binary"
+      ? [{ text: `Attached file: ${a.name}` }, { inlineData: { mimeType: a.mediaType, data: a.data } }]
+      : [{ text: `Attached file: ${a.name} (document text below)\n-----\n${a.data}\n-----` }]
+  );
+}
+
 /**
  * Google Gemini adapter using the REST API directly (no SDK dependency).
  * The key is sent in a header, never in the URL, so it cannot leak into logs.
@@ -27,7 +36,7 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
 
     const body = {
       systemInstruction: { parts: [{ text: input.system }] },
-      contents: [{ role: "user", parts: [{ text: JSON.stringify(input.user) }] }],
+      contents: [{ role: "user", parts: [{ text: JSON.stringify(input.user) }, ...attachmentParts(input)] }],
       generationConfig: {
         responseMimeType: "application/json",
         responseJsonSchema: input.schema,

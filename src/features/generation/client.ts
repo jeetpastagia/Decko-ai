@@ -2,6 +2,7 @@
 import type { PresentationDocument, Slide } from "@/slide-engine/schema";
 import type { z } from "zod";
 import type { AIMotionPlan, MotionPlanRequest } from "@/features/motion/ai-plan";
+import type { Attachment } from "@/features/attachments/schema";
 import type { GenerationRequest, Outline, RegenerateSlideRequest as RegenerateSlideRequestSchema } from "./schemas";
 
 export class GenerationClientError extends Error {
@@ -31,8 +32,8 @@ async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promis
   return json as T;
 }
 
-export const requestOutline = (request: GenerationRequest, signal?: AbortSignal) =>
-  post<{ outline: Outline }>("/api/generations/outline", request, signal).then((r) => r.outline);
+export const requestOutline = (request: GenerationRequest, signal?: AbortSignal, attachments: Attachment[] = []) =>
+  post<{ outline: Outline }>("/api/generations/outline", attachments.length ? { ...request, attachments } : request, signal).then((r) => r.outline);
 
 export const requestDeck = (request: GenerationRequest, outline: Outline, signal?: AbortSignal) =>
   post<{ deck: PresentationDocument }>("/api/generations/slides", { request, outline }, signal).then((r) => r.deck);

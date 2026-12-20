@@ -13,8 +13,12 @@ import { useAiUsage } from "@/components/account/UsageMeter";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
+import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
+import { clearPendingAttachments, peekPendingAttachments } from "@/features/attachments/handoff";
 
 type Step = "details" | "outline";
+
+const DEFAULT_FILES_TOPIC = "Make a clear presentation of the main content of the attached files.";
 type Busy = null | "outline" | "slides";
 
 const tones = [
@@ -56,6 +60,9 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     thankYouSlide: true,
     detail: "detailed"
   });
+  // Files attached on the home page arrive here; more can be added below the topic.
+  const tray = useAttachments(peekPendingAttachments);
+  useEffect(() => clearPendingAttachments(), []);
   const [outline, setOutline] = useState<Outline | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<GenerationClientError | null>(null);
@@ -85,11 +92,14 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   }
 
   async function makeOutline() {
-    if (form.topic.trim().length < 3) {
-      setError(new GenerationClientError("Describe your topic in at least 3 characters.", "INVALID_REQUEST", false));
+    // With files attached, the text box is optional: the files are the content.
+    const request = tray.items.length && form.topic.trim().length < 3 ? { ...form, topic: DEFAULT_FILES_TOPIC } : form;
+    if (request.topic.trim().length < 3) {
+      setError(new GenerationClientError("Describe your topic in at least 3 characters, or attach a file.", "INVALID_REQUEST", false));
       return;
     }
-    const result = await run("outline", (signal) => requestOutline(form, signal));
+    if (request !== form) setForm(request);
+    const result = await run("outline", (signal) => requestOutline(request, signal, tray.items));
     if (result) {
       setOutline(result);
       setStep("outline");
@@ -151,8 +161,16 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
             <label className="block">
               <span className={label}>WHAT IS YOUR PRESENTATION ABOUT?</span>
-              <textarea className={`${field} min-h-[110px] resize-y`} value={form.topic} maxLength={1000} autoFocus onChange={(e) => set("topic", e.target.value)} placeholder="e.g. How AI is changing education — benefits, risks and what teachers can do" />
+              <textarea className={`${field} min-h-[110px] resize-y`} value={form.topic} maxLength={1000} autoFocus onChange={(e) => set("topic", e.target.value)} onPaste={tray.dropProps.onPaste}
+                placeholder={tray.items.length ? "What should the presentation do with these files? e.g. Summarise this report for my team in 8 slides" : "e.g. How AI is changing education — benefits, risks and what teachers can do"} />
             </label>
+            <div {...tray.dropProps} className="-mt-3 rounded-lg">
+              <div className="flex flex-wrap items-center gap-2">
+                <AttachButton tray={tray} label="Attach files or photos" />
+                <span className="text-[11px] text-[#8a88a0]">PDF, Word, PowerPoint, text or photos · up to 5 files · drop or paste here</span>
+              </div>
+              <AttachmentChips tray={tray} />
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block"><span className={label}>AUDIENCE</span><input className={field} list="audience-suggestions" value={form.audience} maxLength={100} onChange={(e) => set("audience", e.target.value)} /><datalist id="audience-suggestions">{audienceSuggestions.map((a) => <option key={a} value={a} />)}</datalist></label>
               <label className="block"><span className={label}>TONE</span>
@@ -195,8 +213,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
               </div>
             </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="m-0 flex items-center gap-1.5 text-[11px] text-[#6e6c80]"><ShieldCheck size={14} /> Your topic and outline are sent to Google Gemini to generate content.</p>
-              <button type="submit" disabled={busy !== null} className="generate-button">{busy === "outline" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate outline <ArrowRight size={15} /></button>
+              <p className="m-0 flex items-center gap-1.5 text-[11px] text-[#6e6c80]"><ShieldCheck size={14} /> Your topic{tray.items.length ? ", attached files" : ""} and outline are sent to Google Gemini to generate content.</p>
+              <button type="submit" disabled={busy !== null || tray.busy} className="generate-button">{busy === "outline" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate outline <ArrowRight size={15} /></button>
             </div>
           </form>
         )}
