@@ -7,15 +7,68 @@ import { directMotion } from "@/features/motion/director";
 import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { AIOutline, AISlide, AISlides, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
-import { buildSlide } from "@/slide-engine/layouts";
+import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
-import { PresentationDocument, SCHEMA_VERSION, type Slide } from "@/slide-engine/schema";
+import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
 import { motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
 import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
 import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
+
+/**
+ * Finds stock photos for a few search words (best first). Injected so the
+ * orchestrator stays provider-agnostic and testable; omitted = no photos, and
+ * "photo" slides fall back to a text layout.
+ */
+export type PhotoFinder = (query: string) => Promise<Photo[]>;
+
+/** Text-only fallback for a "photo" slide when no photo was found. */
+const withoutPhoto = (content: SlideContent): { layoutId: LayoutId; content: SlideContent } => ({ layoutId: "bullets", content: { ...content, imageQuery: undefined } });
+
+/**
+ * Picks a photo for every "photo" slide. Searches run in parallel; then each
+ * slide takes its best result not already used on an earlier slide.
+ */
+async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }[], findPhotos?: PhotoFinder): Promise<(Photo | undefined)[]> {
+  const candidates = await Promise.all(
+    planned.map((p) => (p.layoutId === "photo" && p.content.imageQuery && findPhotos ? findPhotos(p.content.imageQuery).catch(() => []) : Promise.resolve([])))
+  );
+  const used = new Set<string>();
+  return candidates.map((list) => {
+    const photo = list.find((c) => !used.has(c.id)) ?? list[0];
+    if (photo) used.add(photo.id);
+    return photo;
+  });
+}
+
+/**
+ * Models often skip the photo layout, so code makes sure a deck gets some:
+ * about one content slide in four (at least one from 4 slides up). The model's
+ * own photo slides count first; then plain bullet slides with search words and
+ * at most 4 points (so nothing is cut) are converted, never two photos in a row.
+ */
+export function choosePhotoSlides<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[]): T[] {
+  const total = planned.length;
+  const content = Math.max(0, total - 2);
+  const target = total >= 4 ? Math.max(1, Math.round(content / 4)) : 0;
+  const out = [...planned];
+  const isPhoto = (i: number) => out[i]?.layoutId === "photo";
+  let count = out.filter((p) => p.layoutId === "photo").length;
+  // Spread picks out: walk the middle slides in an order that starts near the middle.
+  const order = Array.from({ length: content }, (_, k) => k + 1).sort((a, b) => Math.abs(a - total / 2) - Math.abs(b - total / 2));
+  for (const i of order) {
+    if (count >= target) break;
+    const p = out[i];
+    const ok = p.layoutId === "bullets" && p.content.imageQuery && (p.content.bullets?.length ?? 0) >= 2 && (p.content.bullets?.length ?? 0) <= 4;
+    if (ok && !isPhoto(i - 1) && !isPhoto(i + 1)) {
+      out[i] = { ...p, layoutId: "photo" };
+      count++;
+    }
+  }
+  return out;
+}
 
 /** Slides written per model call; batches run in parallel to cut waiting time. */
 export const SLIDES_PER_BATCH = 4;
@@ -78,7 +131,8 @@ export async function generateDeck(
   provider: DeckoAIProvider,
   request: GenerationRequest,
   outline: Outline,
-  timeoutMs: number
+  timeoutMs: number,
+  findPhotos?: PhotoFinder
 ): Promise<PresentationDocument> {
   const indexes = outline.slides.map((_, i) => i);
   const batches: number[][] = [];
@@ -123,18 +177,22 @@ export async function generateDeck(
   const sourceText = [request.topic, outline.title, ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])].join("\n");
 
   // Slides map to positions by order. A missing slide falls back to the approved outline.
-  const slides = results.flatMap(({ positions, slides: aiSlides }) =>
+  const planned = results.flatMap(({ positions, slides: aiSlides }) =>
     positions.map((index, i) => {
       const plan = outline.slides[index];
       const raw = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       const fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
-      return buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), {
-        speakerNotes: clip(raw.speakerNotes, 2000) ?? "",
-        sources: []
-      });
+      return { ...fitted, speakerNotes: clip(raw.speakerNotes, 2000) ?? "" };
     })
   );
+  const withPhotos = findPhotos ? choosePhotoSlides(planned) : planned;
+  const photos = await pickPhotos(withPhotos, findPhotos);
+  const slides = withPhotos.map((p, i) => {
+    const photo = photos[i];
+    const { layoutId, content } = p.layoutId === "photo" && !photo ? withoutPhoto(p.content) : p;
+    return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: [] }, photo ? { photo } : undefined);
+  });
   for (const slide of slides) slide.id = newId("sl");
 
   const now = new Date().toISOString();
@@ -160,7 +218,7 @@ export async function generateDeck(
  * keeps the original slide ID via the `replace_slide` operation, so unrelated
  * slides and user edits elsewhere are never touched.
  */
-export async function regenerateSlide(provider: DeckoAIProvider, input: RegenerateSlideRequest, timeoutMs: number): Promise<Slide> {
+export async function regenerateSlide(provider: DeckoAIProvider, input: RegenerateSlideRequest, timeoutMs: number, findPhotos?: PhotoFinder): Promise<Slide> {
   const total = input.storyline.length;
   const result = await callValidated(
     provider,
@@ -177,8 +235,19 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
     .filter(Boolean)
     .join("\n");
   const placed = fitPosition(result.slide.layoutId, fitContent(result.slide.content), input.index, total);
-  const fitted = fitLayout(placed.layoutId, placed.content, input.index, sourceText);
-  const slide = buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] });
+  let fitted = fitLayout(placed.layoutId, placed.content, input.index, sourceText);
+  let photo: Photo | undefined;
+  if (fitted.layoutId === "photo") {
+    const query = fitted.content.imageQuery ?? "";
+    // Same words as the photo already on the slide: leave the frame empty here and
+    // the editor keeps the existing photo (replace_slide), saving a search.
+    const keep = input.keepPhoto && query.toLowerCase() === (c.imageQuery ?? "").trim().toLowerCase();
+    if (!keep) {
+      [photo] = await pickPhotos([fitted], findPhotos);
+      if (!photo) fitted = withoutPhoto(fitted.content);
+    }
+  }
+  const slide = buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] }, photo ? { photo } : undefined);
   slide.id = newId("sl");
   return slide;
 }

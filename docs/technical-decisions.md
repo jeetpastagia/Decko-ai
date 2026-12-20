@@ -134,6 +134,19 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Slide text and notes are sent to Gemini when the user asks for a motion plan (stated in the UI).
 - Ambient colours come from the theme accents; very light themes get a subtler effect.
 
+## ADR-022 — Stock photos from Unsplash (v3 start, 2026-12-20)
+**Decision:**
+- Owner decision: free Unsplash photos first. AI-generated images later, as a paid-plan feature (ChatGPT Plus can't be used by a website; the OpenAI/Gemini image APIs are billed per image).
+- `ImageElement.photo` (optional) stores `{ provider: "unsplash", id, url, author, authorUrl, color }`. Zod locks `url` to `https://images.unsplash.com` and `authorUrl` to `https://unsplash.com`, so a deck can never point images at another host. Existing decks are unchanged.
+- New layout `photo`: text on the left 46%, photo filling the right 43%. The model writes `imageQuery` (2–5 English words) for every content slide. `choosePhotoSlides` then guarantees about one photo slide per four content slides: the model's picks first, then bullet slides with 2–4 points, never adjacent. The server searches Unsplash, gives each slide a different photo, and falls back to "bullets" when photos are off or nothing is found. The model never sees or returns URLs.
+- The Access Key is server-only (`UNSPLASH_ACCESS_KEY`). Searches go through `/api/photos/search`, which requires sign-in when accounts are on, has a 60-per-10-minutes burst limit, and is backed by a 1-hour in-memory cache (the free tier allows 50 searches an hour).
+- Unsplash API guidelines: images are hotlinked from their CDN; the photographer and Unsplash are credited (linked, with UTM tags) on the slide, in the picker and in PowerPoint; the download endpoint is called whenever a photo is placed (AI deck, AI rewrite, or picked in the editor).
+- PowerPoint embeds the photo. The CDN crops it to the frame's exact shape (PowerPoint can't "cover"-crop), and the browser downloads it, so CSP `connect-src` allows `https://images.unsplash.com`. PDF waits for photos (10 s cap) before printing.
+**Consequences:**
+- Slide photo search words are sent to Unsplash (not the topic or slide text).
+- Production use beyond 50 searches/hour needs Unsplash's (free) production approval.
+- Photos are not stored by us; if Unsplash removes a photo, the slide shows its background colour.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

@@ -234,13 +234,21 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 - **"Thank you" slide:** on by default. It is one extra closing slide, written in the deck's language, that invites questions. The presenter's end screen also says "Thank you" when the deck doesn't.
 - **Fuller content:** a new "How much detail?" choice, **Detailed** (default) or Concise. Detailed slides have 3–5 complete, specific points, plus richer subtitles and speaker notes. Text now shrinks to fit its box, so longer content never spills off the slide. Checked on a real Gemini deck: no overflow.
 - **Own favicon** (the browser showed a globe before). **Search on Home:** the search icon now works; press "/" or Ctrl+K. It filters your presentations by title, or searches the slide text of a deck saved only in this browser.
-- **Images:** not in this change. A decision on which image source and AI model to use is pending with the owner (see the v3 plan).
+- **Images:** decided 2026-12-20: Unsplash stock photos first (see "Photos" below); AI images later as a paid feature.
 
 ### Better search (owner feedback, 2026-12-19, branch `feat/search-plus`)
 - **Results drop down under the search box** as you type, instead of filtering the list far down the page. Each result shows its first slide, slide count, when it was last edited and the matching line, highlighted. With the box empty, it lists your recent decks. Keys: ↑/↓ choose, Enter opens, Esc closes.
 - **Searches inside slides:** titles, slide text, chart and diagram labels, image descriptions and speaker notes. It ignores capitals and accents. Several words match when they all appear in the deck; title matches rank first.
 - **Opens at the matching slide** (`/editor?id=…&slide=N`). The slide list scrolls to it.
 - **How:** opening the box makes one request to `GET /api/presentations/search-index`. It returns compact text only (signed-in user's decks, same owner filter and RLS as the list), and matching then runs in the browser on every keystroke with no further requests. Shared matcher: `src/features/presentations/search.ts`. No database change.
+
+### Photos from Unsplash (v3 start, 2026-12-20, branch `feat/unsplash-images`, ADR-022)
+- **AI decks get photos:** about one slide in four becomes a "Text and photo" slide, with the text on the left and a full-height photo on the right. The AI writes the search words; the server finds the photo, never repeating one in a deck. When photos are off or nothing matches, the slide stays a normal bullet slide.
+- **Editor:** a new **Add photo** button in the toolbar. Select a photo to **Change photo**, **Remove** it, or edit its description. "Text and photo" is also in the layout menu, and switching to it keeps an existing photo. **Rewrite this slide** keeps the photo when the subject stays the same.
+- **Credits:** "Photo: Name / Unsplash", linked, on the slide, in the picker and in PowerPoint (Unsplash rules).
+- **Exports:** PowerPoint embeds the photos, cropped to the frame. The PDF waits for photos to load.
+- **Setup:** `UNSPLASH_ACCESS_KEY` in `.env.local` and Vercel (Access Key, not the secret). The free tier allows 50 searches an hour; apply for production on Unsplash (free) before launch traffic.
+- **Checks:** 20 new unit tests. Live Unsplash search; editor add/change photo and photo layout; the PPTX contains 2 embedded JPEGs and the credits; the print view loads photos. A real Gemini 7-slide volcano deck got 1 photo slide, with its text at a readable size.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.

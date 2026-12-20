@@ -33,7 +33,8 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     rightHeading: clip(raw.rightHeading, 60),
     rightBullets: clipList(raw.rightBullets, 5, 120),
     stat: clip(raw.stat, 16),
-    attribution: clip(raw.attribution, 120)
+    attribution: clip(raw.attribution, 120),
+    imageQuery: clip(raw.imageQuery, 100)
   };
 }
 
@@ -82,6 +83,11 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
         : { layoutId: "bullets", content: { ...content, stat: undefined, subtitle: undefined, bullets: content.bullets ?? (content.subtitle ? [content.subtitle] : undefined) } };
     case "two-column":
       return content.leftBullets && content.rightBullets ? { layoutId, content } : { layoutId: "bullets", content: { ...content, bullets: content.bullets ?? [...(content.leftBullets ?? []), ...(content.rightBullets ?? [])] } };
+    case "photo":
+      // Needs words to search for and something to say beside the photo.
+      return content.imageQuery && content.bullets?.length
+        ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 4) } }
+        : { layoutId: "bullets", content };
     case "section":
       return { layoutId, content: { ...content, eyebrow: clip(content.eyebrow, 4) ?? String(index + 1).padStart(2, "0") } };
     default:

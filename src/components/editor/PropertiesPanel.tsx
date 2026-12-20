@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, Italic, Loader2, ShieldCheck, Sparkles, Trash2, Underline } from "lucide-react";
-import { shapeKinds, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
-import { layouts, layoutIds, slideToContent, type LayoutId } from "@/slide-engine/layouts";
+import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Loader2, ShieldCheck, Sparkles, Trash2, Underline } from "lucide-react";
+import { shapeKinds, type ImageElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
+import { layouts, layoutIds, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
+import { authorLink, photoSrc } from "@/slide-engine/photos";
+import { PhotoPicker } from "./PhotoPicker";
 import type { Theme } from "@/slide-engine/themes";
 import { fontIds, fonts, type FontId } from "@/slide-engine/fonts";
 import { bulletStyles, isListStyle, listStyleLabels, numberStyles, type ListStyle } from "@/slide-engine/lists";
@@ -217,6 +219,39 @@ function ShapeProperties({ el, slideId, theme, dispatch }: { el: ShapeElement; s
   );
 }
 
+function ImageProperties({ el, slideId, dispatch }: { el: ImageElement; slideId: string; dispatch: (op: Operation) => void }) {
+  const [picking, setPicking] = useState(false);
+  return (
+    <div className="space-y-2">
+      {el.photo ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Unsplash CDN */}
+          <img src={photoSrc(el.photo, 400)} alt="" className="block aspect-[4/3] w-full rounded-md object-cover" style={{ background: el.photo.color ?? "#eee" }} />
+          <p className="m-0 text-[11px] text-[#6e6c80]">
+            Photo by <a href={authorLink(el.photo)} target="_blank" rel="noopener noreferrer" className="text-[#6246dc]">{el.photo.author}</a> on Unsplash
+          </p>
+        </>
+      ) : (
+        <p className="m-0 text-[12px] text-[#6e6c80]">This frame has no photo yet.</p>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setPicking(true)} className="generate-button flex-1 justify-center"><ImageIcon size={14} /> {el.photo ? "Change photo" : "Choose photo"}</button>
+        {el.photo && (
+          <button type="button" onClick={() => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: null })} className="rounded-md border border-[#e4e1ee] bg-white px-2.5 text-[11px] font-semibold">Remove</button>
+        )}
+      </div>
+      <label className="block">
+        <span className={labelCls}>DESCRIPTION (FOR SCREEN READERS)</span>
+        <input className={field} maxLength={500} value={el.altText} onChange={(e) => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: el.photo ?? null, altText: e.target.value })} />
+      </label>
+      {picking && (
+        <PhotoPicker initialQuery={el.altText} onClose={() => setPicking(false)}
+          onPick={(photo, altText) => dispatch({ type: "set_photo", slideId, elementId: el.id, photo, altText })} />
+      )}
+    </div>
+  );
+}
+
 function RegeneratePanel({ slide, slideIndex, allSlides, deckTitle, dispatch, onSelect }: Pick<Props, "slide" | "slideIndex" | "allSlides" | "deckTitle" | "dispatch" | "onSelect">) {
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -238,6 +273,7 @@ function RegeneratePanel({ slide, slideIndex, allSlides, deckTitle, dispatch, on
           storyline: allSlides.map((s) => slideToContent(s).title),
           index: slideIndex,
           current: slideToContent(slide),
+          keepPhoto: Boolean(slidePhoto(slide)),
           instruction
         },
         controller.signal
@@ -278,10 +314,11 @@ export function PropertiesPanel(props: Props) {
     <aside aria-label="Properties" className="h-full overflow-y-auto">
       {selected ? (
         <>
-          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type}>
+          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type}>
             {selected.type === "text" && <TextProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "shape" && <ShapeProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
-            {selected.type !== "text" && selected.type !== "shape" && <p className="m-0 text-[12px] text-[#6e6c80]">Editing for this element type arrives in a later sprint.</p>}
+            {selected.type === "image" && <ImageProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
+            {selected.type !== "text" && selected.type !== "shape" && selected.type !== "image" && <p className="m-0 text-[12px] text-[#6e6c80]">Editing for this element type arrives in a later sprint.</p>}
           </Section>
           <Section title="Position & size">
             <GeometryFields el={selected} slideId={slide.id} dispatch={dispatch} />

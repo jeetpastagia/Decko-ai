@@ -35,7 +35,9 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: "",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
-      GOOGLE_GENERATIVE_AI_API_KEY: ""
+      GOOGLE_GENERATIVE_AI_API_KEY: "",
+      // Tests never call Unsplash: photo slides fall back to text layouts.
+      UNSPLASH_ACCESS_KEY: ""
     }
   }
 });

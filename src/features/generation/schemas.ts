@@ -98,7 +98,8 @@ export const AISlide = z.object({
     rightHeading: z.string().optional(),
     rightBullets: z.array(z.string()).optional(),
     stat: z.string().optional(),
-    attribution: z.string().optional()
+    attribution: z.string().optional(),
+    imageQuery: z.string().optional()
   }),
   speakerNotes: z.string().optional()
 });
@@ -127,9 +128,12 @@ export const RegenerateSlideRequest = z
       rightHeading: z.string().max(60).optional(),
       rightBullets: z.array(z.string().max(120)).max(5).optional(),
       stat: z.string().max(16).optional(),
-      attribution: z.string().max(120).optional()
+      attribution: z.string().max(120).optional(),
+      imageQuery: z.string().max(100).optional()
     }),
-    instruction: z.string().trim().max(300).default("")
+    instruction: z.string().trim().max(300).default(""),
+    /** The slide already shows a photo: keep it (no new search) when the rewrite keeps the same imageQuery. */
+    keepPhoto: z.boolean().default(false)
   })
   .refine((r) => r.index < r.storyline.length, { message: "index must point into storyline", path: ["index"] });
 export type RegenerateSlideRequest = z.infer<typeof RegenerateSlideRequest>;

@@ -17,9 +17,19 @@ export function PrintDeck({ deck, autoPrint, backHref = "/editor" }: { deck: Pre
   useEffect(() => {
     if (!autoPrint) return;
     let cancelled = false;
-    // Wait for web fonts, then one frame for layout, so the PDF never uses fallback fonts.
-    const ready = document.fonts?.ready ?? Promise.resolve();
-    ready.then(() => requestAnimationFrame(() => { if (!cancelled) window.print(); })).catch(() => undefined);
+    // Wait for web fonts and slide photos, then one frame for layout, so the PDF never
+    // uses fallback fonts or blank photo frames. A slow photo gives up after 10 s.
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    const photos = Promise.race([
+      Promise.all(
+        Array.from(document.images).map((img) => {
+          img.loading = "eager"; // off-screen pages would otherwise never load
+          return img.complete ? Promise.resolve() : new Promise<void>((done) => { img.addEventListener("load", () => done(), { once: true }); img.addEventListener("error", () => done(), { once: true }); });
+        })
+      ),
+      new Promise<void>((done) => setTimeout(done, 10_000))
+    ]);
+    Promise.all([fonts, photos]).then(() => requestAnimationFrame(() => { if (!cancelled) window.print(); })).catch(() => undefined);
     return () => { cancelled = true; };
   }, [autoPrint]);
 
