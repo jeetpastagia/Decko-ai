@@ -15,7 +15,8 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   // images.unsplash.com: PowerPoint export downloads slide photos to embed them.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in https://images.unsplash.com",
+  // blob: 3D model files carry their textures inside; the loader reads them as blob: URLs.
+  "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://*.supabase.in https://images.unsplash.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

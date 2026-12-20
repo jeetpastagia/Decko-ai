@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
+import { ModelMode } from "@/slide-engine/renderer/ModelBox";
 import type { Slide } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 
@@ -57,7 +58,7 @@ export function OverflowProbe({ slides, theme, onMeasure }: Props) {
 
   return (
     <div ref={rootRef} aria-hidden inert style={{ position: "fixed", left: -10000, top: 0, width: PROBE_WIDTH, visibility: "hidden", pointerEvents: "none" }}>
-      {slides.map((slide) => <SlideRenderer key={slide.id} slide={slide} theme={theme} />)}
+      <ModelMode mode="off">{slides.map((slide) => <SlideRenderer key={slide.id} slide={slide} theme={theme} />)}</ModelMode>
     </div>
   );
 }

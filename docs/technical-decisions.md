@@ -180,6 +180,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Warp** (`space`): slides down a tunnel. Each change is a short hyperspace jump: the field of view stretches (+30° at Smooth), the camera rolls, and stars become light streaks (their length follows the camera's speed). Stars behind the camera are recycled ahead, so the tunnel never ends. The ending flies on past the last slide and keeps cruising.
 - Flights carry `lift`, `fovPulse`, `roll`, `spin` and an easing (`features/motion/world.ts`). The field of view always returns to 40° at rest, so the flat slide still lines up exactly. Scenery lives in `components/present/world-scenery.ts`; shaders are compiled up front to avoid a first-flight stutter.
 
+## ADR-026 — 3D models on slides (v2 Sprint 10, 2026-12-21)
+**Context:** owner wants 3D models on slides: a free library plus users' own uploads, spinnable live.
+**Decision:**
+- New element `type: "model"` with `source` = `{ kind: "library", model }` (10 ids) or `{ kind: "upload", path, name }`. Upload paths are locked by the schema to `<user id>/<uuid>__<slug>.glb`, so a deck can never point the loader at another place. `autoSpin` (missing = on) and `colorToken` (missing = accent; built-ins only).
+- **Built-in models are made in code** from three.js geometry (`features/models/library.ts`): nothing to host, no licences, and they follow the theme (`modelPalette`).
+- **Uploads:** private Storage bucket `models` (migration 0005): .glb only, 15 MB, policies limit each user to their own folder and 20 files. No public or signed links: the owner's session downloads the bytes. `checkGlb` reads only the header and JSON before upload and again before drawing; it refuses compression we don't ship decoders for (Draco, meshopt, Basis), any external `uri`, and empty files. The loader also refuses any URL that isn't blob:/data:. CSP `connect-src` gains `blob:` for embedded textures.
+- **Drawing** (`features/models/stage.ts`, loaded on demand): `ModelMode` context picks *live* (editor canvas; presented slide, drag to turn), *poster* (default: thumbnails, Library, print, speaker view) or *off* (offscreen measuring). Live views render only while moving and pause off screen. Posters come from one shared offscreen renderer, cached (80). PowerPoint embeds a poster at twice the on-screen size; PDF waits for posters.
+- Account deletion removes the user's model files through the Storage API first (cascades can't reach Storage), and stops if that fails.
+- Not in scope: AI choosing models; sharing uploads between accounts; animated (skinned) uploads play as still poses.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

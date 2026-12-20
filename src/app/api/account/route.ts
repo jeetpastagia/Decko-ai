@@ -4,8 +4,8 @@ import { errorResponse } from "@/lib/api/respond";
 
 /**
  * DELETE /api/account — permanently deletes the signed-in user and everything
- * they own (presentations, versions, usage) via the delete_my_account()
- * database function. Needs no service-role key. Body must confirm the email.
+ * they own: uploaded 3D model files (Storage), then presentations, versions
+ * and usage via the delete_my_account() database function. Needs no service-role key. Body must confirm the email.
  */
 export async function DELETE(request: Request) {
   return withUser(request, async ({ supabase, requestId }) => {
@@ -14,6 +14,22 @@ export async function DELETE(request: Request) {
     const email = data.user?.email?.trim().toLowerCase();
     const typed = typeof body?.confirmEmail === "string" ? body.confirmEmail.trim().toLowerCase() : "";
     if (!email || typed !== email) return errorResponse("CONFIRMATION_MISMATCH", "Type your email address exactly to confirm.", requestId, 400);
+
+    // Uploaded 3D models live in Storage, which database cascades can't reach: remove the
+    // user's own folder first (their session is allowed to, by the storage policies).
+    const uid = data.user?.id;
+    if (uid) {
+      const bucket = supabase.storage.from("models");
+      for (let round = 0; round < 10; round++) {
+        const { data: files, error: listError } = await bucket.list(uid, { limit: 100 });
+        if (listError || !files?.length) break; // no bucket yet (migration 0005 not run) or nothing left
+        const { error: removeError } = await bucket.remove(files.map((f) => `${uid}/${f.name}`));
+        if (removeError) {
+          console.error(`[api] model cleanup failed requestId=${requestId}`);
+          return errorResponse("STORAGE_ERROR", "Couldn't delete your 3D models. Please try again.", requestId, 503);
+        }
+      }
+    }
 
     const { error } = await supabase.rpc("delete_my_account");
     if (error) {

@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
+import { ModelMode } from "@/slide-engine/renderer/ModelBox";
 import type { Theme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { deckStyle, flipFrom, morphPairs, resolveTransition, revealSchedule, type MotionTier, type ResolvedTransition } from "@/features/motion/engine";
@@ -167,7 +168,8 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
   return (
     <div className="relative" style={{ containerType: "inline-size", overflow: "hidden" }}>
       <div ref={enterRef} style={{ position: "relative", zIndex: 1, willChange: shown.from ? "transform, opacity" : undefined }}>
-        {layer(shown.index, shown.step)}
+        {/* The slide on screen shows its 3D models live (drag to turn); the leaving copy uses still pictures. */}
+        <ModelMode mode="live" interactive>{layer(shown.index, shown.step)}</ModelMode>
       </div>
       {shown.from && (
         <div key={shown.id} ref={leaveRef} aria-hidden style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", willChange: "transform, opacity" }}>

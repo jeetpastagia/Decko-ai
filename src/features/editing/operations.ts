@@ -8,8 +8,8 @@
 import { buildSlide, slidePhoto, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
-import { Photo } from "@/slide-engine/schema";
-import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
+import { ModelElement as ModelElementSchema, Photo } from "@/slide-engine/schema";
+import type { AmbientKind, ColorToken, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
@@ -24,6 +24,7 @@ export type Operation =
   | { type: "update_text_style"; slideId: string; elementId: string; style: Partial<TextStyle> }
   | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">> }
   | { type: "set_photo"; slideId: string; elementId: string; photo: Photo | null; altText?: string }
+  | { type: "update_model"; slideId: string; elementId: string; patch: Partial<Pick<ModelElement, "source" | "altText" | "autoSpin" | "colorToken">> }
   | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
   | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
   | { type: "add_element"; slideId: string; element: SlideElement }
@@ -134,6 +135,19 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
           next.assetId = "pending";
         }
         return next;
+      });
+
+    case "update_model":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.type !== "model") throw new OperationError(`Element ${el.id} is not a 3D model`);
+        const next: ModelElement = { ...el, ...op.patch };
+        if (next.autoSpin !== false) delete next.autoSpin; // stored only when off
+        if (next.colorToken === undefined || next.colorToken === "accent") delete next.colorToken;
+        if (typeof next.altText === "string") next.altText = next.altText.slice(0, 500);
+        // Same rules as a saved deck (e.g. uploads only from the storage folder shape).
+        const parsed = ModelElementSchema.safeParse(next);
+        if (!parsed.success) throw new OperationError("That 3D model can't be used");
+        return parsed.data;
       });
 
     case "move_element":
@@ -349,6 +363,11 @@ export function newTextElement(overrides: Partial<TextElement> = {}): TextElemen
 /** An empty photo frame in the middle of the slide; "Change photo" fills it. */
 export function newImageElement(photo?: Photo, altText = ""): ImageElement {
   return { id: newId("el"), type: "image", x: 30, y: 22, width: 40, height: 56, assetId: photo?.id ?? "pending", altText: altText.slice(0, 500), fit: "cover", ...(photo ? { photo } : {}) };
+}
+
+/** A 3D model in the middle-right of the slide, square-ish on screen. */
+export function newModelElement(source: ModelSource, altText = ""): ModelElement {
+  return { id: newId("el"), type: "model", source, x: 52, y: 14, width: 40, height: 72, altText: altText.slice(0, 500) };
 }
 
 export function newShapeElement(shape: ShapeElement["shape"], fillToken: ColorToken = "accent"): ShapeElement {

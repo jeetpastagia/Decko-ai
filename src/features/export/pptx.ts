@@ -8,7 +8,8 @@
  * wide. Element geometry is in % of the slide; font size is in 1/1000 of the
  * slide width, so points = fontSize × 0.96.
  */
-import type { PresentationDocument, ShapeElement, Slide, SlideElement, TextElement } from "@/slide-engine/schema";
+import type { ModelSource, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement } from "@/slide-engine/schema";
+import { modelName, modelPalette, type ModelPalette } from "@/features/models/catalog";
 import { getTheme, type Theme } from "@/slide-engine/themes";
 import { fonts } from "@/slide-engine/fonts";
 import { bulletChars, isListStyle, isNumbered, type ListStyle } from "@/slide-engine/lists";
@@ -57,7 +58,9 @@ export type PlannedLine = Box & { kind: "line"; color: string; width: number; ar
 export type PlannedPlaceholder = Box & { kind: "placeholder"; label: string; color: string };
 /** A photo, pre-cropped by the CDN to the frame's exact shape (PowerPoint can't "cover"-crop). */
 export type PlannedImage = Box & { kind: "image"; url: string; altText: string; credit: { text: string; url: string }; fallback: PlannedPlaceholder };
-export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder | PlannedImage;
+/** A 3D model, exported as a still picture of it (PowerPoint has no live 3D we can rely on). */
+export type PlannedModel = Box & { kind: "model"; source: ModelSource; palette: ModelPalette; px: { width: number; height: number }; altText: string; fallback: PlannedPlaceholder };
+export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder | PlannedImage | PlannedModel;
 
 export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string };
 export type DeckPlan = { title: string; headingFont: string; bodyFont: string; slides: PlannedSlide[] };
@@ -153,6 +156,14 @@ function planElement(el: SlideElement, theme: Theme): PlannedItem {
     }
     case "chart": return { kind: "placeholder", ...box(el), label: `Chart: ${el.title}`, color: hex(theme.colors.muted) };
     case "diagram": return { kind: "placeholder", ...box(el), label: `Diagram (${el.diagramType})`, color: hex(theme.colors.muted) };
+    case "model": {
+      // Twice the on-screen size of a 1600 px slide, so it stays sharp when projected.
+      const long = Math.min(2048, Math.max(400, Math.round(32 * Math.max(el.width, (el.height * 9) / 16))));
+      const aspect = (el.width * 16) / (el.height * 9);
+      const px = aspect >= 1 ? { width: long, height: Math.round(long / aspect) } : { width: Math.round(long * aspect), height: long };
+      const fallback: PlannedPlaceholder = { kind: "placeholder", ...box(el), label: `3D model: ${modelName(el.source)}`, color: hex(theme.colors.muted) };
+      return { kind: "model", ...box(el), source: el.source, palette: modelPalette(theme.colors, el.colorToken), px, altText: el.altText || modelName(el.source), fallback };
+    }
   }
 }
 
@@ -202,6 +213,11 @@ export async function buildPptx(doc: PresentationDocument) {
   // Fetch every photo once, in parallel, before building slides.
   const urls = [...new Set(plan.slides.flatMap((s) => s.items.flatMap((i) => (i.kind === "image" ? [i.url] : []))))];
   const images = new Map(await Promise.all(urls.map(async (u) => [u, await fetchDataUrl(u)] as const)));
+  // 3D models become still pictures, drawn in this browser (three.js loads only if the deck has one).
+  const models = plan.slides.flatMap((s) => s.items.filter((i): i is PlannedModel => i.kind === "model"));
+  const stage = models.length ? await import("@/features/models/stage").catch(() => null) : null;
+  const pictures = new Map<PlannedModel, string | null>();
+  for (const m of models) pictures.set(m, stage ? await stage.posterUrl(m.source, m.palette, m.px.width, m.px.height).catch(() => null) : null);
 
   for (const planned of plan.slides) {
     const slide = pptx.addSlide();
@@ -249,6 +265,11 @@ export async function buildPptx(doc: PresentationDocument) {
           const f = item.fallback;
           slide.addText(f.label, { ...pos, margin: 6, fontSize: 12, color: f.color, align: "center", valign: "middle", line: { color: f.color, width: 1, dashType: "dash" } });
         }
+      } else if (item.kind === "model") {
+        const data = pictures.get(item);
+        const f = item.fallback;
+        if (data) slide.addImage({ ...pos, data, altText: item.altText });
+        else slide.addText(f.label, { ...pos, margin: 6, fontSize: 12, color: f.color, align: "center", valign: "middle", line: { color: f.color, width: 1, dashType: "dash" } });
       } else if (item.kind === "line") {
         slide.addShape("line", { ...pos, line: { color: item.color, width: item.width, endArrowType: item.arrow ? "triangle" : undefined } });
       } else {

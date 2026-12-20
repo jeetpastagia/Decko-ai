@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Color, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from "three";
 import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
+import { ModelMode } from "@/slide-engine/renderer/ModelBox";
 import type { Theme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { deckStyle, deckWorld, type MotionTier } from "@/features/motion/engine";
@@ -296,7 +297,7 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
         {ended ? (
           <div className="aspect-video" />
         ) : (
-          <SlideRenderer slide={deck.slides[shown.index]} theme={theme} label={label(shown.index)} build={{ step: shown.step, style, tier }} />
+          <ModelMode mode="live" interactive><SlideRenderer slide={deck.slides[shown.index]} theme={theme} label={label(shown.index)} build={{ step: shown.step, style, tier }} /></ModelMode>
         )}
       </div>
       {ended && !flying && (

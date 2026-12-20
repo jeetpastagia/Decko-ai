@@ -190,12 +190,40 @@ export const DiagramElement = BaseElement.extend({
   edges: z.array(z.object({ from: id, to: id, label: z.string().max(100).optional() })).max(100)
 });
 
+/** Built-in 3D models (Sprint 10, ADR-026): made in code, coloured by the theme. */
+export const libraryModels = ["globe", "planet", "dna", "atom", "rocket", "gear", "crystal", "bars", "knot", "bulb"] as const;
+export const LibraryModel = z.enum(libraryModels);
+export type LibraryModel = z.infer<typeof LibraryModel>;
+
+/**
+ * An uploaded .glb in the owner's private storage folder: "<user id>/<file id>__<name>.glb".
+ * Locked to that shape so a deck can't point the loader anywhere else.
+ */
+export const MODEL_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}(__[a-z0-9-]{1,60})?\.glb$/;
+
+export const ModelSource = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("library"), model: LibraryModel }),
+  z.object({ kind: z.literal("upload"), path: z.string().max(200).regex(MODEL_PATH), name: z.string().trim().min(1).max(120) })
+]);
+export type ModelSource = z.infer<typeof ModelSource>;
+
+export const ModelElement = BaseElement.extend({
+  type: z.literal("model"),
+  source: ModelSource,
+  altText: z.string().max(500),
+  /** Turns slowly on its own. Omitted = true. */
+  autoSpin: z.boolean().optional(),
+  /** Main colour of a library model. Omitted = accent. Uploads keep their own colours. */
+  colorToken: ColorToken.optional()
+});
+
 export const SlideElement = z.discriminatedUnion("type", [
   TextElement,
   ShapeElement,
   ImageElement,
   ChartElement,
-  DiagramElement
+  DiagramElement,
+  ModelElement
 ]);
 
 export const SourceReference = z.object({
@@ -236,6 +264,7 @@ export type ShapeElement = z.infer<typeof ShapeElement>;
 export type ImageElement = z.infer<typeof ImageElement>;
 export type ChartElement = z.infer<typeof ChartElement>;
 export type DiagramElement = z.infer<typeof DiagramElement>;
+export type ModelElement = z.infer<typeof ModelElement>;
 export type SlideElement = z.infer<typeof SlideElement>;
 export type SourceReference = z.infer<typeof SourceReference>;
 export type Slide = z.infer<typeof Slide>;
