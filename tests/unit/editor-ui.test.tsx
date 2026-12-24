@@ -155,3 +155,54 @@ describe("Editor redesign (v3 Sprint 12)", () => {
     expect(screen.getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).not.toBe(was);
   });
 });
+
+describe("Pro editor tools (v3 Sprint 13)", () => {
+  const canvasEls = () => screen.getAllByRole("button", { name: /^Select / });
+
+  it("shift-click builds a selection, then groups, aligns and ungroups it", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    const [a, b] = canvasEls();
+    fireEvent.focus(a);
+    fireEvent.pointerDown(b, { button: 0, shiftKey: true });
+    expect(screen.getByRole("button", { name: "Delete 2 elements" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Group" }));
+    expect(screen.getByText(/\(a group\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Align left" }));
+    const lefts = canvasEls().slice(0, 2).map((el) => (el as HTMLElement).style.left);
+    expect(lefts[0]).toBe(lefts[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Ungroup" }));
+    expect(screen.queryByText(/\(a group\)/)).toBeNull();
+  });
+
+  it("Ctrl+A selects everything and Ctrl+G groups it", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    const n = canvasEls().length;
+    fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+    expect(screen.getByRole("button", { name: `Delete ${n} elements` })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "g", ctrlKey: true });
+    expect(screen.getByText(/\(a group\)/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(screen.queryAllByRole("button", { name: /^Select / })).toHaveLength(0);
+  });
+
+  it("rotates and straightens one element from the panel", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    fireEvent.focus(canvasEls()[0]);
+    const field = screen.getByRole("textbox", { name: "Rotation °" });
+    fireEvent.change(field, { target: { value: "30" } });
+    fireEvent.blur(field);
+    expect((canvasEls()[0] as HTMLElement).style.transform).toContain("rotate(30deg)");
+    fireEvent.click(screen.getByRole("button", { name: /Straighten/ }));
+    expect((canvasEls()[0] as HTMLElement).style.transform ?? "").not.toContain("rotate(30deg)");
+  });
+
+  it("opens Share & export from the top bar", () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
+    render(<Editor initialDeck={createDemoDeck()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(screen.getByRole("tab", { name: "Share" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("note")).toHaveTextContent(/Sharing isn.t available/);
+    fireEvent.click(screen.getByRole("tab", { name: "Export" }));
+    expect(screen.getByRole("radio", { name: /PowerPoint/ })).toBeChecked();
+  });
+});

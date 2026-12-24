@@ -90,6 +90,8 @@ const BaseElement = z.object({
   rotation: z.number().finite().min(-360).max(360).optional(),
   zIndex: z.number().int().min(0).max(1000).optional(),
   locked: z.boolean().optional(),
+  /** v3 Sprint 13: elements with the same group id are selected and moved together. */
+  groupId: z.string().min(1).max(64).optional(),
   /** Motion: build-in while presenting. */
   build: ElementBuild.optional(),
   /** Motion: elements with the same key on neighbouring slides glide into each other (Smart Morph). */

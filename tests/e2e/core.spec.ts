@@ -31,6 +31,18 @@ function trackErrors(page: Page) {
   return errors;
 }
 
+/** Share & export dialog → Export tab → chosen format → download (confirms "Export anyway" if the health check found problems). */
+async function exportAs(page: Page, format: RegExp) {
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: format }).check();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: /^Export (presentation|anyway)$/ }).click()
+  ]);
+  return download;
+}
+
 async function openSeededEditor(page: Page) {
   await page.goto("/");
   await page.evaluate(([key, deck]) => localStorage.setItem(key, deck), [DECK_KEY, deckJson]);
@@ -93,6 +105,58 @@ test("drag moves a shape on the canvas", async ({ page }) => {
   await expect(page.locator("[data-snap-guide]")).toHaveCount(0); // guides disappear after the drag
 });
 
+test("pro tools: rotate with the handle, shift-click, group and align; PNG export; share needs an account", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.getByRole("button", { name: "Add rectangle" }).click();
+  await page.getByRole("button", { name: "Add rectangle" }).click();
+  const rects = page.getByRole("button", { name: /Select (rounded)?rectangle/i });
+  const second = rects.last();
+
+  // Rotate: drag the handle to the right of the centre → about +90°.
+  const handle = page.locator('[title^="Drag to rotate"]');
+  const h = (await handle.boundingBox())!;
+  const b = (await second.boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width + 120, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const rotation = page.getByRole("textbox", { name: "Rotation °" });
+  await expect(rotation).toHaveValue(/^(8\d|9\d)$/);
+  await page.getByRole("button", { name: /Straighten/ }).click();
+  await expect(rotation).toHaveValue("0");
+
+  // Move the second box off the first (both were added at the same spot), then multi-select → group → align.
+  await second.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press("Shift+ArrowRight");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowDown");
+  await rects.nth((await rects.count()) - 2).click({ modifiers: ["Shift"] });
+  await expect(page.getByRole("button", { name: "Delete 2 elements" })).toBeVisible();
+  await page.getByRole("button", { name: "Group", exact: true }).click();
+  await page.getByRole("button", { name: "Align top" }).click();
+  const [y1, y2] = await Promise.all([rects.nth((await rects.count()) - 2).boundingBox(), second.boundingBox()]);
+  expect(Math.abs(y1!.y - y2!.y)).toBeLessThan(2);
+
+  // One slide as a picture.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /Images \(\.png\)/ }).check();
+  await dialog.getByLabel(/Current slide/).check();
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: /^Export (presentation|anyway)$/ }).click()]);
+  expect(download.suggestedFilename()).toMatch(/-slide-\d{2}\.png$/);
+  const { readFileSync } = await import("node:fs");
+  const png = readFileSync(await download.path());
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect(png.readUInt32BE(16)).toBe(1920); // width from the IHDR chunk
+
+  // Accounts are off in tests: Share explains instead of offering a link.
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText(/Sharing isn.t available on this site/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("present: keys move between slides and Esc returns to the editor", async ({ page }) => {
   const errors = trackErrors(page);
   await openSeededEditor(page);
@@ -122,16 +186,7 @@ test("speaker view stays in sync with the audience window", async ({ page, conte
 
 test("export to PowerPoint downloads a .pptx", async ({ page }) => {
   await openSeededEditor(page);
-  await page.getByRole("button", { name: "Export" }).click();
-  const menuItem = page.getByRole("menuitem", { name: /PowerPoint/ });
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    menuItem.click().then(async () => {
-      // If the health check found problems, confirm "Export anyway".
-      const anyway = page.getByRole("button", { name: "Export anyway" });
-      if (await anyway.isVisible().catch(() => false)) await anyway.click();
-    })
-  ]);
+  const download = await exportAs(page, /PowerPoint/);
   expect(download.suggestedFilename()).toMatch(/\.pptx$/);
   const path = await download.path();
   const { statSync } = await import("node:fs");
@@ -443,14 +498,7 @@ test("charts, tables and diagrams: insert, paste data, present with motion, expo
 
   // PowerPoint: a real chart (editable data) and a real table.
   await page.goto("/editor");
-  await page.getByRole("button", { name: "Export" }).click();
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("menuitem", { name: /PowerPoint/ }).click().then(async () => {
-      const anyway = page.getByRole("button", { name: "Export anyway" });
-      if (await anyway.isVisible().catch(() => false)) await anyway.click();
-    })
-  ]);
+  const download = await exportAs(page, /PowerPoint/);
   const { readFileSync } = await import("node:fs");
   const JSZip = (await import("jszip")).default;
   const zip = await JSZip.loadAsync(readFileSync(await download.path()));

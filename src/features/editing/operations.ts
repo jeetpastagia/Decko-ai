@@ -30,6 +30,11 @@ export type Operation =
   | { type: "update_chart"; slideId: string; elementId: string; patch: ChartPatch }
   | { type: "update_table"; slideId: string; elementId: string; patch: Partial<Pick<TableElement, "rows" | "headerRow" | "fontSize">> }
   | { type: "update_diagram"; slideId: string; elementId: string; patch: Partial<Pick<DiagramElement, "diagramType" | "nodes" | "edges">> }
+  | { type: "set_rotation"; slideId: string; elementId: string; rotation: number }
+  | { type: "move_elements"; slideId: string; moves: { elementId: string; x: number; y: number }[] }
+  | { type: "delete_elements"; slideId: string; elementIds: string[] }
+  | { type: "group_elements"; slideId: string; elementIds: string[] }
+  | { type: "ungroup_elements"; slideId: string; elementIds: string[] }
   | { type: "set_locked"; slideId: string; elementId: string; locked: boolean }
   | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
   | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
@@ -188,6 +193,40 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         if (!parsed.success) throw new OperationError("That diagram can't be used");
         return parsed.data;
       });
+
+    case "set_rotation":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.locked) return el;
+        // Store in (-180, 180]; 0 is not stored.
+        let r = Math.round((((op.rotation % 360) + 540) % 360 - 180) * 10) / 10;
+        if (r === -180) r = 180;
+        const next = { ...el };
+        if (r === 0) delete next.rotation;
+        else next.rotation = r;
+        return next;
+      });
+
+    case "move_elements":
+      return withSlide(doc, op.slideId, (slide) => {
+        const moves = new Map(op.moves.map((m) => [m.elementId, m]));
+        for (const id of moves.keys()) if (!slide.elements.some((e) => e.id === id)) throw new OperationError(`Element ${id} not found on slide ${op.slideId}`);
+        return { ...slide, elements: slide.elements.map((e) => { const m = moves.get(e.id); return m && !e.locked ? normalizeElement({ ...e, x: m.x, y: m.y }) : e; }) };
+      });
+
+    case "delete_elements":
+      return withSlide(doc, op.slideId, (slide) => ({ ...slide, elements: slide.elements.filter((e) => !op.elementIds.includes(e.id)) }));
+
+    case "group_elements": {
+      if (op.elementIds.length < 2) throw new OperationError("Select two or more elements to group");
+      const groupId = newId("grp");
+      return withSlide(doc, op.slideId, (slide) => {
+        for (const id of op.elementIds) if (!slide.elements.some((e) => e.id === id)) throw new OperationError(`Element ${id} not found on slide ${op.slideId}`);
+        return { ...slide, elements: slide.elements.map((e) => (op.elementIds.includes(e.id) ? { ...e, groupId } : e)) };
+      });
+    }
+
+    case "ungroup_elements":
+      return withSlide(doc, op.slideId, (slide) => ({ ...slide, elements: slide.elements.map((e) => { if (!op.elementIds.includes(e.id) || !e.groupId) return e; const next = { ...e }; delete next.groupId; return next; }) }));
 
     case "set_locked":
       return withElement(doc, op.slideId, op.elementId, (el) => {
@@ -485,5 +524,6 @@ export function cloneElement<T extends SlideElement>(el: T, offset = 2): T {
   copy.x = Math.min(Math.max(0, 100 - copy.width), copy.x + offset);
   copy.y = Math.min(Math.max(0, 100 - copy.height), copy.y + offset);
   delete copy.locked;
+  delete copy.groupId;
   return copy;
 }

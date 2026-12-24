@@ -232,6 +232,19 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Selection menu (⋯):** duplicate, lock position (new `set_locked` operation), bring forward, send backward, delete.
 - Not yet: rotate and group (they need schema changes, planned for Sprint 13 with the pro editor tools), and the Brand colours editor (Sprint 14).
 
+## ADR-031 — Pro editor tools, share links and slide pictures (v3 Sprint 13, 2026-12-24)
+**Context:** the roadmap's Sprint 13: rotate, multi-select, group, align/distribute and shortcuts (owner review pages 4–5); a read-only link that plays the motion and 3D; PNG/JPG per slide. The Share & export dialog follows the UI design PDF page 9 (without Google Slides, which Decko doesn't have).
+**Decision:**
+- **Selection** is a list of element ids. Shift/Ctrl-click adds or removes; Ctrl+A selects all. Clicking one element of a group selects the whole group.
+- **Groups** are a `groupId` on each element (no nested containers), so the renderer, PPTX and old decks need no changes. Copies get a new group id.
+- **New operations:** `set_rotation` (stored in (-180, 180], 0 removed), `move_elements`, `delete_elements`, `group_elements`, `ungroup_elements`. They are pure and undoable like the others; locked elements don't move or rotate. Align/distribute are pure helpers (`arrange.ts`) that produce one `move_elements`. One element aligns to the slide; several align to each other.
+- **Rotation** has a canvas handle (Shift = 15° steps, a gentle pull to straight), a panel field and "Straighten". PowerPoint export keeps it (text, shapes, photos); charts, tables and diagrams export straight.
+- **Share links** (migration 0007): one row per shared deck in `presentation_shares` with a random 64-hex token. Owners create and delete their own rows (RLS). Viewers call `get_shared_presentation(token)`, a security-definer function that returns only the title, the deck **with every speaker note blanked** and the update time. 3D models used in a shared deck can be read through a storage policy (`is_shared_model`). Stopping sharing deletes the row, so the link dies; sharing again makes a new token. `/s/[token]` is noindex, and the referrer policy keeps the token out of other sites' logs.
+- **Viewer:** dark page in the presenter's style with the cover, all slides and a Present button. It uses the normal Presenter with the speaker view turned off.
+- **Pictures:** each slide is drawn off screen at 1920×1080 by the real renderer (3D models as stills, like the PDF) and saved with html-to-image (pinned 1.11.13). Several slides come as one .zip.
+- **Export options:** all slides or the current slide; speaker notes can be left out of the PowerPoint file.
+- Sharing needs an account. Browser-only decks are asked to "Save to my account" first; on a site without accounts the Share tab says so.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

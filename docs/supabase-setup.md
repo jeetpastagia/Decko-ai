@@ -35,6 +35,11 @@ In **Authentication**:
    - Guests can make 1 deck a day (all guests together: 50 a day) without an account. "Save your work" turns a guest into a normal account and keeps their decks.
    - Until both steps are done, visitors simply see "Sign in to create with AI" as before.
 
+## 3c. Share links (v3 Sprint 13, migration 0007)
+1. Run `supabase/migrations/0007_share_links.sql`: **SQL Editor → New query →** paste **→ Run**.
+   - It adds the `presentation_shares` table, the `get_shared_presentation` function (speaker notes are removed for viewers) and a storage rule so viewers can load the 3D models in a shared deck.
+   - Until it's run, the Share tab says "Sharing isn't set up yet (database migration 0007)".
+
 ## 4. Connect the app
 1. Go to **Project Settings → API Keys**. You'll also need the **Project URL**, found under **Project Settings → Data API** (or on the Connect dialog).
 2. Open `.env.local` in VS Code (in `C:\dev\decko-ai`) and fill in the two empty lines:

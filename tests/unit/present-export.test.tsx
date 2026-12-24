@@ -10,7 +10,6 @@ import type { Slide } from "@/slide-engine/schema";
 import { Presenter } from "@/components/present/Presenter";
 import { SpeakerView } from "@/components/present/SpeakerView";
 import { PrintDeck } from "@/components/present/PrintDeck";
-import { ExportMenu } from "@/components/editor/ExportMenu";
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
@@ -162,34 +161,3 @@ describe("PrintDeck (PDF)", () => {
   });
 });
 
-describe("ExportMenu", () => {
-  it("warns about problems, saves first, then points a new tab at the PDF view", async () => {
-    const tab = { opener: {}, location: { href: "" } };
-    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-    const prepare = vi.fn(async () => true);
-    render(<ExportMenu doc={createDemoDeck()} problemCount={2} onReview={vi.fn()} prepare={prepare} printQuery="&id=abc" />);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /PDF/ }));
-    expect(screen.getByText(/2 problems were/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Export anyway" }));
-    expect(open).toHaveBeenCalledWith("", "_blank"); // opened inside the click: not popup-blocked
-    await waitFor(() => expect(tab.location.href).toBe("/print?auto=1&id=abc"));
-    expect(prepare).toHaveBeenCalled();
-    expect(tab.opener).toBeNull();
-  });
-
-  it("goes straight to export when there are no problems, and can send you to review", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
-    const onReview = vi.fn();
-    const { unmount } = render(<ExportMenu doc={createDemoDeck()} problemCount={0} onReview={onReview} />);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /PDF/ }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith("/print?auto=1", "_blank", "noopener")); // popup blocked → fallback
-    unmount();
-    render(<ExportMenu doc={createDemoDeck()} problemCount={1} onReview={onReview} />);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /PowerPoint/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Review issues" }));
-    expect(onReview).toHaveBeenCalled();
-  });
-});

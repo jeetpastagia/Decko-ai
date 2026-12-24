@@ -30,7 +30,7 @@ export function openSpeakerView(cloudId?: string) {
  * Audience view: one slide, scaled to fill the screen. Keyboard, click and
  * on-screen controls; F for full screen, S for speaker view, Esc to exit.
  */
-export function Presenter({ deck, cloudId, exitTo }: { deck: PresentationDocument; cloudId?: string; /** Where Esc goes (samples go back to Home). */ exitTo?: string }) {
+export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck: PresentationDocument; cloudId?: string; /** Where Esc goes (samples go back to Home). */ exitTo?: string; /** Off for shared links: viewers have no notes. */ speakerView?: boolean }) {
   const exitHref = exitTo ?? (cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor");
   const total = deck.slides.length;
   const theme = getTheme(deck.themeId);
@@ -74,7 +74,7 @@ export function Presenter({ deck, cloudId, exitTo }: { deck: PresentationDocumen
       const action = keyToAction(e.key);
       if (action) { e.preventDefault(); dispatch(action); return; }
       if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
-      else if (e.key === "s" || e.key === "S") { e.preventDefault(); openSpeakerView(cloudId); }
+      else if (speakerView && (e.key === "s" || e.key === "S")) { e.preventDefault(); openSpeakerView(cloudId); }
       else if (e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); exit(); }
     };
     window.addEventListener("keydown", onKey);
@@ -138,7 +138,7 @@ export function Presenter({ deck, cloudId, exitTo }: { deck: PresentationDocumen
       {hint && !ended && (
         <>
           <p className="pointer-events-none fixed top-4 left-1/2 m-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[12px] text-white/85 [@media(pointer:coarse)]:hidden">
-            → / Space next · ← back · F full screen · S speaker notes · B black screen · Esc exit
+            → / Space next · ← back · F full screen{speakerView ? " · S speaker notes" : ""} · B black screen · Esc exit
           </p>
           <p className="pointer-events-none fixed top-4 left-1/2 m-0 hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[12px] text-white/85 [@media(pointer:coarse)]:block">
             Tap or swipe to move<span className="[@media(orientation:landscape)]:hidden"> · turn your phone sideways</span>
@@ -159,7 +159,7 @@ export function Presenter({ deck, cloudId, exitTo }: { deck: PresentationDocumen
         </span>
         <button type="button" className={controlBtn} aria-label="Next slide" onClick={() => dispatch({ type: "next" })}><ChevronRight size={18} /></button>
         <span className="mx-1 h-5 w-px bg-white/25" />
-        <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(cloudId)}><NotebookText size={16} /></button>
+        {speakerView && <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(cloudId)}><NotebookText size={16} /></button>}
         <button type="button" className={controlBtn} aria-label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
         <button type="button" className={controlBtn} aria-label="Exit presentation (Esc)" onClick={exit}><X size={16} /></button>
       </div>

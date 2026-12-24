@@ -326,6 +326,14 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - Light / Dark / System for the editor only (⋯ menu). Slides never change.
 - **Check:** 380 unit tests, 19 Playwright tests, screenshots in light, dark and on a phone.
 
+### v3 Sprint 13 — Pro editor tools, share link, slide pictures (2026-12-24, branch `feat/s13-pro-editor-share`, ADR-031)
+- **Back** button at the far left of the editor's top bar (your work is already saved).
+- **Pro tools:** rotate (handle, field, Straighten), Shift/Ctrl-click multi-select, Ctrl+A, group / ungroup (Ctrl+G / Ctrl+Shift+G), align left/centre/right/top/middle/bottom, distribute across/down, move, nudge and delete many at once. Lock, layer order and the quick toolbar came in Sprint 12.
+- **Share & export** pop-up (UI PDF page 9) from the new violet **Share** button and **Export**: PowerPoint, PDF, PNG or JPG; all slides or the current one; speaker notes on or off.
+- **Share link:** view-only `/s/…` page that plays the motion, 3D world and 3D models. No editing, no speaker notes, changes show up automatically, "Stop sharing" turns it off. **Owner setup:** run migration 0007.
+- **Fix:** the selection bar no longer covers the rotate handle.
+- **Check:** 398 unit tests, 20 Playwright tests (new: rotate, shift-click, group, align, PNG download, Share without accounts), screenshots in light, dark and on a phone.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
