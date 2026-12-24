@@ -91,7 +91,67 @@ describe("Editor", () => {
     fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "neon" } });
     expect(screen.getByLabelText("Theme")).toHaveValue("neon");
     fireEvent.click(slideButtons()[1]);
-    fireEvent.change(screen.getByLabelText("LAYOUT"), { target: { value: "quote" } });
-    expect(screen.getByLabelText("LAYOUT")).toHaveValue("quote");
+    const layout = screen.getByRole("radiogroup", { name: "Layout" });
+    fireEvent.click(within(layout).getByRole("radio", { name: "Quote / key message" }));
+    expect(within(layout).getByRole("radio", { name: "Quote / key message" })).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("Editor redesign (v3 Sprint 12)", () => {
+  afterEach(() => { delete document.documentElement.dataset.edTheme; });
+  const selectTitle = () => fireEvent.focus(screen.getByRole("button", { name: /Select title: The Future of Better Ideas/ }));
+
+  it("switches the workspace to dark and back, without touching the deck", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+    expect(document.documentElement.dataset.edTheme).toBe("dark");
+    expect(localStorage.getItem("decko:appearance:v1")).toBe("dark");
+    expect(screen.getByLabelText("Theme")).toHaveValue(createDemoDeck().themeId);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Light" }));
+    expect(document.documentElement.dataset.edTheme).toBeUndefined();
+  });
+
+  it("Refine with AI opens the AI tab with a suggestion for the selected text", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    selectTitle();
+    fireEvent.click(screen.getByRole("button", { name: "Refine with AI" }));
+    expect(screen.getByRole("tab", { name: "AI" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText(/What should change/i)).toHaveValue('Improve the text "The Future of Better Ideas": clearer and more specific');
+    fireEvent.click(screen.getByRole("button", { name: "Make it shorter" }));
+    expect(screen.getByLabelText(/What should change/i)).toHaveValue("Make it shorter");
+  });
+
+  it("locks, duplicates and deletes from the selection menu", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    selectTitle();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Lock position" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("menuitem", { name: "Unlock" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+    expect(screen.getAllByRole("button", { name: /Select title: The Future of Better Ideas/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(screen.getAllByRole("button", { name: /Select title: The Future of Better Ideas/ })).toHaveLength(1);
+  });
+
+  it("Insert menu adds any chart or diagram type", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Insert/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Donut" }));
+    expect(screen.getByLabelText("CHART TYPE")).toHaveValue("donut");
+    fireEvent.click(screen.getByRole("button", { name: /^Insert/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "SWOT" }));
+    expect(screen.getByLabelText("DIAGRAM TYPE")).toHaveValue("swot");
+  });
+
+  it("Bold toggles the text weight", () => {
+    render(<Editor initialDeck={createDemoDeck()} />);
+    selectTitle();
+    const bold = screen.getByRole("button", { name: "Bold" });
+    const was = bold.getAttribute("aria-pressed");
+    fireEvent.click(bold);
+    expect(screen.getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).not.toBe(was);
   });
 });

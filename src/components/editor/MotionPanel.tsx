@@ -38,8 +38,8 @@ const speeds = [
   { label: "Slow", value: "1200" }
 ];
 
-const label = "mb-1 block text-[11px] font-bold tracking-wide text-[#6e6c80]";
-const field = "w-full rounded-lg border border-[#e4e1ee] bg-white px-2 py-1.5 text-[12px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
+const label = "mb-1 block text-[11px] font-bold tracking-wide text-[var(--ed-muted)]";
+const field = "w-full rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[12px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
 
 function describe(el: SlideElement) {
   if (el.type === "text") return `${el.role === "title" ? "Title" : el.role === "body" ? "Text" : el.role ? el.role[0].toUpperCase() + el.role.slice(1) : "Text"}: ${el.content.replace(/\n/g, " · ").slice(0, 36) || "empty"}`;
@@ -100,8 +100,8 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
 
   return (
     <div className="space-y-5 p-4">
-      <section aria-labelledby="motion-ask" className="rounded-xl border border-[#e3dcff] bg-gradient-to-b from-[#faf8ff] to-white p-3">
-        <h2 id="motion-ask" className={`${label} flex items-center gap-1.5`}><MessageSquareText size={12} className="text-[#6246dc]" /> ASK AI FOR MOTION</h2>
+      <section aria-labelledby="motion-ask" className="rounded-xl border border-[var(--ed-accent-line)] bg-gradient-to-b from-[var(--ed-subtle)] to-white p-3">
+        <h2 id="motion-ask" className={`${label} flex items-center gap-1.5`}><MessageSquareText size={12} className="text-[var(--ed-accent)]" /> ASK AI FOR MOTION</h2>
         <form onSubmit={(e) => { e.preventDefault(); void planWithAI(ask); }}>
           <textarea aria-label="Describe the motion you want" value={ask} maxLength={300} rows={2} onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void planWithAI(ask); } }}
@@ -109,16 +109,16 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
           <div className="mt-1.5 flex flex-wrap gap-1">
             {suggestions.map((s) => (
               <button key={s} type="button" disabled={asking} onClick={() => { setAsk(s); void planWithAI(s); }}
-                className="rounded-full border border-[#e4ddff] bg-white px-2 py-0.5 text-[10.5px] text-[#4b3aa8] hover:bg-[#f4f0ff] disabled:opacity-50">{s}</button>
+                className="rounded-full border border-[var(--ed-accent-line)] bg-[var(--ed-surface)] px-2 py-0.5 text-[10.5px] text-[var(--ed-accent-ink)] hover:bg-[var(--ed-accent-soft)] disabled:opacity-50">{s}</button>
             ))}
           </div>
           <button type="submit" disabled={asking || ask.trim().length < 2}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[#6246dc] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50">
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50">
             {asking ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {asking ? "Planning motion…" : "Plan with AI"}
           </button>
         </form>
-        {aiNote && <p role={aiNote.ok ? "status" : "alert"} className={`m-0 mt-2 rounded-lg px-2.5 py-1.5 text-[11px] ${aiNote.ok ? "bg-[#f0fbf5] text-[#1d6b43]" : "bg-[#fff5f7] text-[#8a1f35]"}`}>{aiNote.text}</p>}
-        <p className="m-0 mt-1.5 text-[10px] text-[#8a88a0]">Slide text and speaker notes are sent to Google Gemini. Uses 1 AI slide edit from your daily allowance.</p>
+        {aiNote && <p role={aiNote.ok ? "status" : "alert"} className={`m-0 mt-2 rounded-lg px-2.5 py-1.5 text-[11px] ${aiNote.ok ? "bg-[var(--ed-good-bg)] text-[var(--ed-good)]" : "bg-[var(--ed-bad-bg)] text-[var(--ed-bad-ink)]"}`}>{aiNote.text}</p>}
+        <p className="m-0 mt-1.5 text-[10px] text-[var(--ed-faint)]">Slide text and speaker notes are sent to Google Gemini. Uses 1 AI slide edit from your daily allowance.</p>
       </section>
 
       <section aria-labelledby="motion-style">
@@ -126,44 +126,44 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
         <div role="radiogroup" aria-label="Motion style" className="grid grid-cols-2 gap-2">
           {motionStyles.map((s) => (
             <button key={s} type="button" role="radio" aria-checked={style === s} onClick={() => dispatch({ type: "set_motion_style", style: s })}
-              className={`rounded-lg border-2 bg-white px-2.5 py-2 text-left ${style === s ? "border-[#6a4ee6] bg-[#f6f3ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
-              <b className="block text-[12px] text-[#25233a]">{styleInfo[s].name}</b>
-              <span className="block text-[10.5px] leading-tight text-[#6e6c80]">{styleInfo[s].hint}</span>
+              className={`rounded-lg border-2 bg-[var(--ed-surface)] px-2.5 py-2 text-left ${style === s ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)]" : "border-[var(--ed-line)] hover:border-[var(--ed-accent-line)]"}`}>
+              <b className="block text-[12px] text-[var(--ed-ink)]">{styleInfo[s].name}</b>
+              <span className="block text-[10.5px] leading-tight text-[var(--ed-muted)]">{styleInfo[s].hint}</span>
             </button>
           ))}
         </div>
         <button type="button" onClick={() => dispatch({ type: "plan_motion", style: style === "off" ? "smooth" : style })}
-          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d8ceff] bg-[#f6f3ff] px-3 py-2 text-[12px] font-semibold text-[#4b3aa8] hover:bg-[#efe9ff]">
+          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-3 py-2 text-[12px] font-semibold text-[var(--ed-accent-ink)] hover:bg-[var(--ed-accent-soft)]">
           <WandSparkles size={14} /> Auto-plan motion for every slide
         </button>
-        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">Links titles across slides for Smart Morph and builds the slides that benefit, in the order your speaker notes mention them. Replaces earlier builds — undo with Ctrl+Z.</p>
+        <p className="m-0 mt-1 text-[10.5px] text-[var(--ed-faint)]">Links titles across slides for Smart Morph and builds the slides that benefit, in the order your speaker notes mention them. Replaces earlier builds — undo with Ctrl+Z.</p>
       </section>
 
       <section aria-labelledby="motion-world">
-        <h2 id="motion-world" className={`${label} flex items-center gap-1.5`}><Box size={12} className="text-[#6246dc]" /> 3D WORLD</h2>
+        <h2 id="motion-world" className={`${label} flex items-center gap-1.5`}><Box size={12} className="text-[var(--ed-accent)]" /> 3D WORLD</h2>
         <div role="radiogroup" aria-label="3D world" className="grid grid-cols-2 gap-2">
           {worldKinds.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={world === k} disabled={style === "off"} onClick={() => dispatch({ type: "set_world", world: k })}
-              className={`rounded-lg border-2 bg-white px-2.5 py-1.5 text-left disabled:opacity-50 ${world === k ? "border-[#6a4ee6] bg-[#f6f3ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
-              <b className="block text-[12px] text-[#25233a]">{worldInfo[k].name}</b>
-              <span className="block text-[10.5px] leading-tight text-[#6e6c80]">{worldInfo[k].hint}</span>
+              className={`rounded-lg border-2 bg-[var(--ed-surface)] px-2.5 py-1.5 text-left disabled:opacity-50 ${world === k ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)]" : "border-[var(--ed-line)] hover:border-[var(--ed-accent-line)]"}`}>
+              <b className="block text-[12px] text-[var(--ed-ink)]">{worldInfo[k].name}</b>
+              <span className="block text-[10.5px] leading-tight text-[var(--ed-muted)]">{worldInfo[k].hint}</span>
             </button>
           ))}
         </div>
         {world !== "off" && style !== "off" && (
           <div className="mt-2 flex items-center gap-2">
-            <span className="text-[11px] font-semibold text-[#4a4860]">Camera speed</span>
-            <div role="radiogroup" aria-label="Camera speed" className="flex flex-1 rounded-lg border border-[#e4e1ee] bg-[#f7f6fb] p-0.5">
+            <span className="text-[11px] font-semibold text-[var(--ed-ink2)]">Camera speed</span>
+            <div role="radiogroup" aria-label="Camera speed" className="flex flex-1 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-subtle)] p-0.5">
               {worldSpeeds.map((sp) => (
                 <button key={sp} type="button" role="radio" aria-checked={worldSpeed === sp} onClick={() => dispatch({ type: "set_world_speed", speed: sp })}
-                  className={`flex-1 rounded-md border-0 px-2 py-1 text-[11.5px] font-semibold ${worldSpeed === sp ? "bg-white text-[#4b3aa8] shadow-sm" : "bg-transparent text-[#6e6c80] hover:text-[#4b3aa8]"}`}>
+                  className={`flex-1 rounded-md border-0 px-2 py-1 text-[11.5px] font-semibold ${worldSpeed === sp ? "bg-[var(--ed-surface)] text-[var(--ed-accent-ink)] shadow-sm" : "bg-transparent text-[var(--ed-muted)] hover:text-[var(--ed-accent-ink)]"}`}>
                   {speedInfo[sp]}
                 </button>
               ))}
             </div>
           </div>
         )}
-        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">While presenting, your slides live in a 3D world and the camera travels from one to the next. Each world moves in its own way, with its own ending. Lighter on older laptops; calm fades with &ldquo;reduce motion&rdquo;.</p>
+        <p className="m-0 mt-1 text-[10.5px] text-[var(--ed-faint)]">While presenting, your slides live in a 3D world and the camera travels from one to the next. Each world moves in its own way, with its own ending. Lighter on older laptops; calm fades with &ldquo;reduce motion&rdquo;.</p>
       </section>
 
       <section aria-labelledby="motion-ambient">
@@ -171,17 +171,17 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
         <div role="radiogroup" aria-label="Living background" className="grid grid-cols-2 gap-2">
           {ambientKinds.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={ambient === k} disabled={style === "off"} onClick={() => dispatch({ type: "set_ambient", ambient: k })}
-              className={`rounded-lg border-2 bg-white px-2.5 py-1.5 text-left disabled:opacity-50 ${ambient === k ? "border-[#6a4ee6] bg-[#f6f3ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
-              <b className="block text-[12px] text-[#25233a]">{ambientInfo[k].name}</b>
-              <span className="block text-[10.5px] leading-tight text-[#6e6c80]">{ambientInfo[k].hint}</span>
+              className={`rounded-lg border-2 bg-[var(--ed-surface)] px-2.5 py-1.5 text-left disabled:opacity-50 ${ambient === k ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)]" : "border-[var(--ed-line)] hover:border-[var(--ed-accent-line)]"}`}>
+              <b className="block text-[12px] text-[var(--ed-ink)]">{ambientInfo[k].name}</b>
+              <span className="block text-[10.5px] leading-tight text-[var(--ed-muted)]">{ambientInfo[k].hint}</span>
             </button>
           ))}
         </div>
-        <p className="m-0 mt-1 text-[10.5px] text-[#8a88a0]">{world !== "off" ? "Not used in the 3D world, which has its own floating lights. " : ""}Moves gently behind your slides while presenting. Still when the viewer prefers reduced motion; not in exports.</p>
+        <p className="m-0 mt-1 text-[10.5px] text-[var(--ed-faint)]">{world !== "off" ? "Not used in the 3D world, which has its own floating lights. " : ""}Moves gently behind your slides while presenting. Still when the viewer prefers reduced motion; not in exports.</p>
       </section>
 
       {style === "off" ? (
-        <p className="m-0 rounded-lg bg-[#f7f6fb] px-3 py-2 text-[12px] text-[#6e6c80]">Motion is off: slides change instantly and everything shows at once. Pick a style above to turn it on.</p>
+        <p className="m-0 rounded-lg bg-[var(--ed-subtle)] px-3 py-2 text-[12px] text-[var(--ed-muted)]">Motion is off: slides change instantly and everything shows at once. Pick a style above to turn it on.</p>
       ) : (
         <>
           <section aria-labelledby="motion-transition" className="space-y-2">
@@ -196,11 +196,11 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
                 {speeds.map((s) => <option key={s.label} value={s.value}>{s.label}</option>)}
               </select>
             </div>
-            {world !== "off" && <p className="m-0 text-[10.5px] text-[#6e6c80]">3D world is on: the camera flies here instead. This transition is used when 3D is off or the viewer prefers reduced motion.</p>}
-            {slideIndex === 0 && <p className="m-0 text-[10.5px] text-[#8a88a0]">The first slide appears when the presentation starts.</p>}
+            {world !== "off" && <p className="m-0 text-[10.5px] text-[var(--ed-muted)]">3D world is on: the camera flies here instead. This transition is used when 3D is off or the viewer prefers reduced motion.</p>}
+            {slideIndex === 0 && <p className="m-0 text-[10.5px] text-[var(--ed-faint)]">The first slide appears when the presentation starts.</p>}
             {slideIndex > 0 && (
-              <p className="m-0 flex items-start gap-1 text-[10.5px] text-[#6e6c80]">
-                <Sparkles size={11} className="mt-[1px] shrink-0 text-[#6246dc]" />
+              <p className="m-0 flex items-start gap-1 text-[10.5px] text-[var(--ed-muted)]">
+                <Sparkles size={11} className="mt-[1px] shrink-0 text-[var(--ed-accent)]" />
                 {linkedWithPrev > 0
                   ? `${linkedWithPrev} element${linkedWithPrev === 1 ? "" : "s"} glide${linkedWithPrev === 1 ? "s" : ""} from the previous slide with Smart Morph.`
                   : "Tip: duplicate a slide (Ctrl+D) and move things on the copy — Smart Morph glides them into place."}
@@ -211,14 +211,14 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
           <section aria-labelledby="motion-builds" className="space-y-2">
             <div className="flex items-baseline justify-between">
               <h2 id="motion-builds" className={label}>BUILDS ON THIS SLIDE</h2>
-              <span className="text-[10.5px] text-[#8a88a0]">{schedule.total === 0 ? "All at once" : `${schedule.total} click${schedule.total === 1 ? "" : "s"}`}</span>
+              <span className="text-[10.5px] text-[var(--ed-faint)]">{schedule.total === 0 ? "All at once" : `${schedule.total} click${schedule.total === 1 ? "" : "s"}`}</span>
             </div>
             {schedule.total >= 2 && slide.speakerNotes.trim() && (
               followsNotes ? (
-                <p className="m-0 text-[10.5px] text-[#1d6b43]">✓ Builds follow the order of your speaker notes (or the notes don&apos;t decide it).</p>
+                <p className="m-0 text-[10.5px] text-[var(--ed-good)]">✓ Builds follow the order of your speaker notes (or the notes don&apos;t decide it).</p>
               ) : (
                 <button type="button" onClick={() => dispatch({ type: "sync_builds_to_notes", slideId: slide.id })}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d8ceff] bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#4b3aa8] hover:bg-[#f6f3ff]">
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-surface)] px-3 py-1.5 text-[11.5px] font-semibold text-[var(--ed-accent-ink)] hover:bg-[var(--ed-accent-soft)]">
                   <MessageSquareText size={13} /> Reorder builds to match my speaker notes
                 </button>
               )
@@ -227,8 +227,8 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
               {slide.elements.map((el) => {
                 const lines = listLines(el).length;
                 return (
-                  <li key={el.id} className={`rounded-lg border px-2 py-1.5 ${selectedId === el.id ? "border-[#8c72ff] bg-[#faf8ff]" : "border-[#eeecf5]"}`}>
-                    <button type="button" onClick={() => onSelect(el.id)} className="block w-full truncate border-0 bg-transparent p-0 text-left text-[11.5px] font-semibold text-[#25233a]" title="Select on the slide">
+                  <li key={el.id} className={`rounded-lg border px-2 py-1.5 ${selectedId === el.id ? "border-[var(--ed-focus)] bg-[var(--ed-subtle)]" : "border-[var(--ed-line)]"}`}>
+                    <button type="button" onClick={() => onSelect(el.id)} className="block w-full truncate border-0 bg-transparent p-0 text-left text-[11.5px] font-semibold text-[var(--ed-ink)]" title="Select on the slide">
                       {describe(el)}
                     </button>
                     <div className="mt-1 grid grid-cols-2 gap-1.5">
@@ -246,7 +246,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
                       </select>
                     </div>
                     {el.build && lines > 1 && (
-                      <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4a4860]">
+                      <label className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--ed-ink2)]">
                         <input type="checkbox" checked={Boolean(el.build.byItem)} onChange={(e) => setBuild(el, { ...el.build!, byItem: e.target.checked || undefined })} />
                         One line per click ({lines} lines)
                       </label>
@@ -259,10 +259,10 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
         </>
       )}
 
-      <button type="button" onClick={onPreview} className="flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[#6246dc] px-3 py-2 text-[12px] font-semibold text-white hover:bg-[#5236c8]">
+      <button type="button" onClick={onPreview} className="flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-2 text-[12px] font-semibold text-white hover:bg-[var(--ed-accent-hover)]">
         <Play size={13} /> Preview this slide&apos;s motion
       </button>
-      <p className="m-0 text-[10.5px] leading-snug text-[#8a88a0]">
+      <p className="m-0 text-[10.5px] leading-snug text-[var(--ed-faint)]">
         Motion plays when presenting. On older laptops it&apos;s automatically lighter, and with &ldquo;reduce motion&rdquo; turned on in the system it becomes calm fades. PowerPoint and PDF exports stay static.
       </p>
     </div>

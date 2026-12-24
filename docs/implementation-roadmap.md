@@ -318,6 +318,14 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Check:** 375 unit tests, 19 Playwright tests (new: insert, paste, present and export a chart, table and SWOT).
 - Next in Sprint 12: the new editor design (review PDF pages 3–5).
 
+### v3 Sprint 12 (part 2) — New editor design (2026-12-24, branch `feat/s12-editor-design`, ADR-030)
+- Follows the review PDF pages 3–5 with Decko's own name, logo and violet. Top bar: logo, deck name ✎, save state, undo/redo, Insert ▾ (everything, grouped), AI assist, Present, Export, ⋯, account.
+- Toolbar card above the slide with the quick inserts and the theme. The numbered rail shows the current slide with a violet number.
+- Right panel: Design / Motion / AI / Check. Collapsible sections, layout thumbnails that preview your own slide, theme colours, Bold and Clear formatting for text.
+- "Refine with AI" pill and a ⋯ menu (duplicate, lock, layer order, delete) on the selected element.
+- Light / Dark / System for the editor only (⋯ menu). Slides never change.
+- **Check:** 380 unit tests, 19 Playwright tests, screenshots in light, dark and on a phone.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

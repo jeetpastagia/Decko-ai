@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Box, Check, Circle, CloudOff, History, ImageIcon, Keyboard, Loader2, Minus, Play, Redo2, Sparkles, Square, Star, Stethoscope, Triangle, Type, Undo2, BarChart3, Table2, Workflow } from "lucide-react";
+import { AlertTriangle, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, ImageIcon, Loader2, Minus, Pencil, Play, Redo2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
@@ -20,7 +20,26 @@ import { PropertiesPanel } from "./PropertiesPanel";
 import { PhotoPicker } from "./PhotoPicker";
 import { ModelPicker } from "./ModelPicker";
 import { SlideRail } from "./SlideRail";
+import { InsertMenu, MoreMenu } from "./TopBarMenus";
+import { AiPanel } from "./AiPanel";
+import { AccountBadge } from "./AccountBadge";
+import { useAppearance } from "./appearance";
+import { DeckoLogo } from "@/components/brand/DeckoLogo";
+import type { ChartElement, DiagramElement } from "@/slide-engine/schema";
 
+
+/** What "Refine with AI" suggests for the selected element; the user can change it before sending. */
+function refineDraft(el: SlideElement): string {
+  const quote = (t: string) => (t.length > 60 ? `${t.slice(0, 57).trim()}…` : t);
+  switch (el.type) {
+    case "text": return el.content.trim() ? `Improve the text "${quote(el.content.replace(/\s+/g, " ").trim())}": clearer and more specific` : "Write the text for this slide";
+    case "chart": return "Explain what the chart shows in one clear takeaway";
+    case "table": return "Make the table easier to compare";
+    case "diagram": return "Make the diagram steps clearer and more specific";
+    case "image": return "Make the text work better with the photo";
+    default: return "Improve this slide";
+  }
+}
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
@@ -48,7 +67,10 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
-  const [sideTab, setSideTab] = useState<"design" | "motion" | "check">("design");
+  const [sideTab, setSideTab] = useState<"design" | "motion" | "ai" | "check">("design");
+  /** What "Refine with AI" pre-fills in the AI panel; the key re-mounts it so the text is replaced. */
+  const [aiDraft, setAiDraft] = useState<{ text: string; key: number }>({ text: "", key: 0 });
+  const { appearance, setAppearance } = useAppearance();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
@@ -158,8 +180,12 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
-  function addVisual(kind: "chart" | "table" | "diagram") {
-    const el = kind === "chart" ? newChartElement() : kind === "table" ? newTableElement() : newDiagramElement();
+  function openAi(draft?: string) {
+    setSideTab("ai");
+    if (draft !== undefined) setAiDraft((d) => ({ text: draft, key: d.key + 1 }));
+  }
+  function addVisual(kind: "chart" | "table" | "diagram", type?: string) {
+    const el = kind === "chart" ? newChartElement(type as ChartElement["chartType"] | undefined) : kind === "table" ? newTableElement() : newDiagramElement(type as DiagramElement["diagramType"] | undefined);
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
@@ -169,126 +195,140 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     setSelectedId(el.id);
   }
 
-  const toolButton = "grid h-8 w-8 place-items-center rounded-md border border-[#e4e1ee] bg-white text-[#3b3950] hover:text-[#6246dc] disabled:opacity-35";
+  const cardButton = "grid h-7 w-7 xl:h-8 xl:w-8 place-items-center rounded-lg border border-transparent bg-transparent text-[var(--ed-ink2)] hover:border-[var(--ed-accent-line)] hover:bg-[var(--ed-hover)] hover:text-[var(--ed-accent)]";
+  const toolButton = "grid h-8 w-8 place-items-center rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] text-[var(--ed-ink2)] hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)] disabled:opacity-35";
 
   return (
-    <div className="flex h-screen flex-col bg-[#f4f3f9]">
-      {/* Top bar */}
-      <header className="flex flex-wrap items-center gap-2 border-b border-[#e9e6f2] bg-white px-3 py-2">
-        <Link href="/" aria-label="Back to home" className={toolButton}><ArrowLeft size={15} /></Link>
-        <label className="min-w-[160px] flex-1">
-          <span className="sr-only">Presentation title</span>
-          <input value={doc.title} maxLength={200} onChange={(e) => dispatch({ type: "rename_deck", title: e.target.value })}
-            className="w-full max-w-[420px] rounded-md border border-transparent bg-transparent px-2 py-1 font-[family-name:var(--font-manrope)] text-[15px] font-bold text-[#25233a] hover:border-[#e4e1ee] focus:border-[#8c72ff] focus:outline-none" />
-        </label>
+    <div className="ed-root flex h-screen flex-col bg-[var(--ed-app)] text-[var(--ed-ink)]">
+      {/* Top bar (owner review pages 4–5): brand, deck name, history, insert, theme | AI, Present, Export */}
+      <header className="flex flex-wrap items-center gap-2 border-b border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2">
+        <Link href="/" aria-label="Back to home" title="Back to home" className="flex shrink-0 items-center rounded-lg p-0.5 no-underline hover:bg-[var(--ed-hover)]"><DeckoLogo size={30} /></Link>
+        <div className="flex min-w-[150px] flex-1 items-center gap-1 md:flex-none">
+          <label className="group flex min-w-0 items-center gap-1 rounded-lg border border-transparent px-1.5 hover:border-[var(--ed-line)] focus-within:border-[var(--ed-focus)]">
+            <span className="sr-only">Presentation title</span>
+            <input value={doc.title} maxLength={200} onChange={(e) => dispatch({ type: "rename_deck", title: e.target.value })} size={Math.min(40, Math.max(12, doc.title.length + 1))}
+              className="min-w-0 border-0 bg-transparent py-1 font-[family-name:var(--font-manrope)] text-[15px] font-bold text-[var(--ed-ink)] focus:outline-none" />
+            <Pencil size={13} aria-hidden className="shrink-0 text-[var(--ed-faint)] group-hover:text-[var(--ed-accent)]" />
+          </label>
+          <span role="status" className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--ed-muted)]" title={saveState === "saved" ? (cloudId ? "Saved to your account" : "Saved in this browser") : undefined}>
+            {saveState === "saving" && <><Loader2 size={12} className="animate-spin" /> Saving…</>}
+            {saveState === "saved" && <><Check size={12} className="text-[var(--ed-good)]" /> <span className="hidden lg:inline">{cloudId ? "Saved to your account" : "Saved in this browser"}</span><span className="lg:hidden">Saved</span></>}
+            {(saveState === "error" || saveState === "offline") && <><CloudOff size={12} className="text-[var(--ed-bad)]" /> {saveState === "offline" ? "Offline — not saved" : "Not saved"} <button type="button" onClick={persistence.retry} className="border-0 bg-transparent p-0 text-[var(--ed-accent)] underline">Retry</button></>}
+            {(saveState === "conflict" || saveState === "signed-out") && <><AlertTriangle size={12} className="text-[var(--ed-bad)]" /> Not saved</>}
+          </span>
+        </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="History">
+        <div className="flex items-center gap-0.5" role="group" aria-label="History">
           <button type="button" className={toolButton} aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled={history.past.length === 0} onClick={() => send({ type: "undo" })}><Undo2 size={15} /></button>
           <button type="button" className={toolButton} aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)" disabled={history.future.length === 0} onClick={() => send({ type: "redo" })}><Redo2 size={15} /></button>
         </div>
+        <InsertMenu onText={addText} onPhoto={() => setPhotoPickerOpen(true)} onModel={() => setModelPickerOpen(true)} onShape={addShape}
+          onChart={(t) => addVisual("chart", t)} onTable={() => addVisual("table")} onDiagram={(t) => addVisual("diagram", t)} />
 
-        <div className="flex items-center gap-1" role="group" aria-label="Insert">
-          <button type="button" className={toolButton} aria-label="Add text box" title="Add text box" onClick={addText}><Type size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add photo" title="Add photo (free photos from Unsplash)" onClick={() => setPhotoPickerOpen(true)}><ImageIcon size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add 3D model" title="Add 3D model (built-in or your own .glb)" onClick={() => setModelPickerOpen(true)}><Box size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add rectangle" title="Add rectangle" onClick={() => addShape("roundedRectangle")}><Square size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add ellipse" title="Add ellipse" onClick={() => addShape("ellipse")}><Circle size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add line" title="Add line" onClick={() => addShape("line")}><Minus size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add arrow" title="Add arrow" onClick={() => addShape("arrow")}><ArrowIcon size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add triangle" title="Add triangle" onClick={() => addShape("triangle")}><Triangle size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add star" title="Add star (more shapes in the Shape menu)" onClick={() => addShape("star")}><Star size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add chart" title="Add chart (paste your data from Excel or Sheets)" onClick={() => addVisual("chart")}><BarChart3 size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add table" title="Add table" onClick={() => addVisual("table")}><Table2 size={15} /></button>
-          <button type="button" className={toolButton} aria-label="Add diagram" title="Add diagram (process, timeline, SWOT, org chart…)" onClick={() => addVisual("diagram")}><Workflow size={15} /></button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button type="button" onClick={() => openAi()} aria-pressed={sideTab === "ai"} aria-label="AI assist" title="AI assist: rewrite this slide"
+            className={`flex h-8 items-center gap-1.5 rounded-lg border-0 px-2.5 text-[12px] font-semibold ${sideTab === "ai" ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"}`}>
+            <Sparkles size={14} /> <span className="hidden sm:inline">AI assist</span>
+          </button>
+          <a href={`/present?slide=${index + 1}${idQuery}`} onClick={present} title="Present from this slide (opens full screen view)"
+            className="flex h-8 items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-white no-underline hover:bg-[var(--ed-accent-hover)]"><Play size={13} /> Present</a>
+          <ExportMenu doc={doc} prepare={persistence.saveNow} printQuery={idQuery} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")} />
+          <MoreMenu appearance={appearance} onAppearance={setAppearance} onShortcuts={() => setShowShortcuts(true)} onVersions={cloudId ? () => setShowVersions(true) : undefined} />
+          <AccountBadge />
         </div>
-
-        <label className="flex items-center gap-1.5">
-          <span className="sr-only">Theme</span>
-          <span aria-hidden className="h-5 w-5 rounded-full" style={{ background: `linear-gradient(135deg, ${theme.colors.background} 50%, ${theme.colors.accent} 50%)`, boxShadow: "inset 0 0 0 1px #0002" }} />
-          <select value={doc.themeId} onChange={(e) => dispatch({ type: "change_theme", themeId: e.target.value })} className="rounded-md border border-[#e4e1ee] bg-white px-2 py-1.5 text-[12px]">
-            {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
-
-        <span role="status" className="flex min-w-[92px] items-center gap-1 text-[11px] text-[#6e6c80]">
-          {saveState === "saving" && <><Loader2 size={12} className="animate-spin" /> Saving…</>}
-          {saveState === "saved" && <><Check size={12} className="text-[#2f7d4a]" /> {cloudId ? "Saved to your account" : "Saved in this browser"}</>}
-          {(saveState === "error" || saveState === "offline") && <><CloudOff size={12} className="text-[#a3123a]" /> {saveState === "offline" ? "Offline — not saved" : "Not saved"} <button type="button" onClick={persistence.retry} className="underline">Retry</button></>}
-          {(saveState === "conflict" || saveState === "signed-out") && <><AlertTriangle size={12} className="text-[#a3123a]" /> Not saved</>}
-        </span>
-
-        <button type="button" className={toolButton} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" onClick={() => setShowShortcuts(true)}><Keyboard size={15} /></button>
-        <a href={`/present?slide=${index + 1}${idQuery}`} onClick={present} title="Present from this slide (opens full screen view)"
-          className="flex items-center gap-1 rounded-md border-0 bg-[#6246dc] px-3 py-1.5 text-[12px] font-semibold text-white no-underline hover:bg-[#5236c8]"><Play size={13} /> Present</a>
-        {cloudId && <button type="button" className={toolButton} aria-label="Version history" title="Version history" onClick={() => setShowVersions(true)}><History size={15} /></button>}
-        <ExportMenu doc={doc} prepare={persistence.saveNow} printQuery={idQuery} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")} />
       </header>
 
       {target.kind === "local" && (saveToAccount || signInHint) && (
-        <div className="flex flex-wrap items-center gap-2 bg-[#f4f1ff] px-4 py-1.5 text-[12px] text-[#3b3392]">
+        <div className="flex flex-wrap items-center gap-2 bg-[var(--ed-accent-soft)] px-4 py-1.5 text-[12px] text-[var(--ed-accent-ink)]">
           <CloudOff size={13} /> This presentation is only saved in this browser.
           {saveToAccount ? (
             <button type="button" disabled={importState === "busy"}
               onClick={() => { setImportState("busy"); saveToAccount(doc).catch(() => setImportState("error")); }}
-              className="rounded-md border-0 bg-[#6246dc] px-2.5 py-0.5 font-semibold text-white disabled:opacity-60">
+              className="rounded-md border-0 bg-[var(--ed-accent)] px-2.5 py-0.5 font-semibold text-white disabled:opacity-60">
               {importState === "busy" ? "Saving…" : "Save to my account"}
             </button>
           ) : (
-            <a href="/login?next=%2Feditor" className="font-semibold text-[#6246dc] underline">Sign in to save it to your account</a>
+            <a href="/login?next=%2Feditor" className="font-semibold text-[var(--ed-accent)] underline">Sign in to save it to your account</a>
           )}
-          {importState === "error" && <span className="text-[#8a1f35]">Couldn&apos;t save it — please try again.</span>}
+          {importState === "error" && <span className="text-[var(--ed-bad-ink)]">Couldn&apos;t save it — please try again.</span>}
         </div>
       )}
       {saveState === "conflict" && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 bg-[#fff8e6] px-4 py-2 text-[12px] text-[#7a5200]">
+        <div role="alert" className="flex flex-wrap items-center gap-2 bg-[var(--ed-warn-bg)] px-4 py-2 text-[12px] text-[var(--ed-warn)]">
           <AlertTriangle size={13} /> This presentation was changed in another tab or on another device. Autosave is paused so nothing is lost.
-          <button type="button" onClick={() => window.location.reload()} className="rounded-md border border-[#e8c97a] bg-white px-2 py-0.5">Load the latest version</button>
-          <button type="button" onClick={() => void persistence.overwrite()} className="rounded-md border border-[#e8c97a] bg-white px-2 py-0.5">Keep my version</button>
+          <button type="button" onClick={() => window.location.reload()} className="rounded-md border border-[var(--ed-warn-line)] bg-[var(--ed-surface)] px-2 py-0.5">Load the latest version</button>
+          <button type="button" onClick={() => void persistence.overwrite()} className="rounded-md border border-[var(--ed-warn-line)] bg-[var(--ed-surface)] px-2 py-0.5">Keep my version</button>
         </div>
       )}
       {saveState === "signed-out" && (
-        <div role="alert" className="flex items-center gap-2 bg-[#fff5f7] px-4 py-2 text-[12px] text-[#8a1f35]">
+        <div role="alert" className="flex items-center gap-2 bg-[var(--ed-bad-bg)] px-4 py-2 text-[12px] text-[var(--ed-bad-ink)]">
           <AlertTriangle size={13} /> You&apos;ve been signed out, so changes aren&apos;t being saved.
           <a href={`/login?next=${encodeURIComponent(`/editor?id=${cloudId ?? ""}`)}`} target="_blank" rel="noopener" className="font-semibold underline">Sign in again</a>
-          <span>then</span><button type="button" onClick={persistence.resume} className="rounded-md border border-[#f3c1cc] bg-white px-2 py-0.5">Retry saving</button>
+          <span>then</span><button type="button" onClick={persistence.resume} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2 py-0.5">Retry saving</button>
         </div>
       )}
       {history.error && (
-        <div role="alert" className="flex items-center justify-between gap-2 bg-[#fff5f7] px-4 py-1.5 text-[12px] text-[#8a1f35]">
+        <div role="alert" className="flex items-center justify-between gap-2 bg-[var(--ed-bad-bg)] px-4 py-1.5 text-[12px] text-[var(--ed-bad-ink)]">
           <span className="flex items-center gap-1.5"><AlertTriangle size={13} /> {history.error}</span>
           <button type="button" onClick={() => send({ type: "clear_error" })} aria-label="Dismiss" className="border-0 bg-transparent text-[16px]">×</button>
         </div>
       )}
 
       {/* Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[170px_minmax(0,1fr)_290px]">
-        <div className="hidden min-h-0 border-r border-[#e9e6f2] bg-white p-3 md:block">
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[190px_minmax(0,1fr)_300px]">
+        <div className="hidden min-h-0 border-r border-[var(--ed-line)] bg-[var(--ed-surface)] p-3 md:block">
           <SlideRail slides={doc.slides} activeIndex={index} theme={theme} onActivate={activate} dispatch={dispatch} flags={slideFlags} />
         </div>
 
         <main className="min-h-0 overflow-y-auto p-4 md:p-6">
           <div className="mx-auto max-w-[960px]">
-            <EditorCanvas slide={slide} slideIndex={index} total={doc.slides.length} theme={theme} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} overflowIds={overflowIds} />
-            <div className="mt-3 flex items-center justify-between text-[11px] text-[#6e6c80] md:hidden">
-              <button type="button" disabled={index === 0} onClick={() => activate(index - 1)} className="rounded-md border border-[#e4e1ee] bg-white px-2 py-1 disabled:opacity-40">Previous</button>
+            {/* Toolbar card (owner review page 5): quick inserts and the deck theme. Everything is also in Insert ▾. */}
+            <div className="mb-3 hidden flex-nowrap items-center justify-center gap-1 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 shadow-sm md:flex">
+    <div className="flex items-center gap-0.5 xl:gap-1" role="group" aria-label="Quick insert">
+              <button type="button" className={cardButton} aria-label="Add text box" title="Add text box" onClick={addText}><Type size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add photo" title="Add photo (free photos from Unsplash)" onClick={() => setPhotoPickerOpen(true)}><ImageIcon size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add 3D model" title="Add 3D model (built-in or your own .glb)" onClick={() => setModelPickerOpen(true)}><Box size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add rectangle" title="Add rectangle" onClick={() => addShape("roundedRectangle")}><Square size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add ellipse" title="Add ellipse" onClick={() => addShape("ellipse")}><Circle size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add line" title="Add line" onClick={() => addShape("line")}><Minus size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add arrow" title="Add arrow" onClick={() => addShape("arrow")}><ArrowIcon size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add triangle" title="Add triangle" onClick={() => addShape("triangle")}><Triangle size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add star" title="Add star (more shapes in Insert)" onClick={() => addShape("star")}><Star size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add chart" title="Add chart (paste your data from Excel or Sheets)" onClick={() => addVisual("chart")}><BarChart3 size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add table" title="Add table" onClick={() => addVisual("table")}><Table2 size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add diagram" title="Add diagram (process, timeline, SWOT, org chart…)" onClick={() => addVisual("diagram")}><Workflow size={15} /></button>
+            </div>
+              <span aria-hidden className="mx-1 h-6 w-px bg-[var(--ed-line)]" />
+            <label className="flex items-center gap-1.5">
+              <span className="sr-only">Theme</span>
+              <span aria-hidden className="h-6 w-6 shrink-0 rounded-full" style={{ background: `linear-gradient(135deg, ${theme.colors.background} 50%, ${theme.colors.accent} 50%)`, boxShadow: "inset 0 0 0 1px #0002" }} />
+              <select value={doc.themeId} onChange={(e) => dispatch({ type: "change_theme", themeId: e.target.value })} className="h-8 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 text-[12px] text-[var(--ed-ink)]">
+                {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+            </div>
+            <EditorCanvas slide={slide} slideIndex={index} total={doc.slides.length} theme={theme} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} overflowIds={overflowIds}
+              onRefine={(el) => openAi(refineDraft(el))} onDuplicate={(el) => { const copy = cloneElement(el); dispatch({ type: "add_element", slideId: slide.id, element: copy }); setSelectedId(copy.id); }} />
+            <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--ed-muted)] md:hidden">
+              <button type="button" disabled={index === 0} onClick={() => activate(index - 1)} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 disabled:opacity-40">Previous</button>
               <span>Slide {index + 1} / {doc.slides.length}</span>
-              <button type="button" disabled={index === doc.slides.length - 1} onClick={() => activate(index + 1)} className="rounded-md border border-[#e4e1ee] bg-white px-2 py-1 disabled:opacity-40">Next</button>
+              <button type="button" disabled={index === doc.slides.length - 1} onClick={() => activate(index + 1)} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 disabled:opacity-40">Next</button>
             </div>
             <label className="mt-4 block">
-              <span className="mb-1 block text-[11px] font-bold tracking-wide text-[#6e6c80]">SPEAKER NOTES — SLIDE {index + 1}</span>
+              <span className="mb-1 block text-[11px] font-bold tracking-wide text-[var(--ed-muted)]">SPEAKER NOTES — SLIDE {index + 1}</span>
               <textarea value={slide.speakerNotes} maxLength={10000} onChange={(e) => dispatch({ type: "update_notes", slideId: slide.id, speakerNotes: e.target.value })}
-                placeholder="What will you say on this slide?" className="min-h-[90px] w-full resize-y rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] focus:border-[#8c72ff] focus:outline-none" />
+                placeholder="What will you say on this slide?" className="min-h-[90px] w-full resize-y rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2 text-[13px] focus:border-[var(--ed-focus)] focus:outline-none" />
             </label>
-            <p className="mt-2 text-[10px] text-[#8a88a0]">{cloudId ? "Saved to your account automatically. " : "Saved in this browser only — sign in to keep it in your account. "}Press ? for keyboard shortcuts.</p>
+            <p className="mt-2 text-[10px] text-[var(--ed-faint)]">{cloudId ? "Saved to your account automatically. " : "Saved in this browser only — sign in to keep it in your account. "}Press ? for keyboard shortcuts.</p>
           </div>
         </main>
 
-        <div className="flex min-h-0 flex-col border-l border-[#e9e6f2] bg-white">
-          <div role="tablist" aria-label="Side panel" className="flex shrink-0 border-b border-[#e9e6f2]">
-            {([["design", "Design"], ["motion", "Motion"], ["check", "Check"]] as const).map(([id, label]) => (
+        <div className="flex min-h-0 flex-col border-l border-[var(--ed-line)] bg-[var(--ed-surface)]">
+          <div role="tablist" aria-label="Side panel" className="flex shrink-0 border-b border-[var(--ed-line)]">
+            {([["design", "Design"], ["motion", "Motion"], ["ai", "AI"], ["check", "Check"]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={sideTab === id} onClick={() => setSideTab(id)}
-                className={`flex flex-1 items-center justify-center gap-1.5 border-0 border-b-2 bg-transparent py-2 text-[12px] font-bold ${sideTab === id ? "border-[#6246dc] text-[#6246dc]" : "border-transparent text-[#6e6c80]"}`}>
-                {id === "check" && <Stethoscope size={13} />}{id === "motion" && <Sparkles size={13} />}{label}
+                className={`flex flex-1 items-center justify-center gap-1.5 border-0 border-b-2 bg-transparent py-2 text-[12px] font-bold ${sideTab === id ? "border-[var(--ed-accent)] text-[var(--ed-accent)]" : "border-transparent text-[var(--ed-muted)]"}`}>
+                {id === "check" && <Stethoscope size={13} />}{id === "motion" && <Wand2 size={13} />}{id === "ai" && <Sparkles size={13} />}{label}
                 {id === "check" && problemCount > 0 && <span className="rounded-full bg-[#e0455f] px-1.5 text-[10px] leading-4 text-white">{problemCount}</span>}
               </button>
             ))}
@@ -296,6 +336,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
             {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} onSelect={setSelectedId} dispatch={dispatch} />}
             {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
+            {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} dispatch={dispatch} onSelect={setSelectedId} />}
             {sideTab === "check" && <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}
           </div>
         </div>

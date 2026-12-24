@@ -68,40 +68,40 @@ export function VersionsDialog({ presentationId, onClose, beforeAction, currentR
 
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-labelledby="versions-title"
-      className="m-auto w-[min(520px,94vw)] rounded-xl border border-[#e4e1ee] p-0 shadow-2xl backdrop:bg-[#1b173c]/40">
+      className="m-auto w-[min(520px,94vw)] rounded-xl border border-[var(--ed-line)] p-0 shadow-2xl backdrop:bg-[#1b173c]/40">
       <div className="flex max-h-[80vh] flex-col px-5 py-4">
         <div className="flex items-center justify-between">
-          <h2 id="versions-title" className="m-0 flex items-center gap-2 text-[15px] font-bold text-[#25233a]"><History size={16} /> Version history</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="border-0 bg-transparent text-[20px] leading-none text-[#6e6c80]">×</button>
+          <h2 id="versions-title" className="m-0 flex items-center gap-2 text-[15px] font-bold text-[var(--ed-ink)]"><History size={16} /> Version history</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="border-0 bg-transparent text-[20px] leading-none text-[var(--ed-muted)]">×</button>
         </div>
-        <p className="m-0 mt-1 text-[12px] text-[#6e6c80]">Versions are saved automatically every 10 minutes while you edit. The newest 50 are kept.</p>
+        <p className="m-0 mt-1 text-[12px] text-[var(--ed-muted)]">Versions are saved automatically every 10 minutes while you edit. The newest 50 are kept.</p>
 
         <div className="mt-3 flex gap-2">
           <label className="flex-1"><span className="sr-only">Version name</span>
             <input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="Name this version (e.g. Before client review)"
-              className="w-full rounded-md border border-[#e4e1ee] px-2.5 py-1.5 text-[13px] focus:border-[#8c72ff] focus:outline-none" />
+              className="w-full rounded-md border border-[var(--ed-line)] px-2.5 py-1.5 text-[13px] focus:border-[var(--ed-focus)] focus:outline-none" />
           </label>
-          <button type="button" disabled={busy !== null} onClick={() => void saveVersion()} className="flex items-center gap-1.5 rounded-md border-0 bg-[#6246dc] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60">
+          <button type="button" disabled={busy !== null} onClick={() => void saveVersion()} className="flex items-center gap-1.5 rounded-md border-0 bg-[var(--ed-accent)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60">
             {busy === "save" ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save version
           </button>
         </div>
 
-        {error && <p role="alert" className="m-0 mt-2 rounded-md bg-[#fff5f7] px-2.5 py-1.5 text-[12px] text-[#8a1f35]">{error}</p>}
+        {error && <p role="alert" className="m-0 mt-2 rounded-md bg-[var(--ed-bad-bg)] px-2.5 py-1.5 text-[12px] text-[var(--ed-bad-ink)]">{error}</p>}
 
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
           {versions === null ? (
-            <p role="status" className="flex items-center gap-2 text-[13px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Loading…</p>
+            <p role="status" className="flex items-center gap-2 text-[13px] text-[var(--ed-muted)]"><Loader2 size={14} className="animate-spin" /> Loading…</p>
           ) : versions.length === 0 ? (
-            <p className="text-[13px] text-[#6e6c80]">No versions yet.</p>
+            <p className="text-[13px] text-[var(--ed-muted)]">No versions yet.</p>
           ) : (
             <ul className="m-0 list-none space-y-1 p-0" aria-label="Versions">
               {versions.map((v, i) => (
-                <li key={v.id} className="flex items-center gap-3 rounded-lg border border-[#eeecf4] px-3 py-2">
+                <li key={v.id} className="flex items-center gap-3 rounded-lg border border-[var(--ed-line)] px-3 py-2">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-[#25233a]">{v.changeSummary || `Version ${v.versionNumber}`}</span>
-                    <span className="block text-[11px] text-[#8a88a0]">Version {v.versionNumber} · {when(v.createdAt)}{i === 0 ? " · latest" : ""}</span>
+                    <span className="block truncate text-[13px] font-semibold text-[var(--ed-ink)]">{v.changeSummary || `Version ${v.versionNumber}`}</span>
+                    <span className="block text-[11px] text-[var(--ed-faint)]">Version {v.versionNumber} · {when(v.createdAt)}{i === 0 ? " · latest" : ""}</span>
                   </span>
-                  <button type="button" disabled={busy !== null} onClick={() => void restore(v)} className="flex items-center gap-1 rounded-md border border-[#d8ceff] bg-white px-2 py-1 text-[12px] font-semibold text-[#6246dc] disabled:opacity-50">
+                  <button type="button" disabled={busy !== null} onClick={() => void restore(v)} className="flex items-center gap-1 rounded-md border border-[var(--ed-accent-line)] bg-[var(--ed-surface)] px-2 py-1 text-[12px] font-semibold text-[var(--ed-accent)] disabled:opacity-50">
                     {busy === v.id ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Restore
                   </button>
                 </li>

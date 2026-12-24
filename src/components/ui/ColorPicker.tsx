@@ -39,11 +39,11 @@ export function ColorPicker({ label, theme, value, onChange, allowNone }: Props)
   const current = value.custom ?? (value.token ? theme.colors[value.token] : "#ffffff");
 
   const swatch = (selected: boolean) =>
-    `relative grid h-6 w-6 shrink-0 place-items-center rounded-full border p-0 ${selected ? "border-transparent ring-2 ring-[#6246dc] ring-offset-2" : "border-[#d9d6e5] hover:ring-2 hover:ring-[#d8ceff] hover:ring-offset-1"}`;
+    `relative grid h-6 w-6 shrink-0 place-items-center rounded-full border p-0 ${selected ? "border-transparent ring-2 ring-[var(--ed-accent)] ring-offset-2 ring-offset-[var(--ed-surface)]" : "border-[var(--ed-line)] hover:ring-2 hover:ring-[var(--ed-accent-line)] hover:ring-offset-1"}`;
 
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-1.5 block text-[10px] font-bold tracking-wide text-[#6e6c80]">{label}</legend>
+      <legend className="mb-1.5 block text-[10px] font-bold tracking-wide text-[var(--ed-muted)]">{label}</legend>
       <div className="flex flex-wrap items-center gap-1.5">
         {allowNone && (
           <button type="button" title="None" aria-label="No colour" aria-pressed={isNone} onClick={() => onChange({})}
@@ -81,9 +81,9 @@ export function ColorPicker({ label, theme, value, onChange, allowNone }: Props)
             if (HEX.test(v)) onChange({ token: value.token, custom: v.toLowerCase() });
           }}
           onBlur={() => setHexDraft(null)}
-          className="w-[92px] rounded-md border border-[#e4e1ee] bg-white px-2 py-1 font-mono text-[11px] uppercase focus:border-[#8c72ff] focus:outline-none"
+          className="w-[92px] rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 font-mono text-[11px] uppercase focus:border-[var(--ed-focus)] focus:outline-none"
         />
-        {value.custom && <span className="text-[10px] text-[#8a88a0]">Custom · stays fixed when the theme changes</span>}
+        {value.custom && <span className="text-[10px] text-[var(--ed-faint)]">Custom · stays fixed when the theme changes</span>}
       </div>
     </fieldset>
   );

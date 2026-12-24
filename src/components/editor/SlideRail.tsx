@@ -19,7 +19,7 @@ type Props = {
   flags?: ReadonlyMap<string, IssueSeverity>;
 };
 
-const iconButton = "grid h-6 w-6 place-items-center rounded border border-[#e4e1ee] bg-white text-[#55536a] hover:text-[#6246dc] disabled:opacity-30";
+const iconButton = "grid h-6 w-6 place-items-center rounded border border-[var(--ed-line)] bg-[var(--ed-surface)] text-[var(--ed-ink2)] hover:text-[var(--ed-accent)] disabled:opacity-30";
 
 /** Left rail: thumbnails, drag or buttons to reorder, duplicate, delete, add. */
 export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, flags }: Props) {
@@ -63,8 +63,8 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
             className={`group rounded-lg ${dragId === slide.id ? "opacity-40" : ""}`}
           >
             <div className="flex gap-1.5">
-              <span className="flex w-4 flex-col items-end gap-1 pt-1 text-[10px] font-bold text-[#8a88a0]">
-                {i + 1}
+              <span className="flex w-5 flex-col items-end gap-1 pt-1 text-[10px] font-bold text-[var(--ed-faint)]">
+                <span className={i === activeIndex ? "grid h-4 min-w-4 place-items-center rounded bg-[var(--ed-accent)] px-0.5 text-white" : "pr-0.5"}>{i + 1}</span>
                 {flags?.get(slide.id) && (
                   <span role="img" aria-label={flags.get(slide.id) === "error" ? "Has problems" : "Has warnings"} title={flags.get(slide.id) === "error" ? "Has problems — see the Check tab" : "Has warnings — see the Check tab"}
                     className={`h-2 w-2 rounded-full ${flags.get(slide.id) === "error" ? "bg-[#e0455f]" : "bg-[#f0a020]"}`} />
@@ -76,9 +76,9 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
                   onClick={() => onActivate(i)}
                   aria-label={`Slide ${i + 1}`}
                   aria-current={i === activeIndex ? "true" : undefined}
-                  className={`block w-full rounded-md border-2 bg-transparent p-0 ${i === activeIndex ? "border-[#6246dc]" : "border-transparent hover:border-[#d8ceff]"}`}
+                  className={`block w-full rounded-lg border-2 bg-transparent p-0.5 ${i === activeIndex ? "border-[var(--ed-accent)] shadow-[0_4px_14px_rgba(98,70,220,0.25)]" : "border-[var(--ed-line)] hover:border-[var(--ed-accent-line)]"}`}
                 >
-                  <div className="pointer-events-none overflow-hidden rounded" aria-hidden>
+                  <div className="pointer-events-none overflow-hidden rounded-md" aria-hidden>
                     <SlideRenderer slide={slide} theme={theme} />
                   </div>
                 </button>
@@ -95,16 +95,16 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
       </ol>
 
       <div className="relative mt-2">
-        <button type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#cfc6f5] bg-white py-2 text-[12px] font-semibold text-[#6246dc]">
+        <button type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ed-accent-line)] bg-[var(--ed-surface)] py-2 text-[12px] font-semibold text-[var(--ed-accent)]">
           <Plus size={14} /> Add slide
         </button>
         {menuOpen && (
-          <ul role="menu" aria-label="Choose a layout" className="absolute bottom-full left-0 z-20 mb-1 w-56 list-none rounded-lg border border-[#e4e1ee] bg-white p-1 shadow-lg">
+          <ul role="menu" aria-label="Choose a layout" className="absolute bottom-full left-0 z-20 mb-1 w-56 list-none rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1 shadow-lg">
             {Object.values(layouts).map((layout) => (
               <li key={layout.id} role="none">
-                <button role="menuitem" type="button" onClick={() => insert(layout.id)} className="w-full rounded-md border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[#f4f1ff]">
-                  <span className="block text-[12px] font-semibold text-[#25233a]">{layout.name}</span>
-                  <span className="block text-[10px] text-[#6e6c80]">{layout.purpose}</span>
+                <button role="menuitem" type="button" onClick={() => insert(layout.id)} className="w-full rounded-md border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[var(--ed-accent-soft)]">
+                  <span className="block text-[12px] font-semibold text-[var(--ed-ink)]">{layout.name}</span>
+                  <span className="block text-[10px] text-[var(--ed-muted)]">{layout.purpose}</span>
                 </button>
               </li>
             ))}

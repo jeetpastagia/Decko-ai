@@ -65,25 +65,25 @@ export function ExportMenu({ doc, problemCount, onReview, prepare = async () => 
   }
 
   const choose = (format: Format) => (problemCount > 0 ? setPending(format) : void run(format));
-  const item = "flex w-full items-start gap-2.5 rounded-md border-0 bg-transparent px-2.5 py-2 text-left hover:bg-[#f4f1ff] disabled:opacity-50";
+  const item = "flex w-full items-start gap-2.5 rounded-md border-0 bg-transparent px-2.5 py-2 text-left hover:bg-[var(--ed-accent-soft)] disabled:opacity-50";
 
   return (
     <div ref={rootRef} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}
-        className="flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2.5 py-1.5 text-[12px] hover:text-[#6246dc]">
-        {busy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} Export
+        className="flex h-8 items-center gap-1 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2.5 text-[12px] hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)]">
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} <span className="max-sm:sr-only">Export</span>
       </button>
       {open && (
-        <div role="menu" aria-label="Export" className="absolute top-full right-0 z-30 mt-1 w-72 rounded-lg border border-[#e4e1ee] bg-white p-1.5 shadow-xl">
+        <div role="menu" aria-label="Export" className="absolute top-full right-0 z-30 mt-1 w-72 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1.5 shadow-xl">
           {pending ? (
             <div className="p-2" role="alertdialog" aria-label="Export with problems?">
-              <p className="m-0 flex gap-2 text-[12px] text-[#7a2a38]">
-                <AlertTriangle size={15} className="shrink-0 text-[#c0263e]" />
+              <p className="m-0 flex gap-2 text-[12px] text-[var(--ed-bad-ink)]">
+                <AlertTriangle size={15} className="shrink-0 text-[var(--ed-bad)]" />
                 {problemCount === 1 ? "1 problem was" : `${problemCount} problems were`} found, such as text that doesn&apos;t fit its box. It will look the same in the exported file.
               </p>
               <div className="mt-2.5 flex justify-end gap-2">
-                <button type="button" onClick={() => { close(); onReview(); }} className="rounded-md border border-[#e4e1ee] bg-white px-2.5 py-1 text-[12px]">Review issues</button>
-                <button type="button" disabled={busy} onClick={() => void run(pending)} className="rounded-md border-0 bg-[#6246dc] px-2.5 py-1 text-[12px] font-semibold text-white">
+                <button type="button" onClick={() => { close(); onReview(); }} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[12px]">Review issues</button>
+                <button type="button" disabled={busy} onClick={() => void run(pending)} className="rounded-md border-0 bg-[var(--ed-accent)] px-2.5 py-1 text-[12px] font-semibold text-white">
                   {busy ? "Exporting…" : "Export anyway"}
                 </button>
               </div>
@@ -91,16 +91,16 @@ export function ExportMenu({ doc, problemCount, onReview, prepare = async () => 
           ) : (
             <>
               <button type="button" role="menuitem" className={item} disabled={busy} onClick={() => choose("pptx")}>
-                <Presentation size={16} className="mt-0.5 text-[#c4410c]" />
-                <span><span className="block text-[13px] font-semibold text-[#25233a]">PowerPoint (.pptx)</span><span className="block text-[11px] text-[#6e6c80]">Editable slides with speaker notes. Opens in PowerPoint, Keynote and Google Slides.</span></span>
+                <Presentation size={16} className="mt-0.5 text-[var(--ed-warn)]" />
+                <span><span className="block text-[13px] font-semibold text-[var(--ed-ink)]">PowerPoint (.pptx)</span><span className="block text-[11px] text-[var(--ed-muted)]">Editable slides with speaker notes. Opens in PowerPoint, Keynote and Google Slides.</span></span>
               </button>
               <button type="button" role="menuitem" className={item} disabled={busy} onClick={() => choose("pdf")}>
-                <FileText size={16} className="mt-0.5 text-[#c0263e]" />
-                <span><span className="block text-[13px] font-semibold text-[#25233a]">PDF</span><span className="block text-[11px] text-[#6e6c80]">Exactly as on screen, one slide per page. Opens your browser&apos;s print window — choose &quot;Save as PDF&quot;.</span></span>
+                <FileText size={16} className="mt-0.5 text-[var(--ed-bad)]" />
+                <span><span className="block text-[13px] font-semibold text-[var(--ed-ink)]">PDF</span><span className="block text-[11px] text-[var(--ed-muted)]">Exactly as on screen, one slide per page. Opens your browser&apos;s print window — choose &quot;Save as PDF&quot;.</span></span>
               </button>
             </>
           )}
-          {error && <p role="alert" className="m-0 px-2.5 py-1.5 text-[12px] text-[#a3123a]">{error}</p>}
+          {error && <p role="alert" className="m-0 px-2.5 py-1.5 text-[12px] text-[var(--ed-bad)]">{error}</p>}
         </div>
       )}
     </div>
