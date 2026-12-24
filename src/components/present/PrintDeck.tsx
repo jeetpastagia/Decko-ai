@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Printer } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 
 /**
@@ -12,7 +12,7 @@ import type { PresentationDocument } from "@/slide-engine/schema";
  * the screen exactly, with real (selectable) text and embedded fonts.
  */
 export function PrintDeck({ deck, autoPrint, backHref = "/editor" }: { deck: PresentationDocument; autoPrint: boolean; backHref?: string }) {
-  const theme = getTheme(deck.themeId);
+  const theme = deckTheme(deck);
 
   useEffect(() => {
     if (!autoPrint) return;

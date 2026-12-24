@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { ModelMode } from "@/slide-engine/renderer/ModelBox";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { exportFileName } from "./pptx";
 
@@ -51,7 +51,7 @@ function save(blob: Blob, fileName: string) {
 /** Renders the chosen slides (0-based indexes) to pictures and downloads them. */
 export async function downloadSlideImages(doc: PresentationDocument, format: ImageFormat, indexes: number[], onProgress?: (done: number, total: number) => void): Promise<void> {
   const { toBlob } = await import("html-to-image");
-  const theme = getTheme(doc.themeId);
+  const theme = deckTheme(doc);
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   Object.assign(host.style, { position: "fixed", left: "-12000px", top: "0", width: `${IMAGE_WIDTH}px`, height: `${IMAGE_HEIGHT}px`, overflow: "hidden", pointerEvents: "none" });

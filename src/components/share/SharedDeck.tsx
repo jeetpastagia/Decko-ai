@@ -7,7 +7,7 @@ import { DeckoLogo } from "@/components/brand/DeckoLogo";
 import { Presenter } from "@/components/present/Presenter";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { ModelMode } from "@/slide-engine/renderer/ModelBox";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { loadSharedDeck, ShareError } from "@/features/presentations/sharing";
 
@@ -51,7 +51,7 @@ export function SharedDeckRoute({ token, play }: { token: string; play: boolean 
   const here = `/s/${token}`;
   if (play) return <Presenter deck={deck} exitTo={here} speakerView={false} />;
 
-  const theme = getTheme(deck.themeId);
+  const theme = deckTheme(deck);
   const playFrom = (n: number) => `${here}?play=1&slide=${n}`;
   return (
     <main className="min-h-screen bg-[#100e1c] text-white">

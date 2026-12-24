@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, Download, ImageIcon, Loader2, Minus, Pencil, Play, Redo2, Share2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
-import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation } from "@/features/editing/operations";
+import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation, type PhotoChoice } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
-import { getTheme, themes } from "@/slide-engine/themes";
+import { deckTheme, themes } from "@/slide-engine/themes";
 import { newId } from "@/slide-engine/ids";
-import type { ModelSource, Photo, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
+import type { ModelSource, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
 import { EditorCanvas } from "./EditorCanvas";
 import { ShareExportDialog, type DialogTab } from "./ShareExportDialog";
 import { useDeckPersistence, type SaveTarget } from "./useDeckPersistence";
@@ -83,7 +83,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
 
   const index = Math.min(activeIndex, doc.slides.length - 1);
   const slide = doc.slides[index];
-  const theme = getTheme(doc.themeId);
+  const theme = deckTheme(doc);
   // Only ids still on this slide (after undo, delete or a slide change).
   const selectedIds = useMemo(() => selection.filter((id) => slide.elements.some((e) => e.id === id)), [selection, slide.elements]);
   const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
@@ -201,8 +201,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
-  function addPhoto(photo: Photo, altText: string) {
-    const el = newImageElement(photo, altText);
+  function addPhoto(choice: PhotoChoice, altText: string) {
+    const el = newImageElement(choice, altText);
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
@@ -324,7 +324,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
             <div className="mb-3 hidden flex-nowrap items-center justify-center gap-1 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 shadow-sm md:flex">
     <div className="flex items-center gap-0.5 xl:gap-1" role="group" aria-label="Quick insert">
               <button type="button" className={cardButton} aria-label="Add text box" title="Add text box" onClick={addText}><Type size={15} /></button>
-              <button type="button" className={cardButton} aria-label="Add photo" title="Add photo (free photos from Unsplash)" onClick={() => setPhotoPickerOpen(true)}><ImageIcon size={15} /></button>
+              <button type="button" className={cardButton} aria-label="Add photo" title="Add photo (yours or free photos from Unsplash)" onClick={() => setPhotoPickerOpen(true)}><ImageIcon size={15} /></button>
               <button type="button" className={cardButton} aria-label="Add 3D model" title="Add 3D model (built-in or your own .glb)" onClick={() => setModelPickerOpen(true)}><Box size={15} /></button>
               <button type="button" className={cardButton} aria-label="Add rectangle" title="Add rectangle" onClick={() => addShape("roundedRectangle")}><Square size={15} /></button>
               <button type="button" className={cardButton} aria-label="Add ellipse" title="Add ellipse" onClick={() => addShape("ellipse")}><Circle size={15} /></button>
@@ -372,7 +372,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
-            {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} selection={selectedEls} onSelect={setSelectedId} dispatch={dispatch} />}
+            {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} selection={selectedEls} onSelect={setSelectedId} dispatch={dispatch} brand={doc.brand} />}
             {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
             {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} dispatch={dispatch} onSelect={setSelectedId} />}
             {sideTab === "check" && <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}

@@ -40,6 +40,11 @@ In **Authentication**:
    - It adds the `presentation_shares` table, the `get_shared_presentation` function (speaker notes are removed for viewers) and a storage rule so viewers can load the 3D models in a shared deck.
    - Until it's run, the Share tab says "Sharing isn't set up yet (database migration 0007)".
 
+## 3d. Brand Kit and your own photos (v3 Sprint 14, migration 0008)
+1. Run `supabase/migrations/0008_brand_kit_and_photos.sql` (after 0007): **SQL Editor → New query →** paste **→ Run**.
+   - It adds the `brand_kits` table (one per person, private) and the private `photos` storage bucket (JPG/PNG, 5 MB each, 200 per person), and lets viewers of a shared deck see the photos in it.
+   - Until it's run, the Brand Kit is kept in the browser only, and photo uploads say "Photo uploads aren't switched on yet".
+
 ## 4. Connect the app
 1. Go to **Project Settings → API Keys**. You'll also need the **Project URL**, found under **Project Settings → Data API** (or on the Connect dialog).
 2. Open `.env.local` in VS Code (in `C:\dev\decko-ai`) and fill in the two empty lines:

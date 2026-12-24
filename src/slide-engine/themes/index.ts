@@ -1,4 +1,6 @@
-import type { ColorToken, FontToken } from "../schema";
+import type { Brand, ColorToken, FontToken, PresentationDocument } from "../schema";
+import { fonts as fontCatalog } from "../fonts";
+import { contrastRatio } from "../validation/contrast";
 
 export type Theme = {
   id: string;
@@ -7,6 +9,8 @@ export type Theme = {
   description: string;
   colors: Record<ColorToken, string>;
   fonts: Record<FontToken, { css: string; pptx: string }>;
+  /** Brand Kit logo and footer drawn on every slide (v3 Sprint 14). */
+  brand?: { logo?: string; logoAspect?: number; footer?: string };
 };
 
 const fonts = {
@@ -83,4 +87,33 @@ export const defaultThemeId = "midnight-violet";
 
 export function getTheme(themeId: string): Theme {
   return themes.find((theme) => theme.id === themeId) ?? themes.find((theme) => theme.id === defaultThemeId)!;
+}
+
+/** Readable text colour on a custom accent: white or near-black, whichever contrasts more. */
+export function textOn(color: string): string {
+  return contrastRatio(color, "#ffffff") >= contrastRatio(color, "#111111") ? "#ffffff" : "#111111";
+}
+
+/** The theme with a Brand Kit applied: brand accents and fonts, plus the logo and footer to draw. */
+export function brandTheme(theme: Theme, brand: Brand | undefined): Theme {
+  if (!brand) return theme;
+  const accent = brand.accent ?? theme.colors.accent;
+  const overlay = {
+    ...(brand.logo && brand.showLogo !== false ? { logo: brand.logo, ...(brand.logoWidth && brand.logoHeight ? { logoAspect: brand.logoWidth / brand.logoHeight } : {}) } : {}),
+    ...(brand.footer && brand.showFooter !== false ? { footer: brand.footer } : {})
+  };
+  return {
+    ...theme,
+    colors: { ...theme.colors, accent, accent2: brand.accent2 ?? theme.colors.accent2, onAccent: brand.accent ? textOn(accent) : theme.colors.onAccent },
+    fonts: {
+      heading: brand.headingFont ? fontCatalog[brand.headingFont] : theme.fonts.heading,
+      body: brand.bodyFont ? fontCatalog[brand.bodyFont] : theme.fonts.body
+    },
+    ...(overlay.logo || overlay.footer ? { brand: overlay } : {})
+  };
+}
+
+/** The theme a deck is drawn with: its theme plus its brand. Use this, not getTheme(doc.themeId). */
+export function deckTheme(doc: Pick<PresentationDocument, "themeId" | "brand">): Theme {
+  return brandTheme(getTheme(doc.themeId), doc.brand);
 }

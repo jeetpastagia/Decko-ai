@@ -10,7 +10,7 @@
  */
 import type { ModelSource, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import { modelName, modelPalette, type ModelPalette } from "@/features/models/catalog";
-import { getTheme, type Theme } from "@/slide-engine/themes";
+import { deckTheme, type Theme } from "@/slide-engine/themes";
 import { fonts } from "@/slide-engine/fonts";
 import { bulletChars, isListStyle, isNumbered, type ListStyle } from "@/slide-engine/lists";
 import { authorLink, photoCredit, photoSrc } from "@/slide-engine/photos";
@@ -59,12 +59,16 @@ export type PlannedShape = Box & {
 export type PlannedLine = Box & { kind: "line"; color: string; width: number; arrow: boolean };
 export type PlannedPlaceholder = Box & { kind: "placeholder"; label: string; color: string };
 /** A photo, pre-cropped by the CDN to the frame's exact shape (PowerPoint can't "cover"-crop). */
-export type PlannedImage = Box & { kind: "image"; url: string; altText: string; credit: { text: string; url: string }; fallback: PlannedPlaceholder };
+export type PlannedImage = Box & { kind: "image"; url: string; altText: string; credit?: { text: string; url: string }; fallback: PlannedPlaceholder;
+  /** Your own photo (v3 Sprint 14): fetched from storage, cropped to cover by PowerPoint. */
+  upload?: { path: string; width: number; height: number; fit: "cover" | "contain" } };
 /** A 3D model, exported as a still picture of it (PowerPoint has no live 3D we can rely on). */
 export type PlannedModel = Box & { kind: "model"; source: ModelSource; palette: ModelPalette; px: { width: number; height: number }; altText: string; fallback: PlannedPlaceholder };
 export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder | PlannedImage | PlannedModel | PlannedChart | PlannedTable | PlannedDiagram;
 
-export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string };
+/** Brand Kit marks (v3 Sprint 14): footer text bottom left, logo bottom right, on every slide. */
+export type PlannedBrand = { footer?: { text: string; color: string; fontFace: string }; logo?: { data: string; x: number; y: number; w: number; h: number } };
+export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string; brand?: PlannedBrand };
 export type DeckPlan = { title: string; headingFont: string; bodyFont: string; slides: PlannedSlide[] };
 
 const hex = (color: string) => color.replace("#", "").toUpperCase();
@@ -152,6 +156,7 @@ function planElement(el: SlideElement, theme: Theme): PlannedItem {
     case "shape": return planShape(el, theme);
     case "image": {
       const fallback: PlannedPlaceholder = { kind: "placeholder", ...box(el), label: `Photo: ${el.altText || "no description"}`, color: hex(theme.colors.muted) };
+      if (el.upload) return { kind: "image", ...box(el), url: `upload:${el.upload.path}`, altText: el.altText, fallback, upload: { ...el.upload, fit: el.fit } };
       if (!el.photo) return fallback;
       // 1600 px across the full slide width; at least 400 px for small frames.
       const pxW = Math.max(400, Math.round(16 * el.width));
@@ -174,11 +179,25 @@ function planElement(el: SlideElement, theme: Theme): PlannedItem {
 
 export function planSlide(slide: Slide, theme: Theme): PlannedSlide {
   const ordered = slide.elements.map((el, i) => ({ el, z: el.zIndex ?? i, i })).sort((a, b) => a.z - b.z || a.i - b.i);
-  return { background: hex(theme.colors.background), items: ordered.map(({ el }) => planElement(el, theme)), notes: slide.speakerNotes };
+  const brand = planBrand(theme);
+  return { background: hex(theme.colors.background), items: ordered.map(({ el }) => planElement(el, theme)), notes: slide.speakerNotes, ...(brand ? { brand } : {}) };
+}
+
+/** Same places as on screen: footer at 4% / 2.4% from the bottom, logo 5% high at 3% / 2%. */
+function planBrand(theme: Theme): PlannedBrand | undefined {
+  if (!theme.brand) return undefined;
+  const out: PlannedBrand = {};
+  if (theme.brand.footer) out.footer = { text: theme.brand.footer, color: hex(theme.colors.muted), fontFace: theme.fonts.body.pptx };
+  if (theme.brand.logo) {
+    const h = SLIDE_H_IN * 0.05;
+    const w = Math.min(SLIDE_W_IN * 0.16, h * (theme.brand.logoAspect ?? 3));
+    out.logo = { data: theme.brand.logo, x: SLIDE_W_IN * 0.97 - w, y: SLIDE_H_IN * 0.98 - h, w, h };
+  }
+  return out.footer || out.logo ? out : undefined;
 }
 
 export function planDeck(doc: PresentationDocument): DeckPlan {
-  const theme = getTheme(doc.themeId);
+  const theme = deckTheme(doc);
   return { title: doc.title, headingFont: theme.fonts.heading.pptx, bodyFont: theme.fonts.body.pptx, slides: doc.slides.map((s) => planSlide(s, theme)) };
 }
 
@@ -205,6 +224,16 @@ async function fetchDataUrl(url: string): Promise<string | null> {
   }
 }
 
+/** Your own photo, read from storage (owner or shared-deck viewer). Null on failure. */
+async function uploadedDataUrl(path: string): Promise<string | null> {
+  try {
+    const { photoDataUrl } = await import("@/features/photos/uploads");
+    return await photoDataUrl(path);
+  } catch {
+    return null;
+  }
+}
+
 /** Build the PowerPoint file with pptxgenjs (dynamically imported — it's ~400 KB). */
 export async function buildPptx(doc: PresentationDocument) {
   const { default: PptxGenJS } = await import("pptxgenjs");
@@ -217,7 +246,7 @@ export async function buildPptx(doc: PresentationDocument) {
 
   // Fetch every photo once, in parallel, before building slides.
   const urls = [...new Set(plan.slides.flatMap((s) => s.items.flatMap((i) => (i.kind === "image" ? [i.url] : []))))];
-  const images = new Map(await Promise.all(urls.map(async (u) => [u, await fetchDataUrl(u)] as const)));
+  const images = new Map(await Promise.all(urls.map(async (u) => [u, u.startsWith("upload:") ? await uploadedDataUrl(u.slice(7)) : await fetchDataUrl(u)] as const)));
   // 3D models become still pictures, drawn in this browser (three.js loads only if the deck has one).
   const models = plan.slides.flatMap((s) => s.items.filter((i): i is PlannedModel => i.kind === "model"));
   const stage = models.length ? await import("@/features/models/stage").catch(() => null) : null;
@@ -305,11 +334,19 @@ export async function buildPptx(doc: PresentationDocument) {
         });
       } else if (item.kind === "image") {
         const data = images.get(item.url);
-        if (data) {
+        if (data && item.upload) {
+          // PowerPoint scales the picture to cover (or fit in) the frame, like on screen.
+          const ratio = item.upload.width / item.upload.height;
+          const fits = item.upload.fit === "contain" ? ratio > item.w / item.h : ratio < item.w / item.h;
+          const w = fits ? item.w : item.h * ratio;
+          const h = fits ? item.w / ratio : item.h;
+          if (item.upload.fit === "contain") slide.addImage({ ...pos, data, altText: item.altText, x: item.x + (item.w - w) / 2, y: item.y + (item.h - h) / 2, w, h });
+          else slide.addImage({ ...pos, data, altText: item.altText, w, h, sizing: { type: "cover", w: item.w, h: item.h } });
+        } else if (data) {
           slide.addImage({ ...pos, data, altText: item.altText });
           // Photographer credit (Unsplash guideline), small in the frame's corner.
           const cw = Math.min(item.w - 0.1, 3.2);
-          slide.addText([{ text: item.credit.text, options: { hyperlink: { url: item.credit.url } } }], {
+          if (item.credit) slide.addText([{ text: item.credit.text, options: { hyperlink: { url: item.credit.url } } }], {
             x: item.x + item.w - cw - 0.08, y: item.y + item.h - 0.3, w: cw, h: 0.22, margin: [0, 4, 0, 4],
             fontSize: 7, color: "FFFFFF", align: "right", valign: "middle", fill: { color: "000000", transparency: 50 }, fit: "shrink"
           });
@@ -328,6 +365,11 @@ export async function buildPptx(doc: PresentationDocument) {
         slide.addText(item.label, { ...pos, margin: 6, fontSize: 12, color: item.color, align: "center", valign: "middle", line: { color: item.color, width: 1, dashType: "dash" } });
       }
     }
+    if (planned.brand?.footer) {
+      const f = planned.brand.footer;
+      slide.addText(f.text, { x: SLIDE_W_IN * 0.04, y: SLIDE_H_IN * 0.93, w: SLIDE_W_IN * 0.6, h: SLIDE_H_IN * 0.05, margin: 0, fontSize: 10, color: f.color, fontFace: f.fontFace, valign: "bottom", fit: "shrink" });
+    }
+    if (planned.brand?.logo) slide.addImage({ ...planned.brand.logo, altText: "Logo" });
     if (planned.notes.trim()) slide.addNotes(planned.notes);
   }
   return pptx;

@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Maximize, Minimize, NotebookText, X } from "lucide-react";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { keyToAction, startIndexFromSearch } from "@/features/present/state";
 import { browserMotionTier, stepsPerSlide, worldActive } from "@/features/motion/engine";
@@ -33,7 +33,7 @@ export function openSpeakerView(cloudId?: string) {
 export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck: PresentationDocument; cloudId?: string; /** Where Esc goes (samples go back to Home). */ exitTo?: string; /** Off for shared links: viewers have no notes. */ speakerView?: boolean }) {
   const exitHref = exitTo ?? (cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor");
   const total = deck.slides.length;
-  const theme = getTheme(deck.themeId);
+  const theme = deckTheme(deck);
   // The end screen says "Thank you" unless the deck's own last slide already does.
   const endsWithThanks = useMemo(() => {
     const last = deck.slides.at(-1);

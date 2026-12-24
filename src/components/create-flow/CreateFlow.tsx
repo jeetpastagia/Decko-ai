@@ -20,6 +20,7 @@ import { FREE_DECKS_PER_DAY } from "@/features/usage/limits";
 import { clearTopicDraft, readTopicDraft, saveTopicDraft } from "@/features/generation/topic-draft";
 import { getTemplate, type TemplateId } from "@/features/templates/catalog";
 import { readTemplateChoice, saveTemplateChoice } from "@/features/templates/choice";
+import { loadBrandKit, withBrandKit } from "@/features/brand/kit";
 
 type Step = "details" | "outline";
 
@@ -86,6 +87,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   useEffect(() => {
     const id = readTemplateChoice();
     if (id) chooseTemplate(id); // eslint-disable-line react-hooks/set-state-in-effect -- read once from sessionStorage after mount
+    // Otherwise the Brand Kit's default template (if any).
+    else void loadBrandKit().then((kit) => { if (kit.defaultTemplateId) chooseTemplate(kit.defaultTemplateId); });
   }, []);
   const template = getTemplate(form.templateId);
   const [outline, setOutline] = useState<Outline | null>(null);
@@ -147,7 +150,9 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   async function makeSlides() {
     if (!outline) return;
     const cleaned = cleanOutline(outline);
-    const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, cleaned.slides.length)) }, cleaned, signal));
+    const made = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, cleaned.slides.length)) }, cleaned, signal));
+    // Your Brand Kit goes on every new deck (v3 Sprint 14).
+    const deck = made ? withBrandKit(made, await loadBrandKit()) : undefined;
     if (deck) {
       saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
       clearTopicDraft();

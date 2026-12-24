@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search, X } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import { Slide, type PresentationDocument } from "@/slide-engine/schema";
 import { cloud, CloudError } from "@/features/presentations/cloud-client";
 import { deckSearchEntry, highlight, MAX_QUERY_LENGTH, searchDecks, type SearchEntry, type SearchHit } from "@/features/presentations/search";
@@ -22,7 +22,7 @@ function Thumb({ deck }: { deck: Deck }) {
   const parsed = Slide.safeParse(deck.cover);
   return (
     <span className="pointer-events-none block w-[84px] shrink-0 overflow-hidden rounded-md border border-[#ece9f5] bg-[#ece9f5]" aria-hidden>
-      {parsed.success ? <SlideRenderer slide={parsed.data} theme={getTheme(deck.themeId)} /> : <span className="block aspect-video" />}
+      {parsed.success ? <SlideRenderer slide={parsed.data} theme={deckTheme(deck)} /> : <span className="block aspect-video" />}
     </span>
   );
 }

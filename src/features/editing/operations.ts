@@ -8,8 +8,9 @@
 import { buildSlide, carryVisuals, slidePhoto, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
-import { ChartElement as ChartElementSchema, DiagramElement as DiagramElementSchema, ModelElement as ModelElementSchema, Photo, TableElement as TableElementSchema } from "@/slide-engine/schema";
-import type { AmbientKind, ChartElement, ColorToken, DiagramElement, TableElement, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
+import { ChartElement as ChartElementSchema, DiagramElement as DiagramElementSchema, ModelElement as ModelElementSchema, Photo, TableElement as TableElementSchema, UploadedPhoto } from "@/slide-engine/schema";
+import { Brand as BrandSchema } from "@/slide-engine/schema";
+import type { AmbientKind, Brand, ChartElement, ColorToken, DiagramElement, TableElement, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
@@ -25,7 +26,8 @@ export type Operation =
   | { type: "update_text"; slideId: string; elementId: string; content: string }
   | { type: "update_text_style"; slideId: string; elementId: string; style: Partial<TextStyle> }
   | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">> }
-  | { type: "set_photo"; slideId: string; elementId: string; photo: Photo | null; altText?: string }
+  | { type: "set_brand"; brand: Brand | null }
+  | { type: "set_photo"; slideId: string; elementId: string; photo: Photo | null; altText?: string; /** Your own photo instead (v3 Sprint 14). */ upload?: UploadedPhoto }
   | { type: "update_model"; slideId: string; elementId: string; patch: Partial<Pick<ModelElement, "source" | "altText" | "autoSpin" | "colorToken">> }
   | { type: "update_chart"; slideId: string; elementId: string; patch: ChartPatch }
   | { type: "update_table"; slideId: string; elementId: string; patch: Partial<Pick<TableElement, "rows" | "headerRow" | "fontSize">> }
@@ -131,10 +133,27 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         return { ...el, ...op.patch };
       });
 
+    case "set_brand": {
+      // Brand Kit on or off for this deck (v3 Sprint 14).
+      if (!op.brand) { const next = { ...doc }; delete next.brand; return next; }
+      const parsed = BrandSchema.safeParse(op.brand);
+      if (!parsed.success) throw new OperationError("That brand can't be used");
+      return { ...doc, brand: parsed.data };
+    }
+
     case "set_photo":
       return withElement(doc, op.slideId, op.elementId, (el) => {
         if (el.type !== "image") throw new OperationError(`Element ${el.id} is not an image`);
         const next: ImageElement = { ...el, altText: (op.altText ?? el.altText).slice(0, 500) };
+        if (op.upload) {
+          const upload = UploadedPhoto.safeParse(op.upload);
+          if (!upload.success) throw new OperationError("That photo can't be used");
+          delete next.photo;
+          next.upload = upload.data;
+          next.assetId = upload.data.path.split("/")[1].slice(0, 36);
+          return next;
+        }
+        delete next.upload;
         if (op.photo) {
           // Same rules as a saved deck: Unsplash hosts only.
           const photo = Photo.safeParse(op.photo);
@@ -447,8 +466,20 @@ export function newTextElement(overrides: Partial<TextElement> = {}): TextElemen
 }
 
 /** An empty photo frame in the middle of the slide; "Change photo" fills it. */
-export function newImageElement(photo?: Photo, altText = ""): ImageElement {
-  return { id: newId("el"), type: "image", x: 30, y: 22, width: 40, height: 56, assetId: photo?.id ?? "pending", altText: altText.slice(0, 500), fit: "cover", ...(photo ? { photo } : {}) };
+/** What the photo picker returns: a stock photo or one of your own. */
+export type PhotoChoice = { photo: Photo } | { upload: UploadedPhoto };
+
+export function newImageElement(choice?: Photo | PhotoChoice, altText = ""): ImageElement {
+  const c: PhotoChoice | undefined = !choice ? undefined : "upload" in choice || "photo" in choice ? choice : { photo: choice };
+  const base: ImageElement = { id: newId("el"), type: "image", x: 30, y: 22, width: 40, height: 56, assetId: "pending", altText: altText.slice(0, 500), fit: "cover" };
+  if (c && "upload" in c) {
+    // Keep the photo's own shape, within the usual frame.
+    const ratio = (c.upload.width / c.upload.height) * (9 / 16);
+    const width = ratio >= 40 / 56 ? 40 : Math.round(56 * ratio);
+    const height = ratio >= 40 / 56 ? Math.round(40 / ratio) : 56;
+    return { ...base, width, height, x: Math.round(50 - width / 2), y: Math.round(50 - height / 2), assetId: c.upload.path.split("/")[1].slice(0, 36), upload: c.upload };
+  }
+  return c ? { ...base, assetId: c.photo.id, photo: c.photo } : base;
 }
 
 /** A 3D model in the middle-right of the slide, square-ish on screen. */

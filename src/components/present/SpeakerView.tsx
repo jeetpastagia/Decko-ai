@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Minus, MonitorOff, Pause, Play, Plus, RotateCcw } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import type { PresentationDocument } from "@/slide-engine/schema";
 import { formatElapsed, keyToAction } from "@/features/present/state";
 import { deckStyle, stepsPerSlide } from "@/features/motion/engine";
@@ -17,7 +17,7 @@ const btn = "flex items-center gap-1.5 rounded-lg border border-white/15 bg-whit
  */
 export function SpeakerView({ deck }: { deck: PresentationDocument }) {
   const total = deck.slides.length;
-  const theme = getTheme(deck.themeId);
+  const theme = deckTheme(deck);
   const steps = useMemo(() => stepsPerSlide(deck), [deck]);
   const style = deckStyle(deck);
   const [state, dispatch] = usePresentation(steps, 0);
