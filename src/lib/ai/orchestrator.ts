@@ -11,6 +11,7 @@ import { describeAttachments, type Attachment } from "@/features/attachments/sch
 import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
+import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
@@ -96,6 +97,7 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
 
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = []): Promise<Outline> {
   const range = outlineRange(request);
+  const template = getTemplate(request.templateId);
   const raw = await callValidated(
     provider,
     {
@@ -109,6 +111,7 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         slideCountRange: range,
         detail: request.detail,
         endWithThankYouSlide: request.thankYouSlide,
+        ...(template ? { templateStructure: templateStructure(template).map(({ position, role }) => ({ position, role })) } : {}),
         ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {}),
         ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {})
       },
@@ -144,6 +147,9 @@ export async function generateDeck(
   for (let i = 0; i < indexes.length; i += SLIDES_PER_BATCH) batches.push(indexes.slice(i, i + SLIDES_PER_BATCH));
 
   const total = outline.slides.length;
+  const template = getTemplate(request.templateId);
+  // The template's layout for each position; its last layout (the closing) goes to the last slide.
+  const suggested = (i: number) => !template ? undefined : i === total - 1 ? template.slides[template.slides.length - 1].layout : i < template.slides.length - 1 ? template.slides[i].layout : undefined;
   const results = await Promise.all(
     batches.map((positions) =>
       callValidated(
@@ -168,7 +174,8 @@ export async function generateDeck(
               isThankYouSlide: outline.slides[i].kind === "thank-you",
               title: outline.slides[i].title,
               purpose: outline.slides[i].purpose,
-              keyPoints: outline.slides[i].keyPoints
+              keyPoints: outline.slides[i].keyPoints,
+              ...(suggested(i) ? { suggestedLayout: suggested(i) } : {})
             }))
           },
           timeoutMs
@@ -211,10 +218,12 @@ export async function generateDeck(
     locale: request.language.toLowerCase().startsWith("en") ? "en" : request.language.slice(0, 35),
     slides,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
+    // A template brings its own motion style and 3D world or background (v3 Sprint 14).
+    ...(template ? { motion: template.motion } : {})
   });
-  // v2 motion: every new deck starts with a Smooth plan (owner decision 2026-12-19).
-  const valid = PresentationDocument.safeParse(directMotion(doc, DEFAULT_STYLE));
+  // v2 motion: every new deck starts with a Smooth plan (owner decision 2026-12-19), or the template's style.
+  const valid = PresentationDocument.safeParse(directMotion(doc, template?.motion.style ?? DEFAULT_STYLE));
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The generated deck failed validation. Please try again.", true);
   return valid.data;
 }

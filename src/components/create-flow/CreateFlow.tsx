@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
@@ -18,6 +18,8 @@ import { clearPendingAttachments, peekPendingAttachments } from "@/features/atta
 import { startGuest } from "@/features/auth/guest";
 import { FREE_DECKS_PER_DAY } from "@/features/usage/limits";
 import { clearTopicDraft, readTopicDraft, saveTopicDraft } from "@/features/generation/topic-draft";
+import { getTemplate, type TemplateId } from "@/features/templates/catalog";
+import { readTemplateChoice, saveTemplateChoice } from "@/features/templates/choice";
 
 type Step = "details" | "outline";
 
@@ -73,6 +75,19 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     if (new URLSearchParams(window.location.search).has("topic")) window.history.replaceState(null, "", "/create");
   }, []);
   useEffect(() => saveTopicDraft(form.topic), [form.topic]);
+  // A template picked in the gallery (v3 Sprint 14): its theme and length become the starting point.
+  const chooseTemplate = (id: TemplateId | null) => {
+    saveTemplateChoice(id);
+    const t = getTemplate(id);
+    setForm((f) => (t
+      ? { ...f, templateId: t.id, themeId: t.themeId, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, t.slides.length)), thankYouSlide: false }
+      : { ...f, templateId: undefined }));
+  };
+  useEffect(() => {
+    const id = readTemplateChoice();
+    if (id) chooseTemplate(id); // eslint-disable-line react-hooks/set-state-in-effect -- read once from sessionStorage after mount
+  }, []);
+  const template = getTemplate(form.templateId);
   const [outline, setOutline] = useState<Outline | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   // Guest sign-ins turned off in Supabase: fall back to "sign in to create".
@@ -136,6 +151,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     if (deck) {
       saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
       clearTopicDraft();
+      saveTemplateChoice(null);
       // Signed in: save straight to the account. If that fails, fall back to this browser so nothing is lost.
       if (auth.status === "signed-in") {
         try {
@@ -191,6 +207,14 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       <section className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm" aria-busy={busy !== null}>
         {step === "details" && (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
+            {template && (
+              <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e4dcff] bg-[#f6f3ff] px-3 py-2 text-[12px] text-[#4b3aa8]">
+                <LayoutTemplate size={15} aria-hidden />
+                <span><b>Template: {template.name}</b> · {template.motionLabel}. The AI follows its structure.</span>
+                <Link href="/templates" className="ml-auto font-semibold text-[#6246dc]">Change</Link>
+                <button type="button" onClick={() => chooseTemplate(null)} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc] underline">Remove</button>
+              </div>
+            )}
             <label className="block">
               <span className={label}>WHAT IS YOUR PRESENTATION ABOUT?</span>
               <textarea className={`${field} min-h-[110px] resize-y`} value={form.topic} maxLength={1000} autoFocus onChange={(e) => set("topic", e.target.value)} onPaste={tray.dropProps.onPaste}

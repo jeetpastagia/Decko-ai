@@ -245,6 +245,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Export options:** all slides or the current slide; speaker notes can be left out of the PowerPoint file.
 - Sharing needs an account. Browser-only decks are asked to "Save to my account" first; on a site without accounts the Share tab says so.
 
+## ADR-032 — Templates (v3 Sprint 14 part 1, 2026-12-24)
+**Context:** the roadmap's Sprint 14 asks for 6 purpose templates, each with a matching motion style and 3D world, filling the Templates menu item. The gallery follows the UI design PDF page 6 (layout only; no sample names or stock photos).
+**Decision:**
+- **Templates are code** (`src/features/templates/catalog.ts`): a list of slides as layout + content, built through the layout catalog, plus a theme and a deck motion (style and a 3D world or living background). No database, so they work without accounts and can't drift from the schema. Six: Startup pitch, Company profile, Quarterly report, Sales proposal, Lesson, Project roadmap.
+- **Guide text, not fake content:** slide text says what to put there ("Your company name", "The problem you solve"). Chart numbers carry the "Example data: replace with yours" note, and tables use "—".
+- **Use template** offers two ways: *Create with AI* (the topic and template go to /create through sessionStorage, never the URL) or *Fill it in myself* (a fresh copy with new ids, saved to the account or this browser, opened in the editor).
+- **With AI:** `GenerationRequest.templateId` (an allowlisted enum). The outline prompt gets the template's slide roles to follow in order, the slide writer gets a `suggestedLayout` per position (the grounding rules still win: no chart without the user's numbers), and the deck gets the template's motion and 3D world. Prompt version 2026-12-24.2.
+- **Preview** plays the template with its motion at `/present?template=id` (Esc returns to the gallery).
+- **Shared app frame:** the Home sidebar and top bar moved to `AppShell`, so Templates (and the Brand Kit in part 2) share the same menu. The gallery uses the `--ed-*` tokens.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

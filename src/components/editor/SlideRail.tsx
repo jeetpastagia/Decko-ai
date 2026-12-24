@@ -4,6 +4,21 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { layouts, type LayoutId } from "@/slide-engine/layouts";
+
+/** Short, plain hints for people (the layouts' own "purpose" text is written for the AI). */
+const layoutHints: Record<LayoutId, string> = {
+  title: "Opening slide with a big title",
+  section: "Start a new part of the story",
+  bullets: "A title and a few points",
+  "two-column": "Compare two things side by side",
+  photo: "Points beside a photo",
+  quote: "One memorable statement",
+  stat: "One big number with context",
+  chart: "Numbers as a chart",
+  diagram: "A process, timeline or structure",
+  table: "Rows and columns",
+  closing: "Summary or call to action"
+};
 import type { Slide } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
@@ -99,12 +114,12 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
           <Plus size={14} /> Add slide
         </button>
         {menuOpen && (
-          <ul role="menu" aria-label="Choose a layout" className="absolute bottom-full left-0 z-20 mb-1 w-56 list-none rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1 shadow-lg">
+          <ul role="menu" aria-label="Choose a layout" className="absolute bottom-full left-0 z-20 mb-1 max-h-[min(460px,calc(100vh-160px))] w-56 list-none overflow-y-auto overscroll-contain rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1 shadow-lg">
             {Object.values(layouts).map((layout) => (
               <li key={layout.id} role="none">
-                <button role="menuitem" type="button" onClick={() => insert(layout.id)} className="w-full rounded-md border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[var(--ed-accent-soft)]">
+                <button role="menuitem" type="button" onClick={() => insert(layout.id)} className="w-full rounded-md border-0 bg-transparent px-2.5 py-1 text-left hover:bg-[var(--ed-accent-soft)]">
                   <span className="block text-[12px] font-semibold text-[var(--ed-ink)]">{layout.name}</span>
-                  <span className="block text-[10px] text-[var(--ed-muted)]">{layout.purpose}</span>
+                  <span className="block text-[10px] text-[var(--ed-muted)]">{layoutHints[layout.id]}</span>
                 </button>
               </li>
             ))}

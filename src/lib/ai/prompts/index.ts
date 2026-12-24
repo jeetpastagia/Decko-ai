@@ -2,7 +2,7 @@ import { layouts } from "@/slide-engine/layouts";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2026-12-24.1";
+export const PROMPT_VERSION = "2026-12-24.2";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -26,6 +26,9 @@ Rules:
 - purpose: one sentence on what the slide must achieve for the audience.
 - Write in the requested language, for the requested audience and tone.
 - Do not invent statistics, quotes or sources. If a number is illustrative, say so.
+Template (only when "templateStructure" is present; v3 Sprint 14):
+- The user chose a template. Follow its structure: one slide per entry, in the same order, each playing that entry's role for this topic (e.g. role "Problem: The problem you solve" becomes this topic's problem). Write real titles for the topic, never the template's guide text.
+- If slideCountRange can't fit every entry, keep the first and last entries and drop or merge the least important middle ones; if it needs more, add slides where the story needs them.
 Attached files (only when "attachedFiles" is present; the files follow the JSON as separate parts):
 - The files are the main source material. "topic" is the user's request about them (what to make, focus, audience) — follow it. If the topic is generic, present the files' main content.
 - Base titles and keyPoints on the files' actual content: their facts, figures, names, steps and conclusions. Do not add facts that are not in the files unless the topic asks for general background.
@@ -45,6 +48,7 @@ ${layoutGuide}
 Content rules:
 - Keep each slide's title and meaning from its writeSlides item; you may tighten wording.
 - "sourceBrief" (when present) holds facts from the user's own files. Prefer its specific facts and figures; they count as user-supplied for stat slides.
+- suggestedLayout (when present, from the user's template): use that layout unless a rule below rules it out (e.g. a chart or stat without the user's own numbers: then pick another layout).
 - Vary layouts; do not use the same layout three times in a row. Use "title" when isFirstSlide is true and "closing" when isLastSlide is true.
 - Amount of content depends on "detail":
   - "detailed" (rich, informative slides): bullets 4–5 items, each a complete, specific statement of 12–22 words that teaches something (a fact, how/why it works, an example, an impact). leftBullets/rightBullets 3–4 items each, 8–16 words. On title, section, stat and closing slides, write a subtitle of 1–2 informative sentences. Avoid vague filler like "Important for success".
