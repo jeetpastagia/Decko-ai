@@ -292,6 +292,10 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 - Type what you want ("summarise this report for my team in 8 slides"), or leave the box empty to present the files' main content. The AI builds the outline from the files and reads photos (whiteboards, charts, handwritten notes). Key facts are passed on to the slide writer.
 - **Check, real Gemini:** a PDF report plus a whiteboard photo → an 8-slide outline using every fact from both (₹4.8 crore, +31%, 19,400 loaves, Surat, Annapurna food bank, loyalty card, Sunday classes, 2 bakers). 11 new unit tests.
 
+### Reset link on phones (owner bug report, 2026-12-24, branch `fix/reset-link-any-browser`, ADR-027)
+- Bug: "Forgot password" link opened from the Gmail app showed "We couldn't sign you in from that link".
+- Fix: `/auth/confirm` with token-hash links that work in any browser, plus a clear "link expired, get a new one" screen. Owner step: update the Reset Password and Confirm signup templates in Supabase (docs/deploy.md).
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

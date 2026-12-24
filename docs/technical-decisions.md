@@ -190,6 +190,14 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Account deletion removes the user's model files through the Storage API first (cascades can't reach Storage), and stops if that fails.
 - Not in scope: AI choosing models; sharing uploads between accounts; animated (skinned) uploads play as still poses.
 
+## ADR-027 — Email links that work in any browser (2026-12-24)
+**Context:** on a phone, the password reset link failed with "We couldn't sign you in from that link". Supabase's default links use a one-time code (PKCE) that only works in the browser that asked for the email, and the Gmail app opens links in its own browser.
+**Decision:**
+- New route `/auth/confirm` takes `token_hash` + `type` (recovery, email, signup, email_change only) and calls `verifyOtp`, which needs nothing saved in the browser. The Supabase email templates link there (see docs/deploy.md).
+- It still accepts the old `code` links, so emails sent before the template change keep working where they did before. `/auth/callback` stays for the same reason.
+- A failed reset link opens "Reset your password" with a clear message (`/login?error=reset`), instead of the generic sign-in error.
+- `next` still goes through `safeNext`, so a link can never send someone to another site.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.
