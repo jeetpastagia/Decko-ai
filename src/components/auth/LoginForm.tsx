@@ -7,6 +7,7 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { authErrorMessage, safeNext } from "@/features/auth/safe-next";
 import { sendResetEmail } from "@/features/auth/recovery";
 import { AuthCard, authButton, authField, authLabel } from "./AuthCard";
+import { PasswordInput } from "./PasswordInput";
 
 type Mode = "sign-in" | "sign-up" | "forgot";
 const MIN_PASSWORD = 8;
@@ -130,10 +131,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
           <input className={authField} type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} />
         </label>
         {mode !== "forgot" && (
-          <label className="block"><span className={authLabel}>Password</span>
-            <input className={authField} type="password" autoComplete={mode === "sign-up" ? "new-password" : "current-password"} required minLength={MIN_PASSWORD} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
-            {mode === "sign-up" && <span className="mt-1 block text-[11px] text-[#8a88a0]">At least {MIN_PASSWORD} characters.</span>}
-          </label>
+          <PasswordInput label="Password" hint={mode === "sign-up" ? `At least ${MIN_PASSWORD} characters.` : undefined} autoComplete={mode === "sign-up" ? "new-password" : "current-password"} required minLength={MIN_PASSWORD} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
         )}
         {error && <p role="alert" className="m-0 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
         <button type="submit" disabled={busy || !email} className={authButton}>
