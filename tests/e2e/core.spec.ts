@@ -510,3 +510,28 @@ test("charts, tables and diagrams: insert, paste data, present with motion, expo
   expect(slide1).toContain("Opportunities");
   expect(errors).toEqual([]);
 });
+
+test("templates: open from the menu, preview with motion, fill one in yourself", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Templates" }).click();
+  await expect(page).toHaveURL(/\/templates$/);
+  await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Education" }).click();
+  await expect(page.getByRole("button", { name: /^Use .* template$/ })).toHaveCount(1);
+
+  // Preview plays with its motion, and Esc comes back to the gallery.
+  await page.getByRole("link", { name: "Preview Lesson" }).click();
+  await expect(page).toHaveURL(/\/present\?template=lesson/);
+  await expect(page.getByRole("group", { name: /Slide 1 of/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/templates$/);
+
+  await page.getByRole("button", { name: "Use Startup pitch template" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Fill it in myself/ }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  await expect(page.getByLabel("Presentation title")).toHaveValue("Startup pitch");
+  await page.getByRole("tab", { name: "Motion" }).click();
+  await expect(page.getByRole("radio", { name: /Warp/ })).toBeChecked();
+  expect(errors).toEqual([]);
+});

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LayoutId, SlideContent } from "@/slide-engine/layouts";
 import { chartTypes, diagramTypes } from "@/slide-engine/schema";
 import { Attachments } from "@/features/attachments/schema";
+import { templateIds } from "@/features/templates/catalog";
 
 export const MIN_SLIDES = 3;
 export const MAX_SLIDES = 20;
@@ -28,7 +29,9 @@ export const GenerationRequest = z.object({
   /** End the deck with a "Thank you / Questions?" slide (in the deck's language). */
   thankYouSlide: z.boolean().default(true),
   /** How much each slide says: "concise" = short phrases, "detailed" = full informative points. */
-  detail: z.enum(detailLevels).default("detailed")
+  detail: z.enum(detailLevels).default("detailed"),
+  /** Template from the gallery (v3 Sprint 14): the AI follows its structure; the deck gets its motion and 3D world. */
+  templateId: z.enum(templateIds).optional()
 });
 export type GenerationRequest = z.infer<typeof GenerationRequest>;
 

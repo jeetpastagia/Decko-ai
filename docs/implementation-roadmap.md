@@ -334,6 +334,13 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Fix:** the selection bar no longer covers the rotate handle.
 - **Check:** 398 unit tests, 20 Playwright tests (new: rotate, shift-click, group, align, PNG download, Share without accounts), screenshots in light, dark and on a phone.
 
+### v3 Sprint 14 (part 1) — Templates (2026-12-24, branch `feat/s14-templates-brand`, ADR-032)
+- **Templates** in the menu (UI PDF page 6): Startup pitch, Company profile, Quarterly report, Sales proposal, Lesson, Project roadmap. Each has its own theme, motion style and 3D world or background. Category chips and search.
+- **Preview** plays the template full screen with its motion. **Use template:** "Create with AI" (the AI follows the template's structure, look and motion) or "Fill it in myself" (opens it in the editor with guide text).
+- **Fix (owner report):** the editor's "Add slide" menu no longer runs off the top of the screen; it scrolls when space is short and shows short, plain descriptions.
+- **Check:** 407 unit tests, 21 Playwright tests (new: templates from the menu, preview, fill in), screenshots on desktop and phone.
+- Next (part 2): Brand Kit and your own photos (uploads).
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
