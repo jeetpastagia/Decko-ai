@@ -294,7 +294,7 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 
 ### Reset link on phones (owner bug report, 2026-12-24, branch `fix/reset-link-any-browser`, ADR-027)
 - Bug: "Forgot password" link opened from the Gmail app showed "We couldn't sign you in from that link".
-- Fix: `/auth/confirm` with token-hash links that work in any browser, plus a clear "link expired, get a new one" screen. Follow-up (`fix/reset-link-continue`): links open a Continue page first, so email scanners can't use them up; the red message clears when you type. Owner step: update the Reset Password and Confirm signup templates in Supabase (docs/deploy.md).
+- Fix: `/auth/confirm` with token-hash links that work in any browser, plus a clear "link expired, get a new one" screen. Follow-up (`fix/reset-link-continue`): links open a Continue page first, so email scanners can't use them up; the red message clears when you type. Supabase templates can't be edited without custom SMTP, so (`fix/reset-default-email`) reset emails are now requested with the implicit flow: the default email's link signs in on any browser and lands on "Choose a new password". No owner setup needed.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.

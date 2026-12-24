@@ -35,19 +35,10 @@ In Supabase, go to **Authentication → URL Configuration**:
 
 Without this, links in password-reset emails would point to localhost.
 
-### Email links that work in any browser
-Supabase's default emails only work in the browser that asked for them. On a phone, the Gmail app often opens links in its own browser, and the reset then fails with "We couldn't sign you in from that link". To fix this, go to **Authentication → Emails → Templates** (sometimes shown as **Email Templates**) and change these two templates. Change only the link and keep the rest of the text:
+### Password reset links on phones
+Nothing to set up. The app asks Supabase for reset links that work in any browser, including the Gmail app's built-in one, with Supabase's default email (ADR-027). Supabase only lets you edit email templates after setting up custom SMTP, which needs your own domain.
 
-- **Reset Password:** replace the link with
-  ```html
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>
-  ```
-- **Confirm signup:** replace the link with
-  ```html
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm your email</a>
-  ```
-
-Click **Save** on each one. Links in emails sent before the change still use the old style, so request a new email to test. The app accepts both styles (`/auth/confirm`, ADR-027).
+Later, with custom SMTP, you can switch the **Reset Password** and **Confirm signup** templates to the `/auth/confirm?token_hash={{ .TokenHash }}&type=…` links described in ADR-027. These add a Continue step that email scanners can't use up.
 
 ## 4. Check it works
 Open the live address:

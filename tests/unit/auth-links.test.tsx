@@ -7,14 +7,26 @@ vi.mock("@/lib/supabase/server", async () => {
   const actual = await vi.importActual<typeof import("@/lib/supabase/server")>("@/lib/supabase/server");
   return { ...actual, getServerSupabase: async () => server.client };
 });
-const browser = vi.hoisted(() => ({ resetPasswordForEmail: vi.fn(), resend: vi.fn() }));
+const browser = vi.hoisted(() => ({
+  resend: vi.fn(), setSession: vi.fn(),
+  getSession: vi.fn(async () => ({ data: { session: null } })),
+  onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe() {} } } }))
+}));
 vi.mock("@/lib/supabase/browser", () => ({ getBrowserSupabase: () => ({ auth: browser }) }));
+const reset = vi.hoisted(() => ({ sendResetEmail: vi.fn() }));
+vi.mock("@/features/auth/recovery", async () => {
+  const actual = await vi.importActual<typeof import("@/features/auth/recovery")>("@/features/auth/recovery");
+  return { ...actual, sendResetEmail: reset.sendResetEmail };
+});
+vi.mock("@/lib/supabase/config", () => ({ supabaseConfig: () => ({ url: "https://x.supabase.co", key: "k" }), accountsEnabled: () => true }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 import * as confirmRoute from "@/app/auth/confirm/route";
 import * as callbackRoute from "@/app/auth/callback/route";
 import LoginPage from "@/app/login/page";
 import ContinuePage from "@/app/auth/continue/page";
+import NewPasswordPage from "@/app/account/password/page";
+import { readRecoveryHash, resetRecoveryForTests } from "@/features/auth/recovery";
 
 const verifyOtp = vi.fn();
 const exchangeCodeForSession = vi.fn();
@@ -101,7 +113,7 @@ describe("login page after a failed link", () => {
   });
 
   it("after sending, you can send the reset link again once a minute has passed", async () => {
-    browser.resetPasswordForEmail.mockReset().mockResolvedValue({ error: null });
+    reset.sendResetEmail.mockReset().mockResolvedValue({ error: null });
     render(await LoginPage({ searchParams: Promise.resolve({ error: "reset" }) }));
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
     vi.useFakeTimers();
@@ -113,9 +125,37 @@ describe("login page after a failed link", () => {
     for (let i = 0; i < 60; i++) await act(async () => { vi.advanceTimersByTime(1000); });
     expect(again().disabled).toBe(false);
     await act(async () => { fireEvent.click(again()); });
-    expect(browser.resetPasswordForEmail).toHaveBeenCalledTimes(2);
-    expect(browser.resetPasswordForEmail.mock.calls[1][0]).toBe("a@b.co");
+    expect(reset.sendResetEmail).toHaveBeenCalledTimes(2);
+    expect(reset.sendResetEmail.mock.calls[1][0]).toBe("a@b.co");
     expect(screen.getByText(/Sent again\. Use the newest email/)).toBeTruthy();
     expect(again().disabled).toBe(true);
+  });
+});
+
+describe("reset links from Supabase's default email (any browser)", () => {
+  afterEach(() => { window.history.replaceState(null, "", "/"); resetRecoveryForTests(); });
+
+  it("reads the sign-in or the error from the link", () => {
+    expect(readRecoveryHash("#access_token=a&refresh_token=r&type=recovery")).toEqual({ kind: "session", accessToken: "a", refreshToken: "r" });
+    expect(readRecoveryHash("#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid")).toEqual({ kind: "error", code: "otp_expired" });
+    expect(readRecoveryHash("")).toEqual({ kind: "none" });
+  });
+
+  it("signs in from the link, removes it from the address bar and asks for the new password", async () => {
+    browser.setSession.mockReset().mockResolvedValue({ data: { session: { user: { email: "a@b.co" } } }, error: null });
+    window.history.replaceState(null, "", "/account/password#access_token=a&refresh_token=r&type=recovery");
+    render(<NewPasswordPage />);
+    expect(await screen.findByText("Choose a new password")).toBeTruthy();
+    expect(browser.setSession).toHaveBeenCalledWith({ access_token: "a", refresh_token: "r" });
+    expect(window.location.hash).toBe("");
+    expect(screen.getByText("a@b.co")).toBeTruthy();
+  });
+
+  it("an expired link offers a new one", async () => {
+    window.history.replaceState(null, "", "/account/password#error=access_denied&error_code=otp_expired");
+    render(<NewPasswordPage />);
+    const link = await screen.findByRole("link", { name: "Send a new reset link" });
+    expect(link.getAttribute("href")).toBe("/login?error=reset");
+    expect(window.location.hash).toBe("");
   });
 });

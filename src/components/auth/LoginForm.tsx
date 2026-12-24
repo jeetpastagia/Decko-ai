@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, MailCheck } from "lucide-react";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { authErrorMessage, safeNext } from "@/features/auth/safe-next";
+import { sendResetEmail } from "@/features/auth/recovery";
 import { AuthCard, authButton, authField, authLabel } from "./AuthCard";
 
 type Mode = "sign-in" | "sign-up" | "forgot";
@@ -66,7 +67,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
         if (data.session) window.location.assign(target); // email confirmation turned off
         else setSent("confirm");
       } else {
-        const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback("/account/password") });
+        const { error: err } = await sendResetEmail(email);
         if (err) return setError(authErrorMessage(err.message));
         setSent("reset"); // same message whether or not the account exists
       }
@@ -83,7 +84,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
     setError(null);
     try {
       const { error: err } = sent === "reset"
-        ? await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback("/account/password") })
+        ? await sendResetEmail(email)
         : await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback(target) } });
       if (err) return setError(authErrorMessage(err.message));
       setResent(true);
