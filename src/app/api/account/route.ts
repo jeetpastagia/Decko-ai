@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withUser } from "@/lib/api/with-user";
 import { errorResponse } from "@/lib/api/respond";
+import { GUEST_CONFIRM_WORD } from "@/features/auth/guest-words";
 
 /**
  * DELETE /api/account — permanently deletes the signed-in user and everything
@@ -11,9 +12,10 @@ export async function DELETE(request: Request) {
   return withUser(request, async ({ supabase, requestId }) => {
     const body = (await request.json().catch(() => null)) as { confirmEmail?: unknown } | null;
     const { data } = await supabase.auth.getUser();
-    const email = data.user?.email?.trim().toLowerCase();
+    // Guests (no email yet) confirm by typing "delete" instead of their email.
+    const expected = data.user?.is_anonymous ? GUEST_CONFIRM_WORD : data.user?.email?.trim().toLowerCase();
     const typed = typeof body?.confirmEmail === "string" ? body.confirmEmail.trim().toLowerCase() : "";
-    if (!email || typed !== email) return errorResponse("CONFIRMATION_MISMATCH", "Type your email address exactly to confirm.", requestId, 400);
+    if (!expected || typed !== expected) return errorResponse("CONFIRMATION_MISMATCH", data.user?.is_anonymous ? `Type "${GUEST_CONFIRM_WORD}" to confirm.` : "Type your email address exactly to confirm.", requestId, 400);
 
     // Uploaded 3D models live in Storage, which database cascades can't reach: remove the
     // user's own folder first (their session is allowed to, by the storage policies).

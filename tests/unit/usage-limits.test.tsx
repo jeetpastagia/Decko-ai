@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // --- A fake Supabase client: signed-in user + the migration 0002 functions -----
@@ -11,6 +11,8 @@ vi.mock("@/lib/supabase/server", async () => {
 });
 const authState = vi.hoisted(() => ({ value: { status: "disabled" } as { status: string; email?: string; userId?: string } }));
 vi.mock("@/features/auth/useAuth", () => ({ useAuth: () => authState.value, signOut: vi.fn() }));
+const guest = vi.hoisted(() => ({ startGuest: vi.fn() }));
+vi.mock("@/features/auth/guest", () => ({ startGuest: guest.startGuest, saveGuestAccount: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
@@ -177,8 +179,15 @@ describe("AI usage limits (ADR-008)", () => {
     const now = Date.parse("2026-12-18T19:00:00Z");
     expect(untilReset(RESETS, now).text).toBe("in about 5 h");
     expect(untilReset(RESETS, Date.parse("2026-12-18T23:40:00Z")).text).toBe("in 20 min");
-    expect(quotaMessage("slide", { allowed: false, reason: "user", used: 60, limit: 60, resetsAt: RESETS }, now))
+    expect(quotaMessage("slide", { allowed: false, reason: "user", used: 60, limit: 60, resetsAt: RESETS, guest: false }, now))
       .toBe("You've used all 60 slide rewrites for today. Your allowance resets in about 5 h.");
+  });
+
+  it("tells guests how to keep going: a free account", () => {
+    const now = Date.parse(RESETS) - 5 * 3600_000;
+    expect(quotaMessage("deck", { allowed: false, reason: "user", used: 1, limit: 1, resetsAt: RESETS, guest: true }, now))
+      .toBe("You've used today's free guest deck. Create a free account to keep going: you get 3 new decks a day, and your work here is kept.");
+    expect(quotaMessage("deck", { allowed: false, reason: "guests", used: 0, limit: 1, resetsAt: RESETS, guest: true }, now)).toMatch(/free guest tries are all used up/);
   });
 
   it("the browser client marks limit errors as not retryable", async () => {
@@ -232,14 +241,39 @@ describe("DELETE /api/account", () => {
 });
 
 describe("Create page", () => {
-  it("asks signed-out visitors to sign in, keeping their topic", () => {
+  it("lets signed-out visitors try as a guest: the form, with a 'no account needed' note", () => {
     authState.value = { status: "signed-out" };
     render(<CreateFlow initialTopic="Solar energy" />);
-    expect(screen.getByRole("heading", { name: "Sign in to create with AI" })).toBeInTheDocument();
+    expect(screen.getByText(/No account needed\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Generate outline/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sign in to create with AI" })).toBeNull();
+  });
+
+  it("starts a guest session on the first Create, then asks for the outline", async () => {
+    authState.value = { status: "signed-out" };
+    guest.startGuest.mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: { code: "UNKNOWN", message: "stop here" } }), { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CreateFlow initialTopic="Solar energy" />);
+    fireEvent.click(screen.getByRole("button", { name: /Generate outline/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(guest.startGuest).toHaveBeenCalledTimes(1);
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/api/generations/outline");
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to 'sign in' when guest sign-ins are turned off, without calling the AI", async () => {
+    authState.value = { status: "signed-out" };
+    guest.startGuest.mockResolvedValue({ ok: false, reason: "off" });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CreateFlow initialTopic="Solar energy" />);
+    fireEvent.click(screen.getByRole("button", { name: /Generate outline/ }));
+    expect(await screen.findByRole("heading", { name: "Sign in to create with AI" })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Sign in or create an account/ });
-    const next = new URL(link.getAttribute("href")!, "http://x").searchParams.get("next")!;
-    expect(new URL(next, "http://x").searchParams.get("topic")).toBe("Solar energy");
-    expect(screen.queryByRole("button", { name: /Generate outline/ })).toBeNull();
+    expect(new URL(link.getAttribute("href")!, "http://x").searchParams.get("next")).toBe("/create"); // the topic stays in the tab, not the URL
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("shows the form when accounts are off", () => {

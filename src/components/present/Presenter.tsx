@@ -30,8 +30,8 @@ export function openSpeakerView(cloudId?: string) {
  * Audience view: one slide, scaled to fill the screen. Keyboard, click and
  * on-screen controls; F for full screen, S for speaker view, Esc to exit.
  */
-export function Presenter({ deck, cloudId }: { deck: PresentationDocument; cloudId?: string }) {
-  const exitHref = cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor";
+export function Presenter({ deck, cloudId, exitTo }: { deck: PresentationDocument; cloudId?: string; /** Where Esc goes (samples go back to Home). */ exitTo?: string }) {
+  const exitHref = exitTo ?? (cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor");
   const total = deck.slides.length;
   const theme = getTheme(deck.themeId);
   // The end screen says "Thank you" unless the deck's own last slide already does.

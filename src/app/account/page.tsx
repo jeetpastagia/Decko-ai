@@ -8,6 +8,8 @@ import { useAuth } from "@/features/auth/useAuth";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { AuthCard, authButton, authField, authLabel } from "@/components/auth/AuthCard";
 import { UsageMeter, useAiUsage } from "@/components/account/UsageMeter";
+import { GUEST_CONFIRM_WORD } from "@/features/auth/guest-words";
+import { FREE_DECKS_PER_DAY } from "@/features/usage/limits";
 
 /** Account settings: today's AI allowance, change password, delete account. */
 export default function AccountPage() {
@@ -29,7 +31,9 @@ export default function AccountPage() {
   }
   if (auth.status !== "signed-in") return <AuthCard title="One moment…" />;
 
-  const matches = confirm.trim().toLowerCase() === auth.email.toLowerCase();
+  const guest = auth.guest;
+  const confirmWord = guest ? GUEST_CONFIRM_WORD : auth.email.toLowerCase();
+  const matches = confirm.trim().toLowerCase() === confirmWord;
 
   async function remove(e: FormEvent) {
     e.preventDefault();
@@ -51,21 +55,28 @@ export default function AccountPage() {
   }
 
   return (
-    <AuthCard title="Your account" subtitle={auth.email}>
+    <AuthCard title={guest ? "Guest trial" : "Your account"} subtitle={guest ? "You're trying Decko without an account." : auth.email}>
+      {guest && (
+        <div className="mb-5 rounded-xl border border-[#e4dcff] bg-[#f6f3ff] p-4 text-[12.5px] text-[#4b3aa8]">
+          <p className="m-0 font-semibold text-[#25233a]">Keep what you made</p>
+          <p className="m-0 mt-1">Add an email and password: your guest decks stay, and you get {FREE_DECKS_PER_DAY} new decks a day.</p>
+          <Link href="/login?mode=sign-up&next=%2Faccount" className={`${authButton} mt-3 no-underline`}>Save your work</Link>
+        </div>
+      )}
       <section aria-labelledby="usage-h" className="space-y-2">
         <h2 id="usage-h" className="m-0 text-[13px] font-bold text-[#25233a]">AI use today</h2>
         <UsageMeter state={usage} />
       </section>
 
-      <Link href="/account/password" className="mt-5 flex items-center gap-2 rounded-lg border border-[#e4e1ee] px-3 py-2.5 text-[13px] font-semibold text-[#25233a] no-underline hover:bg-[#f7f6fb]">
+      {!guest && <Link href="/account/password" className="mt-5 flex items-center gap-2 rounded-lg border border-[#e4e1ee] px-3 py-2.5 text-[13px] font-semibold text-[#25233a] no-underline hover:bg-[#f7f6fb]">
         <KeyRound size={15} /> Change password
-      </Link>
+      </Link>}
 
       <form onSubmit={remove} className="mt-6 space-y-3 rounded-xl border border-[#f3c9d1] bg-[#fff8f9] p-4" aria-labelledby="delete-h">
         <h2 id="delete-h" className="m-0 flex items-center gap-2 text-[13px] font-bold text-[#8a1f35]"><Trash2 size={14} /> Delete account</h2>
         <p className="m-0 text-[12.5px] leading-relaxed text-[#6e4a52]">Permanently deletes your account, every presentation, all version history and your uploaded 3D models. Download anything you want to keep first (Export → PowerPoint).</p>
-        <label className="block"><span className={authLabel}>Type your email to confirm</span>
-          <input className={authField} type="email" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={auth.email} />
+        <label className="block"><span className={authLabel}>{guest ? `Type "${GUEST_CONFIRM_WORD}" to confirm` : "Type your email to confirm"}</span>
+          <input className={authField} type={guest ? "text" : "email"} autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={guest ? GUEST_CONFIRM_WORD : auth.email} />
         </label>
         {error && <p role="alert" className="m-0 rounded-lg bg-white px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
         <button type="submit" disabled={!matches || busy} className="flex w-full items-center justify-center gap-2 rounded-lg border-0 bg-[#b4233f] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#9c1d36] disabled:opacity-50">

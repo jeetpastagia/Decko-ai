@@ -15,6 +15,9 @@ import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
 import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
 import { clearPendingAttachments, peekPendingAttachments } from "@/features/attachments/handoff";
+import { startGuest } from "@/features/auth/guest";
+import { FREE_DECKS_PER_DAY } from "@/features/usage/limits";
+import { clearTopicDraft, readTopicDraft, saveTopicDraft } from "@/features/generation/topic-draft";
 
 type Step = "details" | "outline";
 
@@ -63,13 +66,22 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   // Files attached on the home page arrive here; more can be added below the topic.
   const tray = useAttachments(peekPendingAttachments);
   useEffect(() => clearPendingAttachments(), []);
+  // The topic from Home (or from before the sign-in detour) comes via sessionStorage, never the URL.
+  useEffect(() => {
+    const draft = readTopicDraft();
+    if (draft) setForm((f) => (f.topic ? f : { ...f, topic: draft })); // eslint-disable-line react-hooks/set-state-in-effect -- read once after mount
+    if (new URLSearchParams(window.location.search).has("topic")) window.history.replaceState(null, "", "/create");
+  }, []);
+  useEffect(() => saveTopicDraft(form.topic), [form.topic]);
   const [outline, setOutline] = useState<Outline | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+  // Guest sign-ins turned off in Supabase: fall back to "sign in to create".
+  const [guestOff, setGuestOff] = useState(false);
   const [error, setError] = useState<GenerationClientError | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const elapsed = useElapsed(busy !== null);
   const usage = useAiUsage(auth.status === "signed-in");
-  const signInHref = `/login?next=${encodeURIComponent(`/create${form.topic.trim() ? `?topic=${encodeURIComponent(form.topic.trim().slice(0, 300))}` : ""}`)}`;
+  const signInHref = `/login?next=${encodeURIComponent("/create")}`; // the topic waits in sessionStorage
 
   const set = <K extends keyof GenerationRequest>(key: K, value: GenerationRequest[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -92,6 +104,17 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   }
 
   async function makeOutline() {
+    // Guest trial: no account needed. A guest session starts on the first "Create".
+    if (auth.status === "signed-out") {
+      setBusy("outline");
+      const guest = await startGuest();
+      setBusy(null);
+      if (!guest.ok) {
+        if (guest.reason === "off") setGuestOff(true);
+        else setError(new GenerationClientError("Couldn't start your free try. Please try again.", "UNKNOWN", true));
+        return;
+      }
+    }
     // With files attached, the text box is optional: the files are the content.
     const request = tray.items.length && form.topic.trim().length < 3 ? { ...form, topic: DEFAULT_FILES_TOPIC } : form;
     if (request.topic.trim().length < 3) {
@@ -112,6 +135,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     const deck = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, cleaned.slides.length)) }, cleaned, signal));
     if (deck) {
       saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
+      clearTopicDraft();
       // Signed in: save straight to the account. If that fails, fall back to this browser so nothing is lost.
       if (auth.status === "signed-in") {
         try {
@@ -146,7 +170,15 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         </div>
       </div>
 
-      {auth.status === "signed-out" && (
+      {(auth.status === "signed-out" && !guestOff) || (auth.status === "signed-in" && auth.guest) ? (
+        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[#e4dcff] bg-[#f6f3ff] px-4 py-3 text-[12px] text-[#4b3aa8]">
+          <Sparkles size={14} aria-hidden />
+          <span><b>No account needed.</b> Try one deck free as a guest. A free account gives you {FREE_DECKS_PER_DAY} new decks a day and keeps your work.</span>
+          <Link href={auth.status === "signed-in" ? `/login?mode=sign-up&next=${encodeURIComponent("/create")}` : signInHref} className="font-semibold text-[#6246dc]">{auth.status === "signed-in" ? "Save your work" : "Sign in"}</Link>
+        </p>
+      ) : null}
+
+      {auth.status === "signed-out" && guestOff && (
         <section className="rounded-2xl border border-[#e9e6f2] bg-white p-6 text-center shadow-sm">
           <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[#efeaff] text-[#6246dc]"><LogIn size={20} /></div>
           <h2 className="m-0 text-[18px] font-extrabold text-[#25233a]">Sign in to create with AI</h2>
@@ -155,7 +187,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         </section>
       )}
 
-      {auth.status !== "signed-out" && (
+      {!(auth.status === "signed-out" && guestOff) && (
       <section className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm" aria-busy={busy !== null}>
         {step === "details" && (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); makeOutline(); }}>
@@ -246,6 +278,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
           <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3c9d1] bg-[#fff5f7] px-4 py-3 text-[12px] text-[#8a1f35]">
             <span>{error.message}</span>
             {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
+            {error.code === "GUEST_QUOTA_EXCEEDED" && <Link href={`/login?mode=sign-up&next=${encodeURIComponent("/create")}`} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Create free account</Link>}
             {error.code === "UNAUTHENTICATED" && <Link href={signInHref} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Sign in</Link>}
           </div>
         )}

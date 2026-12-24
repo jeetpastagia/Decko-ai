@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import pkg from "./package.json";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -35,6 +36,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Shown in the Home footer; bump package.json "version" with each release (2.0.0 = v2 "Motion").
+  env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   // The end-to-end tests build into their own folder so they never clash with `npm run dev` / `npm run build`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   async headers() {

@@ -6,6 +6,8 @@ import { Loader2, MailCheck } from "lucide-react";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { authErrorMessage, safeNext } from "@/features/auth/safe-next";
 import { sendResetEmail } from "@/features/auth/recovery";
+import { saveGuestAccount } from "@/features/auth/guest";
+import { useAuth } from "@/features/auth/useAuth";
 import { AuthCard, authButton, authField, authLabel } from "./AuthCard";
 import { PasswordInput } from "./PasswordInput";
 
@@ -31,6 +33,8 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
   const [resent, setResent] = useState(false);
   const supabase = getBrowserSupabase();
   const target = safeNext(next);
+  const auth = useAuth();
+  const isGuest = auth.status === "signed-in" && auth.guest;
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -62,6 +66,12 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) return setError(authErrorMessage(err.message));
         window.location.assign(target);
+      } else if (mode === "sign-up" && isGuest) {
+        // Save your work: the guest account gets an email and password, so its decks stay.
+        const saved = await saveGuestAccount(email, password);
+        if (!saved.ok) return setError(authErrorMessage(saved.message));
+        if (saved.confirm) setSent("confirm");
+        else window.location.assign(target);
       } else if (mode === "sign-up") {
         const { data, error: err } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callback(target) } });
         if (err) return setError(authErrorMessage(err.message));
@@ -122,7 +132,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
     );
   }
 
-  const titles = { "sign-in": ["Welcome back", "Sign in to see your presentations."], "sign-up": ["Create your account", "Save your presentations and open them anywhere."], forgot: ["Reset your password", "We'll email you a link to choose a new one."] } as const;
+  const titles = { "sign-in": ["Welcome back", "Sign in to see your presentations."], "sign-up": isGuest ? ["Save your work", "Add an email and password: everything you made as a guest stays."] : ["Create your account", "Save your presentations and open them anywhere."], forgot: ["Reset your password", "We'll email you a link to choose a new one."] } as const;
 
   return (
     <AuthCard title={titles[mode][0]} subtitle={titles[mode][1]}>
@@ -132,6 +142,11 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
         </label>
         {mode !== "forgot" && (
           <PasswordInput label="Password" hint={mode === "sign-up" ? `At least ${MIN_PASSWORD} characters.` : undefined} autoComplete={mode === "sign-up" ? "new-password" : "current-password"} required minLength={MIN_PASSWORD} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
+        )}
+        {isGuest && mode === "sign-in" && (
+          <p className="m-0 rounded-lg bg-[#fff8e6] px-3 py-2 text-[12px] text-[#7a5200]">
+            You&apos;re using Decko as a guest. Signing in to another account leaves your guest decks behind. To keep them, <button type="button" onClick={() => switchTo("sign-up")} className="border-0 bg-transparent p-0 font-semibold text-inherit underline">create an account</button> instead.
+          </p>
         )}
         {error && <p role="alert" className="m-0 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
         <button type="submit" disabled={busy || !email} className={authButton}>

@@ -46,7 +46,7 @@ function Uploads({ onPick, onClose }: { onPick: Props["onPick"]; onClose: () => 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const signedIn = auth.status === "signed-in";
+  const signedIn = auth.status === "signed-in" && !auth.guest; // guests can't upload (migration 0006)
 
   useEffect(() => {
     if (!signedIn) return;
@@ -60,7 +60,8 @@ function Uploads({ onPick, onClose }: { onPick: Props["onPick"]; onClose: () => 
     return (
       <div className="rounded-lg bg-[#f6f4fd] p-4 text-[12.5px] text-[#4a4860]">
         <p className="m-0 font-semibold text-[#25233a]">Upload your own 3D models</p>
-        <p className="m-0 mt-1">Your models are kept privately in your account, so you need to be signed in.</p>
+        <p className="m-0 mt-1">Your models are kept privately in your account, so you need {auth.status === "signed-in" ? "a free account. Save your work to upload." : "to be signed in."}</p>
+        {auth.status === "signed-in" && <a href="/login?mode=sign-up&next=%2Feditor" className="mt-2 inline-block font-semibold text-[#6246dc] underline">Save your work</a>}
         {auth.status === "signed-out" && <a href="/login?next=%2Feditor" className="mt-2 inline-block font-semibold text-[#6246dc] underline">Sign in</a>}
         {auth.status === "disabled" && <p className="m-0 mt-2 text-[#8a88a0]">Accounts aren&apos;t switched on for this site.</p>}
       </div>

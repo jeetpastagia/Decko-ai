@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { FREE_DECKS_PER_DAY } from "./limits";
 
 /**
  * Daily AI allowance (ADR-008). The limits and counters live in Supabase
@@ -10,15 +11,16 @@ export type AiKind = "outline" | "deck" | "slide";
 
 const QuotaResult = z.object({
   allowed: z.boolean(),
-  reason: z.enum(["user", "site"]).optional(),
+  reason: z.enum(["user", "site", "guests"]).optional(),
   used: z.number().int(),
   limit: z.number().int(),
-  resets_at: z.string()
+  resets_at: z.string(),
+  guest: z.boolean().optional() // migration 0006 (guest trial)
 });
 
 export type QuotaDecision =
-  | { allowed: true; used: number; limit: number; resetsAt: string }
-  | { allowed: false; reason: "user" | "site"; used: number; limit: number; resetsAt: string };
+  | { allowed: true; used: number; limit: number; resetsAt: string; guest: boolean }
+  | { allowed: false; reason: "user" | "site" | "guests"; used: number; limit: number; resetsAt: string; guest: boolean };
 
 export class QuotaUnavailableError extends Error {
   constructor(public readonly missingMigration: boolean) {
@@ -35,12 +37,12 @@ export async function consumeAiQuota(supabase: SupabaseClient, kind: AiKind): Pr
   if (error) throw new QuotaUnavailableError(isMissingFunction(error.code));
   const parsed = QuotaResult.safeParse(data);
   if (!parsed.success) throw new QuotaUnavailableError(false);
-  const { allowed, reason, used, limit, resets_at: resetsAt } = parsed.data;
-  return allowed ? { allowed, used, limit, resetsAt } : { allowed, reason: reason ?? "user", used, limit, resetsAt };
+  const { allowed, reason, used, limit, resets_at: resetsAt, guest = false } = parsed.data;
+  return allowed ? { allowed, used, limit, resetsAt, guest } : { allowed, reason: reason ?? "user", used, limit, resetsAt, guest };
 }
 
 const UsageEntry = z.object({ used: z.number().int(), limit: z.number().int() });
-export const AiUsage = z.object({ outline: UsageEntry, deck: UsageEntry, slide: UsageEntry, resets_at: z.string() });
+export const AiUsage = z.object({ outline: UsageEntry, deck: UsageEntry, slide: UsageEntry, resets_at: z.string(), guest: z.boolean().optional() });
 export type AiUsage = z.infer<typeof AiUsage>;
 
 /** Today's usage for the signed-in user (for display). */
@@ -70,6 +72,13 @@ export function quotaMessage(kind: AiKind, decision: Extract<QuotaDecision, { al
   const when = untilReset(decision.resetsAt, now).text;
   if (decision.reason === "site") {
     return `Decko has reached today's limit for new decks across all users. Please try again ${when}.`;
+  }
+  if (decision.reason === "guests") {
+    return `Today's free guest tries are all used up. Create a free account to keep going: it takes a minute and gives you ${FREE_DECKS_PER_DAY} new decks a day.`;
+  }
+  if (decision.guest) {
+    const what = { outline: "outlines", deck: "deck", slide: "slide rewrites" }[kind];
+    return `You've used today's free guest ${what}. Create a free account to keep going: you get ${FREE_DECKS_PER_DAY} new decks a day, and your work here is kept.`;
   }
   const [one, many] = kindNames[kind];
   return `You've used all ${decision.limit} ${decision.limit === 1 ? one : many} for today. Your allowance resets ${when}.`;

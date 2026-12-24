@@ -19,7 +19,7 @@ export type Usage = { used: number; limit: number; resetsAt: string } | null;
 /**
  * Every AI route runs through this (ADR-008):
  *  1. blocks requests from other websites;
- *  2. when accounts are on, requires sign-in (AI is never anonymous on a live site);
+ *  2. when accounts are on, requires a session: a real account or a guest (Supabase anonymous sign-in, smaller allowance: ADR-028);
  *  3. a short burst limit (stops scripts hammering the endpoint);
  *  4. validates the body (an invalid request never uses allowance);
  *  5. uses one unit of the daily allowance stored in the database (fails closed).
@@ -54,7 +54,7 @@ export async function guardGeneration<T>(
     try {
       const decision = await consumeAiQuota(supabase, kind);
       if (!decision.allowed) {
-        const code = decision.reason === "site" ? "SITE_QUOTA_EXCEEDED" : "QUOTA_EXCEEDED";
+        const code = decision.reason === "site" ? "SITE_QUOTA_EXCEEDED" : decision.guest ? "GUEST_QUOTA_EXCEEDED" : "QUOTA_EXCEEDED";
         return errorResponse(code, quotaMessage(kind, decision), requestId, 429, untilReset(decision.resetsAt).seconds);
       }
       usage = { used: decision.used, limit: decision.limit, resetsAt: decision.resetsAt };
