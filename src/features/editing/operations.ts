@@ -5,17 +5,19 @@
  * The same operations will later be sent to the server (Sprint 5) and proposed
  * by AI chat editing (P1), so they must stay serialisable.
  */
-import { buildSlide, slidePhoto, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
+import { buildSlide, carryVisuals, slidePhoto, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
-import { ModelElement as ModelElementSchema, Photo } from "@/slide-engine/schema";
-import type { AmbientKind, ColorToken, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
+import { ChartElement as ChartElementSchema, DiagramElement as DiagramElementSchema, ModelElement as ModelElementSchema, Photo, TableElement as TableElementSchema } from "@/slide-engine/schema";
+import type { AmbientKind, ChartElement, ColorToken, DiagramElement, TableElement, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
 import { syncBuildsToNotes } from "@/features/motion/notes-sync";
 import type { ResolvedMotionPlan } from "@/features/motion/ai-plan";
 
 export const MAX_SLIDES = 100;
+
+export type ChartPatch = Partial<Pick<ChartElement, "chartType" | "title" | "data" | "categoryKey" | "series" | "dataNote" | "showValues" | "showLegend" | "valueSuffix">>;
 
 export type Operation =
   | { type: "rename_deck"; title: string }
@@ -25,6 +27,9 @@ export type Operation =
   | { type: "update_shape"; slideId: string; elementId: string; patch: Partial<Pick<ShapeElement, "shape" | "fillToken" | "strokeToken" | "strokeWidth" | "customFill" | "customStroke">> }
   | { type: "set_photo"; slideId: string; elementId: string; photo: Photo | null; altText?: string }
   | { type: "update_model"; slideId: string; elementId: string; patch: Partial<Pick<ModelElement, "source" | "altText" | "autoSpin" | "colorToken">> }
+  | { type: "update_chart"; slideId: string; elementId: string; patch: ChartPatch }
+  | { type: "update_table"; slideId: string; elementId: string; patch: Partial<Pick<TableElement, "rows" | "headerRow" | "fontSize">> }
+  | { type: "update_diagram"; slideId: string; elementId: string; patch: Partial<Pick<DiagramElement, "diagramType" | "nodes" | "edges">> }
   | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
   | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
   | { type: "add_element"; slideId: string; element: SlideElement }
@@ -150,6 +155,39 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         return parsed.data;
       });
 
+    case "update_chart":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.type !== "chart") throw new OperationError(`Element ${el.id} is not a chart`);
+        const next: ChartElement = { ...el, ...op.patch };
+        for (const k of ["dataNote", "valueSuffix"] as const) if (!next[k]) delete next[k];
+        for (const k of ["showValues", "showLegend"] as const) if (next[k] !== false) delete next[k]; // stored only when off
+        const parsed = ChartElementSchema.safeParse(next);
+        if (!parsed.success) throw new OperationError("That chart data can't be used");
+        return parsed.data;
+      });
+
+    case "update_table":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.type !== "table") throw new OperationError(`Element ${el.id} is not a table`);
+        const next: TableElement = { ...el, ...op.patch };
+        if (next.headerRow !== false) delete next.headerRow;
+        if (next.fontSize === undefined) delete next.fontSize;
+        const parsed = TableElementSchema.safeParse(next);
+        if (!parsed.success) throw new OperationError("That table can't be used");
+        return parsed.data;
+      });
+
+    case "update_diagram":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        if (el.type !== "diagram") throw new OperationError(`Element ${el.id} is not a diagram`);
+        const next: DiagramElement = { ...el, ...op.patch };
+        const ids = new Set(next.nodes.map((n) => n.id));
+        next.edges = next.edges.filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to);
+        const parsed = DiagramElementSchema.safeParse(next);
+        if (!parsed.success) throw new OperationError("That diagram can't be used");
+        return parsed.data;
+      });
+
     case "move_element":
       return withElement(doc, op.slideId, op.elementId, (el) => (el.locked ? el : normalizeElement({ ...el, x: op.x, y: op.y })));
 
@@ -235,7 +273,7 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         const photo = slidePhoto(slide);
         const rebuilt = buildSlide(op.layoutId, slideToContent(slide), () => newId("el"), undefined, photo ? { photo } : undefined);
         // Keep identity, notes and sources; only geometry/text boxes change.
-        return { ...rebuilt, id: slide.id, speakerNotes: slide.speakerNotes, sources: slide.sources };
+        return { ...rebuilt, elements: carryVisuals(slide, rebuilt.elements), id: slide.id, speakerNotes: slide.speakerNotes, sources: slide.sources };
       });
 
     case "replace_slide":
@@ -384,6 +422,51 @@ export function newShapeElement(shape: ShapeElement["shape"], fillToken: ColorTo
     strokeToken: line ? fillToken : undefined,
     strokeWidth: line ? 3 : undefined
   };
+}
+
+/**
+ * A new chart in the middle of the slide. The numbers are clearly marked as
+ * an example so nobody presents them as real (owner review, page 6).
+ */
+export function newChartElement(chartType: ChartElement["chartType"] = "column"): ChartElement {
+  return {
+    id: newId("el"), type: "chart", chartType, x: 15, y: 20, width: 70, height: 64, title: "",
+    categoryKey: "label",
+    series: [{ key: "s1", label: "Series 1" }],
+    data: [{ label: "Q1", s1: 12 }, { label: "Q2", s1: 18 }, { label: "Q3", s1: 15 }, { label: "Q4", s1: 24 }],
+    dataNote: EXAMPLE_DATA_NOTE
+  };
+}
+
+export const EXAMPLE_DATA_NOTE = "Example data: replace with yours";
+
+export function newTableElement(): TableElement {
+  return {
+    id: newId("el"), type: "table", x: 12, y: 22, width: 76, height: 56,
+    rows: [["Item", "Detail", "Owner"], ["", "", ""], ["", "", ""], ["", "", ""]]
+  };
+}
+
+const diagramStarters: Record<DiagramElement["diagramType"], [string, string?][]> = {
+  process: [["Plan"], ["Build"], ["Launch"]],
+  flowchart: [["Start"], ["Step"], ["Finish"]],
+  timeline: [["Phase 1", "Q1"], ["Phase 2", "Q2"], ["Phase 3", "Q3"], ["Phase 4", "Q4"]],
+  comparison: [["Option A", "What makes it good"], ["Option B", "What makes it good"]],
+  swot: [["Strengths", ""], ["Weaknesses", ""], ["Opportunities", ""], ["Threats", ""]],
+  org: [["Lead", "Role"], ["Team A", "Role"], ["Team B", "Role"]],
+  cycle: [["Plan"], ["Do"], ["Check"], ["Act"]]
+};
+
+/** Default edges for a diagram type: a chain, a tree from the first node, or none. */
+export function diagramEdges(diagramType: DiagramElement["diagramType"], nodes: DiagramElement["nodes"]): DiagramElement["edges"] {
+  if (diagramType === "flowchart") return nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id }));
+  if (diagramType === "org") return nodes.slice(1).map((n) => ({ from: nodes[0].id, to: n.id }));
+  return [];
+}
+
+export function newDiagramElement(diagramType: DiagramElement["diagramType"] = "process"): DiagramElement {
+  const nodes = diagramStarters[diagramType].map(([label, detail]) => ({ id: newId("nd"), label, ...(detail !== undefined ? { detail } : {}) }));
+  return { id: newId("el"), type: "diagram", diagramType, x: 8, y: 24, width: 84, height: 56, nodes, edges: diagramEdges(diagramType, nodes) };
 }
 
 /** Copy of an element with a fresh id, nudged by `offset`% so it doesn't sit exactly on the original. */

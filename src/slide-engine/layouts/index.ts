@@ -4,9 +4,10 @@
  * positioned, theme-token-based elements. See docs/blueprint/05_AI_PIPELINE.md.
  */
 import { z } from "zod";
-import type { ImageElement, Photo, ShapeElement, Slide, SlideElement, TextElement, TextStyle } from "../schema";
+import { chartTypes, diagramTypes, type ChartElement, type DiagramElement, type ImageElement, type Photo, type ShapeElement, type Slide, type SlideElement, type TableElement, type TextElement, type TextStyle } from "../schema";
+import { chartMatrix } from "../charts/data";
 
-export const layoutIds = ["title", "section", "bullets", "two-column", "photo", "quote", "stat", "closing"] as const;
+export const layoutIds = ["title", "section", "bullets", "two-column", "photo", "quote", "stat", "chart", "diagram", "table", "closing"] as const;
 export const LayoutId = z.enum(layoutIds);
 export type LayoutId = z.infer<typeof LayoutId>;
 
@@ -23,7 +24,23 @@ export const SlideContent = z.object({
   stat: z.string().trim().max(16).optional(),
   attribution: z.string().trim().max(120).optional(),
   /** "photo" layout: what the photo should show, in a few English words (used to search stock photos). */
-  imageQuery: z.string().trim().max(100).optional()
+  imageQuery: z.string().trim().max(100).optional(),
+  /** "chart" layout (v3 Sprint 12): numbers only from the user's own input. */
+  chart: z.object({
+    type: z.enum(chartTypes),
+    categories: z.array(z.string().trim().max(40)).min(2).max(12),
+    series: z.array(z.object({ label: z.string().trim().max(60), values: z.array(z.number().finite()).max(12) })).min(1).max(4),
+    valueSuffix: z.string().trim().max(8).optional(),
+    /** Where the numbers come from, shown under the chart. */
+    note: z.string().trim().max(200).optional()
+  }).optional(),
+  /** "diagram" layout: steps, phases, quadrants or people. Org charts: item 1 leads, the rest report to it. */
+  diagram: z.object({
+    type: z.enum(diagramTypes),
+    items: z.array(z.object({ label: z.string().trim().min(1).max(80), detail: z.string().trim().max(160).optional() })).min(2).max(8)
+  }).optional(),
+  /** "table" layout: first row is the header. */
+  table: z.array(z.array(z.string().trim().max(120)).min(2).max(5)).min(2).max(8).optional()
 });
 export type SlideContent = z.infer<typeof SlideContent>;
 
@@ -123,6 +140,42 @@ function fitted(
   return text(makeId, content, box, role, { ...overrides, fontSize });
 }
 
+/** Shared top of the chart, diagram and table layouts. */
+const visualHeader = (id: () => string, c: SlideContent): SlideElement[] => [
+  ...eyebrow(id, c.eyebrow, 6),
+  fitted(id, c.title, { x: 8, y: 11, width: 84, height: 13 }, "title", { ...heading, fontSize: 38, verticalAlign: "bottom" }, 26)
+];
+const visualBox = { x: 8, y: 28, width: 84, height: 64 };
+
+function chartFromContent(id: () => string, c: SlideContent): ChartElement {
+  const chart = c.chart ?? { type: "column" as const, categories: [], series: [] };
+  const series = chart.series.map((s, i) => ({ key: `s${i + 1}`, label: s.label }));
+  const data = chart.categories.map((label, r) => {
+    const row: Record<string, string | number> = { label };
+    chart.series.forEach((s, i) => { row[`s${i + 1}`] = s.values[r] ?? 0; });
+    return row;
+  });
+  return {
+    id: id(), type: "chart", chartType: chart.type, title: "", ...visualBox, categoryKey: "label", series, data,
+    ...(chart.note ? { dataNote: chart.note } : {}), ...(chart.valueSuffix ? { valueSuffix: chart.valueSuffix } : {})
+  };
+}
+
+function diagramFromContent(id: () => string, c: SlideContent): DiagramElement {
+  const d = c.diagram ?? { type: "process" as const, items: [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }] };
+  const items = d.type === "swot" ? d.items.slice(0, 4) : d.items;
+  const nodes = items.map((it) => ({ id: id(), label: it.label, ...(it.detail ? { detail: it.detail } : {}) }));
+  const edges = d.type === "flowchart" ? nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id }))
+    : d.type === "org" ? nodes.slice(1).map((n) => ({ from: nodes[0].id, to: n.id })) : [];
+  return { id: id(), type: "diagram", diagramType: d.type, ...visualBox, nodes, edges };
+}
+
+function tableFromContent(id: () => string, c: SlideContent): TableElement {
+  const rows = c.table ?? [["Item", "Detail"], ["", ""], ["", ""]];
+  const cols = Math.max(...rows.map((r) => r.length));
+  return { id: id(), type: "table", ...visualBox, rows: rows.map((r) => [...r, ...Array(cols - r.length).fill("")]) };
+}
+
 export const layouts: Record<LayoutId, LayoutDefinition> = {
   title: {
     id: "title",
@@ -203,6 +256,24 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       ...(c.subtitle ? [fitted(id, c.subtitle, { x: 56, y: 50, width: 36, height: 38 }, "body", { fontSize: 20, colorToken: "muted" }, 14)] : [])
     ]
   },
+  chart: {
+    id: "chart",
+    name: "Chart",
+    purpose: "Show numbers as a chart (column, bar, line, area, pie, donut). ONLY when every number is given in the topic, outline or source files; never invent or estimate numbers. Needs \"chart\".",
+    build: (c, id) => [...visualHeader(id, c), chartFromContent(id, c)]
+  },
+  diagram: {
+    id: "diagram",
+    name: "Diagram",
+    purpose: "Show structure: a process, flowchart, timeline, comparison, SWOT, org chart or cycle, with 2–8 short items. Needs \"diagram\".",
+    build: (c, id) => [...visualHeader(id, c), diagramFromContent(id, c)]
+  },
+  table: {
+    id: "table",
+    name: "Table",
+    purpose: "Compare items across a few attributes in rows and columns (2–8 rows incl. header, 2–5 columns). Needs \"table\".",
+    build: (c, id) => [...visualHeader(id, c), tableFromContent(id, c)]
+  },
   closing: {
     id: "closing",
     name: "Closing",
@@ -275,6 +346,7 @@ export function slideToContent(slide: Slide): SlideContent {
       content.bullets = bodies.flatMap((b) => lines(b.content));
   }
 
+  const visuals = visualContent(slide);
   const picture = slide.elements.find((e): e is ImageElement => e.type === "image");
   if (picture?.altText.trim()) content.imageQuery = picture.altText.trim();
   if (!content.title) content.title = content.subtitle ?? content.bullets?.[0] ?? "Untitled slide";
@@ -295,6 +367,50 @@ export function slideToContent(slide: Slide): SlideContent {
     rightBullets: list(content.rightBullets, 5, 120),
     stat: cut(content.stat, 16),
     attribution: cut(content.attribution, 120),
-    imageQuery: cut(content.imageQuery, 100)
+    imageQuery: cut(content.imageQuery, 100),
+    ...visuals
   };
+}
+
+/** The slide's first chart, diagram and table as layout content (clipped to the content budgets). */
+function visualContent(slide: Slide): Pick<SlideContent, "chart" | "diagram" | "table"> {
+  const out: Pick<SlideContent, "chart" | "diagram" | "table"> = {};
+  const chart = slide.elements.find((e): e is ChartElement => e.type === "chart");
+  if (chart) {
+    const m = chartMatrix(chart);
+    if (m.categories.length >= 2 && m.series.length) {
+      out.chart = {
+        type: chart.chartType,
+        categories: m.categories.slice(0, 12).map((c) => c.slice(0, 40)),
+        series: m.series.slice(0, 4).map((s) => ({ label: s.label.slice(0, 60), values: s.values.slice(0, 12) })),
+        ...(chart.valueSuffix ? { valueSuffix: chart.valueSuffix } : {}),
+        ...(chart.dataNote ? { note: chart.dataNote } : {})
+      };
+    }
+  }
+  const diagram = slide.elements.find((e): e is DiagramElement => e.type === "diagram");
+  const items = diagram?.nodes.filter((n) => n.label.trim()).slice(0, 8).map((n) => ({ label: n.label.trim().slice(0, 80), ...(n.detail?.trim() ? { detail: n.detail.trim().slice(0, 160) } : {}) }));
+  if (diagram && items && items.length >= 2) out.diagram = { type: diagram.diagramType, items };
+  const table = slide.elements.find((e): e is TableElement => e.type === "table");
+  if (table && table.rows.length >= 2 && table.rows[0].length >= 2) out.table = table.rows.slice(0, 8).map((r) => r.slice(0, 5).map((c) => c.trim().slice(0, 120)));
+  return out;
+}
+
+/**
+ * After a layout change: charts, diagrams, tables and 3D models are never lost.
+ * If the new layout places one of the same type, the original (with all its
+ * data and styling) takes the new spot; otherwise it is kept where it was.
+ */
+export function carryVisuals(from: Slide, rebuilt: SlideElement[]): SlideElement[] {
+  const out = [...rebuilt];
+  const taken = new Set<number>();
+  for (const el of from.elements) {
+    if (el.type !== "chart" && el.type !== "diagram" && el.type !== "table" && el.type !== "model") continue;
+    const spot = out.findIndex((e, i) => i < rebuilt.length && !taken.has(i) && e.type === el.type);
+    if (spot === -1) { out.push(el); continue; }
+    taken.add(spot);
+    const { x, y, width, height } = out[spot];
+    out[spot] = { ...el, x, y, width, height };
+  }
+  return out;
 }

@@ -45,6 +45,8 @@ export function slideSearchText(slide: unknown): SearchSlide {
     else if (el.type === "chart") {
       parts.push(str(el.title));
       if (Array.isArray(el.series)) for (const series of el.series) parts.push(str((series as { label?: unknown })?.label));
+    } else if (el.type === "table" && Array.isArray(el.rows)) {
+      for (const row of el.rows) if (Array.isArray(row)) parts.push(...row.map(str));
     } else if (el.type === "diagram" && Array.isArray(el.nodes)) {
       for (const node of el.nodes) parts.push(str((node as { label?: unknown })?.label));
     } else if (el.type === "image" || el.type === "model") parts.push(str(el.altText));

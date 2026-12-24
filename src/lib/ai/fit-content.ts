@@ -34,9 +34,57 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     rightBullets: clipList(raw.rightBullets, 5, 120),
     stat: clip(raw.stat, 16),
     attribution: clip(raw.attribution, 120),
-    imageQuery: clip(raw.imageQuery, 100)
+    imageQuery: clip(raw.imageQuery, 100),
+    ...fitVisuals(raw)
   };
 }
+
+/** Chart, diagram and table content clipped to the layout budgets; dropped when too thin to show. */
+function fitVisuals(raw: AISlide["content"]): Pick<SlideContent, "chart" | "diagram" | "table"> {
+  const out: Pick<SlideContent, "chart" | "diagram" | "table"> = {};
+  if (raw.chart) {
+    const categories = raw.chart.categories.slice(0, 12).map((c) => clip(c, 40) ?? "");
+    const series = raw.chart.series.slice(0, 4)
+      .map((s) => ({ label: clip(s.label, 60) ?? "", values: s.values.slice(0, categories.length).filter(Number.isFinite) }))
+      .filter((s) => s.values.length === categories.length);
+    if (categories.length >= 2 && series.length) {
+      out.chart = { type: raw.chart.type, categories, series, ...(clip(raw.chart.valueSuffix, 8) ? { valueSuffix: clip(raw.chart.valueSuffix, 8) } : {}), ...(clip(raw.chart.note, 200) ? { note: clip(raw.chart.note, 200) } : {}) };
+    }
+  }
+  if (raw.diagram) {
+    const items = raw.diagram.items.map((it) => ({ label: clip(it.label, 80), detail: clip(it.detail, 160) }))
+      .filter((it): it is { label: string; detail: string | undefined } => Boolean(it.label)).slice(0, 8)
+      .map((it) => (it.detail ? { label: it.label, detail: it.detail } : { label: it.label }));
+    if (items.length >= 2) out.diagram = { type: raw.diagram.type, items };
+  }
+  if (raw.table) {
+    const rows = raw.table.slice(0, 8).map((r) => r.slice(0, 5).map((c) => clip(c, 120) ?? "")).filter((r) => r.length >= 2);
+    if (rows.length >= 2) out.table = rows;
+  }
+  return out;
+}
+
+/** A table cell that is just a figure ("42%", "$1,200", "3×"). */
+const isFigure = (cell: string) => /\d/.test(cell) && /^[\s$€£₹+\-~≈<>]*[\d.,]+\s*(%|×|x|k|m|bn|b)?$/i.test(cell);
+
+/**
+ * Every number on a chart, and every figure in a table, must appear in text the
+ * user supplied (topic, outline, their files). Otherwise the slide is not a
+ * chart: Decko never shows invented data (owner review, page 6).
+ */
+export function isGroundedChart(chart: SlideContent["chart"], sourceText: string): boolean {
+  return Boolean(chart) && chart!.series.every((s) => s.values.every((v) => isGroundedStat(String(v), sourceText)));
+}
+
+export function isGroundedTable(table: SlideContent["table"], sourceText: string): boolean {
+  return Boolean(table) && table!.every((row) => row.every((cell) => !isFigure(cell) || isGroundedStat(cell, sourceText)));
+}
+
+/** Bullets for a visual slide that can't be shown as planned. */
+const fallbackBullets = (c: SlideContent): string[] | undefined =>
+  c.bullets ?? (c.subtitle ? [c.subtitle] : undefined) ?? c.diagram?.items.map((it) => (it.detail ? `${it.label}: ${it.detail}` : it.label)).slice(0, 6) ?? c.table?.slice(1).map((r) => r.filter((x) => !isFigure(x)).join(" · ")).filter(Boolean).slice(0, 6);
+const asBullets = (c: SlideContent): { layoutId: LayoutId; content: SlideContent } =>
+  ({ layoutId: "bullets", content: { ...c, bullets: fallbackBullets(c), chart: undefined, table: undefined, diagram: undefined, subtitle: undefined } });
 
 /** Digits in a stat like "40%", "3×" or "1,200" → "40", "3", "1200". */
 const statDigits = (stat: string) => stat.replace(/[^0-9.]/g, "").replace(/^\.+|\.+$/g, "");
@@ -88,6 +136,12 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       return content.imageQuery && content.bullets?.length
         ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 4) } }
         : { layoutId: "bullets", content };
+    case "chart":
+      return isGroundedChart(content.chart, sourceText) ? { layoutId, content: { ...content, diagram: undefined, table: undefined } } : asBullets(content);
+    case "table":
+      return isGroundedTable(content.table, sourceText) ? { layoutId, content: { ...content, chart: undefined, diagram: undefined } } : asBullets(content);
+    case "diagram":
+      return content.diagram ? { layoutId, content: { ...content, chart: undefined, table: undefined } } : asBullets(content);
     case "section":
       return { layoutId, content: { ...content, eyebrow: clip(content.eyebrow, 4) ?? String(index + 1).padStart(2, "0") } };
     default:

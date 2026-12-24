@@ -406,3 +406,59 @@ test("first visit: sample decks play with their 3D world, no dead menu items, re
   await expect(page).toHaveURL(/\/$/);
   expect(errors).toEqual([]);
 });
+
+test("charts, tables and diagrams: insert, paste data, present with motion, export native PowerPoint charts", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  const lastElement = async () => JSON.parse((await page.evaluate((k) => localStorage.getItem(k), DECK_KEY))!).slides[0].elements.at(-1);
+
+  // A new chart is clearly marked as example data.
+  await page.getByRole("button", { name: "Add chart" }).click();
+  const chart = page.locator("[data-canvas] svg[role=img][aria-label^='Column chart']");
+  await expect(chart).toBeVisible();
+  await expect(page.getByText("These are example numbers.")).toBeVisible();
+
+  // Paste from a spreadsheet (tab-separated): the data becomes the user's own.
+  await page.getByRole("button", { name: "Paste from Excel or Sheets" }).click();
+  await page.getByLabel("Pasted data").fill("Year\tUsers\tTeams\n2024\t1200\t40\n2025\t3400\t95\n2026\t5100\t160");
+  await page.getByRole("button", { name: "Use this data" }).click();
+  await page.getByLabel("Chart type").selectOption("line");
+  await expect.poll(lastElement).toMatchObject({ type: "chart", chartType: "line", series: [{ label: "Users" }, { label: "Teams" }], data: [{ label: "2024", s1: 1200, s2: 40 }, {}, {}] });
+  expect((await lastElement()).dataNote).toBeUndefined();
+  await page.getByLabel("Row 3, column 2").fill("3500");
+  await expect.poll(async () => (await lastElement()).data[1].s1).toBe(3500);
+
+  // A table and a diagram.
+  await page.getByRole("button", { name: "Add table" }).click();
+  await page.getByLabel("Row 2, column 1").fill("Nordics");
+  await expect(page.locator("[data-canvas] td", { hasText: "Nordics" })).toBeVisible();
+  await page.getByRole("button", { name: "Add diagram" }).click();
+  await page.getByLabel("Diagram type").selectOption("swot");
+  await expect(page.locator("[data-canvas]").getByText("Opportunities")).toBeVisible();
+
+  // Presenting: drawn on the slide, and still there after the draw-in.
+  await page.goto("/present?slide=1");
+  await expect(page.locator("svg[role=img][aria-label^='Line chart']")).toBeVisible();
+  await expect(page.getByText("Nordics")).toBeVisible();
+
+  // PowerPoint: a real chart (editable data) and a real table.
+  await page.goto("/editor");
+  await page.getByRole("button", { name: "Export" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: /PowerPoint/ }).click().then(async () => {
+      const anyway = page.getByRole("button", { name: "Export anyway" });
+      if (await anyway.isVisible().catch(() => false)) await anyway.click();
+    })
+  ]);
+  const { readFileSync } = await import("node:fs");
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(readFileSync(await download.path()));
+  const files = Object.keys(zip.files);
+  expect(files.some((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f))).toBe(true);
+  const slide1 = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  expect(slide1).toContain("<a:tbl>");
+  expect(slide1).toContain("Nordics");
+  expect(slide1).toContain("Opportunities");
+  expect(errors).toEqual([]);
+});

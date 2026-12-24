@@ -1,6 +1,7 @@
 /** Contracts shared by the create flow (browser) and generation API (server). */
 import { z } from "zod";
-import { LayoutId } from "@/slide-engine/layouts";
+import { LayoutId, SlideContent } from "@/slide-engine/layouts";
+import { chartTypes, diagramTypes } from "@/slide-engine/schema";
 import { Attachments } from "@/features/attachments/schema";
 
 export const MIN_SLIDES = 3;
@@ -111,7 +112,16 @@ export const AISlide = z.object({
     rightBullets: z.array(z.string()).optional(),
     stat: z.string().optional(),
     attribution: z.string().optional(),
-    imageQuery: z.string().optional()
+    imageQuery: z.string().optional(),
+    chart: z.object({
+      type: z.enum(chartTypes),
+      categories: z.array(z.string()),
+      series: z.array(z.object({ label: z.string(), values: z.array(z.number()) })),
+      valueSuffix: z.string().optional(),
+      note: z.string().optional()
+    }).optional(),
+    diagram: z.object({ type: z.enum(diagramTypes), items: z.array(z.object({ label: z.string(), detail: z.string().optional() })) }).optional(),
+    table: z.array(z.array(z.string())).optional()
   }),
   speakerNotes: z.string().optional()
 });
@@ -141,7 +151,10 @@ export const RegenerateSlideRequest = z
       rightBullets: z.array(z.string().max(120)).max(5).optional(),
       stat: z.string().max(16).optional(),
       attribution: z.string().max(120).optional(),
-      imageQuery: z.string().max(100).optional()
+      imageQuery: z.string().max(100).optional(),
+      chart: SlideContent.shape.chart,
+      diagram: SlideContent.shape.diagram,
+      table: SlideContent.shape.table
     }),
     instruction: z.string().trim().max(300).default(""),
     /** The slide already shows a photo: keep it (no new search) when the rewrite keeps the same imageQuery. */

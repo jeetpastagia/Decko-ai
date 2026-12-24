@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Box, Check, Circle, CloudOff, History, ImageIcon, Keyboard, Loader2, Minus, Play, Redo2, Sparkles, Square, Star, Stethoscope, Triangle, Type, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, Box, Check, Circle, CloudOff, History, ImageIcon, Keyboard, Loader2, Minus, Play, Redo2, Sparkles, Square, Star, Stethoscope, Triangle, Type, Undo2, BarChart3, Table2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
-import { cloneElement, newImageElement, newModelElement, newShapeElement, newTextElement, type Operation } from "@/features/editing/operations";
+import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
 import { getTheme, themes } from "@/slide-engine/themes";
 import type { ModelSource, Photo, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
@@ -158,6 +158,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
+  function addVisual(kind: "chart" | "table" | "diagram") {
+    const el = kind === "chart" ? newChartElement() : kind === "table" ? newTableElement() : newDiagramElement();
+    dispatch({ type: "add_element", slideId: slide.id, element: el });
+    setSelectedId(el.id);
+  }
   function addShape(shape: ShapeElement["shape"]) {
     const el = newShapeElement(shape);
     dispatch({ type: "add_element", slideId: slide.id, element: el });
@@ -192,6 +197,9 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           <button type="button" className={toolButton} aria-label="Add arrow" title="Add arrow" onClick={() => addShape("arrow")}><ArrowIcon size={15} /></button>
           <button type="button" className={toolButton} aria-label="Add triangle" title="Add triangle" onClick={() => addShape("triangle")}><Triangle size={15} /></button>
           <button type="button" className={toolButton} aria-label="Add star" title="Add star (more shapes in the Shape menu)" onClick={() => addShape("star")}><Star size={15} /></button>
+          <button type="button" className={toolButton} aria-label="Add chart" title="Add chart (paste your data from Excel or Sheets)" onClick={() => addVisual("chart")}><BarChart3 size={15} /></button>
+          <button type="button" className={toolButton} aria-label="Add table" title="Add table" onClick={() => addVisual("table")}><Table2 size={15} /></button>
+          <button type="button" className={toolButton} aria-label="Add diagram" title="Add diagram (process, timeline, SWOT, org chart…)" onClick={() => addVisual("diagram")}><Workflow size={15} /></button>
         </div>
 
         <label className="flex items-center gap-1.5">
