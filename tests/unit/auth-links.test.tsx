@@ -159,3 +159,31 @@ describe("reset links from Supabase's default email (any browser)", () => {
     expect(window.location.hash).toBe("");
   });
 });
+
+describe("password fields", () => {
+  it("the eye button shows and hides the password", async () => {
+    render(await LoginPage({ searchParams: Promise.resolve({}) }));
+    const field = screen.getByLabelText("Password") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "secret-123" } });
+    expect(field.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field.type).toBe("text");
+    expect(field.value).toBe("secret-123");
+    const hide = screen.getByRole("button", { name: "Hide password" });
+    expect(hide.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(hide);
+    expect(field.type).toBe("password");
+  });
+
+  it("'Choose a new password' has the eye button too", async () => {
+    browser.setSession.mockReset().mockResolvedValue({ data: { session: { user: { email: "a@b.co" } } }, error: null });
+    window.history.replaceState(null, "", "/account/password#access_token=a&refresh_token=r&type=recovery");
+    render(<NewPasswordPage />);
+    await screen.findByText("Choose a new password");
+    const field = screen.getByLabelText("New password") as HTMLInputElement;
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field.type).toBe("text");
+    window.history.replaceState(null, "", "/");
+    resetRecoveryForTests();
+  });
+});
