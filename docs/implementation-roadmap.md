@@ -35,27 +35,31 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 - **Owner decisions (2026-12-19):** default style **Smooth**; builds — **AI decides per slide** (key slides step by step, simple slides at once; user can change any slide); control — **deck styles + per-slide edits** in a Motion tab, plus asking the AI in words. External 3D: **Three.js** (3D world) and **3D models** (free library + users' own `.glb` uploads, spinnable live — e.g. made in free **Blender** and exported as glTF .glb). A "Send to Decko" Blender add-on (needs personal access tokens) is a possible later extra (v5). Not now: Spline embeds; AI text-to-3D (paid, possible Pro feature later).
 - **Sprints:** 7 motion engine (transitions, Smart Morph, builds, styles, Motion tab, device tiers) → 8 AI motion plan + builds synced to notes + living themes → 9 3D world mode (Three.js) → 10 3D models + uploads.
 
-### v3 — Smart content (~3 sprints)
-- Editable charts and diagrams (timelines, flowcharts, comparisons) made by the AI from the user's data.
-- Images: AI-chosen or AI-generated, plus uploads (Supabase Storage).
-- Document import: PDF / Word / notes → deck.
-- Research with citations: facts looked up, sources shown on the slides.
+### v3 — "Complete" (plan agreed 2026-12-24, Sprints 11–16)
+Source: the owner's review `docs/Decko_AI_V1_V2_Feedback_and_V3_Roadmap.pdf` plus the earlier v3 list. Its headline: *optimise for a finished, editable, reliable deck people can confidently present and share, not for the number of AI features.*
 
-### v4 — AI co-pilot (~2–3 sprints)
-- Chat editing ("make slide 3 more visual"), applied as typed, undoable operations.
-- One-click translation of the whole deck.
-- Rehearsal coach (timing, pace, filler words).
-- Live audience: QR-code polls and Q&A.
+**Already built** (the review was guest-only, so it couldn't see these): editable PPTX + PDF export, autosave + cloud library with search, version history and restore, regenerating one slide, undo/redo, add/duplicate/reorder/delete slides, a health check for text overflow, a presenter view with notes and a timer, file attachments, Unsplash photos, and 3D motion.
+**Half-built:** `chart` and `diagram` elements are in the schema but draw as "Pending" placeholders.
 
-### v5 — Teams and brands (~3 sprints)
-- Brand kits (logo, colours, fonts on every deck).
-- Team workspaces with roles (owner / editor / viewer).
-- Real-time collaboration and comments.
+**Identity stays:** Decko is the presentation app that *moves*: AI-directed motion, 3D worlds and live 3D models. Every v3 feature should work with it (charts animate in, templates come with a matching motion style and world, and shared links play the full motion).
 
-### v6 — Business (~2 sprints)
-- Plans and payments (free + Pro: higher AI limits, motion/3D, brand kits).
-- Viewer analytics for shared decks.
-- Mobile: phone-friendly editor, phone as a presenter remote.
+| Sprint | Theme | Contents (PDF item →) |
+|---|---|---|
+| **11** | First impression & trust | Guest trial without sign-up (Supabase anonymous sign-in, 1 deck/day, "Save your work" turns it into an account) (P0 #01) · no dead "Soon" items: Recent works, Help & feedback opens GitHub issues, Settings → Account, Templates hidden until S14 (#02) · 4 sample decks: pitch, lesson, sales proposal, quarterly report (#03) · user count only shown from 100 users (#04) · free-plan limits shown on Home (#07) · footer shows the real version from package.json (#08) · the prompt is no longer in the URL (session draft) (#09) |
+| **12** | New editor design + charts, diagrams & tables | **First: the deck editor gets the new design from the review PDF (pages 3–4)**: a focused large canvas, a slide rail with thumbnails, numbers, drag-to-reorder and "+ Add slide", a top bar (deck name, undo/redo, Insert, AI assist, Present, Share), a contextual right panel (text, shape, image, chart; brand colours; slide layout), "Refine with AI" on the selection, and Light/Dark/System app appearance that never changes slide themes. It keeps Decko's violet brand and is an original design, not a copy of the reference. **Then:** Real bar/line/pie/area charts, tables, timelines, flowcharts, process, comparison, SWOT, org chart; data editable in the panel; CSV/Excel import; the AI uses only supplied data and never invents numbers; native PPTX charts (editable in PowerPoint); charts **animate in** with the deck's motion style |
+| **13** | Pro editor & sharing | Rotate, multi-select, group, lock, align/distribute, layer order, keyboard shortcuts · quick insert toolbar (undo/redo separate) · app appearance Light/Dark/System for the editor chrome (it never changes slide themes) · read-only **share link** that plays the full motion and 3D · **PNG/JPG per slide** |
+| **14** | Templates & Brand Kit | 6 purpose templates (startup pitch, corporate report, education, sales proposal, company profile, project status), each with a matching motion style and 3D world, filling the Templates button · Brand Kit: logo, colours, fonts, footer/contact, applied to every deck · your own photos on slides (uploads) |
+| **15** | AI Copilot & Critic | chat edits ("make slide 4 more professional, half the text") shown as a preview with Apply/Reject/Undo, never touching other slides · refine a selected object · translate the whole deck (Hindi, Gujarati, …) with reflow · audience adaptation · **AI Presentation Critic** (weak story, dense slides, unsupported claims) · quality checker extended (overlap, contrast, inconsistent fonts, low-resolution images) · smart next-slide suggestions · AI that can also direct 3D ("turn slide 5 into a 3D globe scene"). |
+| **16** | AI Redesign & research | **upload a .pptx and redesign it** without losing content, with motion and 3D added (the review's recommended differentiator, with the Critic) · research with clickable citations, source slides, unverified-claim flags, documents vs. web. |
+
+
+**After Sprint 16: the new design for every other screen** (Home, Create, Login, Account, Present, Library), in the same style as the editor (owner decision 2026-12-24: the editor first, everything else after the sprints).
+
+v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them in v3 rather than move the AI sprints to v4 (2026-12-24).
+
+**Later (v4+):** live collaboration and comments, permissions and password-protected links, viewer analytics, rehearsal coach, video export, Google Slides, data-connected charts, team admin, live audience polls and Q&A, phone as a presenter remote, plans and payments (free + Pro). Real email (own domain + SMTP) still waits on a domain.
+
+**Acceptance (from the review):** first-time users understand limits and can try before a sign-in wall; one slide can change without touching the others; saved decks reopen reliably and undo/restore work; PPTX/PDF keep layouts, fonts, charts and images; a checked deck has no overlap, clipping, low contrast or unsourced claims.
 
 ## Sprint 1 — done (2026-12-17)
 - Project moved to `C:\dev\decko-ai`, own git repo; blueprint copied into `docs/`.
@@ -295,6 +299,12 @@ Goal: something Gamma / NotebookLM don't have — **AI that directs the motion**
 ### Reset link on phones (owner bug report, 2026-12-24, branch `fix/reset-link-any-browser`, ADR-027)
 - Bug: "Forgot password" link opened from the Gmail app showed "We couldn't sign you in from that link".
 - Fix: `/auth/confirm` with token-hash links that work in any browser, plus a clear "link expired, get a new one" screen. Follow-up (`fix/reset-link-continue`): links open a Continue page first, so email scanners can't use them up; the red message clears when you type. Supabase templates can't be edited without custom SMTP, so (`fix/reset-default-email`) reset emails are now requested with the implicit flow: the default email's link signs in on any browser and lands on "Choose a new password". No owner setup needed.
+
+### v3 Sprint 11 — First impression & trust (2026-12-24, branch `feat/s11-first-impression`, ADR-028)
+- **Guest trial:** try 1 deck without an account (Supabase anonymous sign-in, migration 0006). "Save your work" keeps the guest's decks. Owner setup: run 0006 and switch on anonymous sign-ins.
+- **Home:** 5 sample decks (demo, pitch, lesson, sales proposal, report), each playable with its motion and 3D world; free-plan limits under the prompt; the user count only from 100 users; the footer shows "Version 2.0" from package.json.
+- **Sidebar:** no "Soon" items. Signed in, "My presentations" jumps to the library (guests: "Latest deck"); Help & feedback opens GitHub issues; Account & usage appears only when signed in; Templates comes back in Sprint 14.
+- **Privacy:** the topic goes to /create in sessionStorage, never in the URL; old `?topic=` links still work and are removed from the address bar.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.

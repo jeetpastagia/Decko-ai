@@ -43,7 +43,8 @@ test("create a deck with AI from the home page", async ({ page }) => {
   await page.goto("/");
   await page.getByPlaceholder(/Create a presentation explaining/).fill("The water cycle for kids");
   await page.getByRole("button", { name: /Create presentation/ }).click();
-  await expect(page).toHaveURL(/\/create\?topic=/);
+  // The topic travels in this tab, never in the URL (history, logs and referrers never see it).
+  await expect(page).toHaveURL(/\/create$/);
   await expect(page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i })).toHaveValue("The water cycle for kids");
 
   await page.getByRole("button", { name: /Generate outline/ }).click();
@@ -388,4 +389,20 @@ test("phone: menu drawer, full-width search, no sideways scrolling, swipe in pre
   await expect(page.getByRole("group", { name: /Slide 2 of/ })).toBeVisible();
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test("first visit: sample decks play with their 3D world, no dead menu items, real version", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "See what Decko makes" })).toBeVisible();
+  await expect(page.getByText("Soon", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Version 2\.0/)).toBeVisible();
+  await page.getByRole("tab", { name: /Pitch deck/ }).click();
+  await expect(page.getByRole("heading", { name: /Brightleaf/ })).toBeVisible();
+  await page.getByRole("link", { name: /Play with motion/ }).click();
+  await expect(page).toHaveURL(/\/present\?sample=pitch/);
+  await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 }); // the Warp world
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/);
+  expect(errors).toEqual([]);
 });

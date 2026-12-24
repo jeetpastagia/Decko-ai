@@ -29,6 +29,12 @@ In **Authentication**:
    - **Site URL:** `http://localhost:3000` for now. Change it to the live address in Sprint 6.
    - **Redirect URLs:** add `http://localhost:3000/auth/callback`.
 
+## 3b. Guest trial (v3, migration 0006)
+1. Run `supabase/migrations/0006_guest_trial.sql`: **SQL Editor → New query →** paste **→ Run**.
+2. Go to **Authentication → Sign In / Providers** and switch on **Allow anonymous sign-ins**.
+   - Guests can make 1 deck a day (all guests together: 50 a day) without an account. "Save your work" turns a guest into a normal account and keeps their decks.
+   - Until both steps are done, visitors simply see "Sign in to create with AI" as before.
+
 ## 4. Connect the app
 1. Go to **Project Settings → API Keys**. You'll also need the **Project URL**, found under **Project Settings → Data API** (or on the Connect dialog).
 2. Open `.env.local` in VS Code (in `C:\dev\decko-ai`) and fill in the two empty lines:

@@ -201,6 +201,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - The `/auth/confirm` token-hash route and Continue page stay ready for when templates can be edited.
 - `next` still goes through `safeNext`, so a link can never send someone to another site.
 
+## ADR-028 — Guest trial with anonymous sign-in (v3 Sprint 11, 2026-12-24)
+**Context:** the owner's review (docs/Decko_AI_V1_V2_Feedback_and_V3_Roadmap.pdf, item 01) found that every path hit a sign-in wall before showing any AI result. AI calls cost money, so they must stay limited and never fully anonymous (ADR-008).
+**Decision:**
+- A guest is a **Supabase anonymous user**, created on the first "Generate outline" (`signInAnonymously`). It's a real session, so RLS, saving to the account, the burst limit and the daily allowance all work unchanged; the AI routes still refuse requests with no session.
+- Migration **0006**: `is_guest()` (JWT `is_anonymous`), a guest allowance of 1 deck, 3 outlines and 5 slide rewrites a day, and a cap shared by **all guests together** (50 decks a day) on top of the site-wide cap. `site_stats` counts real accounts only. Guests can't upload their own 3D models (storage policy).
+- **Save your work** = `updateUser({ email, password })` on the guest account, so its decks stay. Signing in to a different account warns that guest decks stay behind. Guests delete their account by typing "delete".
+- If anonymous sign-ins are off in Supabase, the create page falls back to "Sign in to create with AI".
+- Also in Sprint 11: the topic travels in `sessionStorage` instead of `/create?topic=…` (item 09); the user count is hidden under 100 users (item 04); the footer reads the version from package.json (item 08); Home has 4 sample decks that play with their motion at `/present?sample=…` (item 03).
+- Not yet: deleting old, unused guest accounts automatically (needs a scheduled job; Supabase lists them under Authentication → Users as anonymous).
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

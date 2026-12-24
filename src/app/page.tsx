@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight, CircleHelp, Clock3, FilePlus2, FileText, LayoutDashboard, LogIn,
-  Menu, MessageSquareText, Presentation, Settings2, Sparkles, WandSparkles, X
+  Menu, MessageSquareText, Play, Presentation, Settings2, Sparkles, WandSparkles, X
 } from "lucide-react";
 import { DeckPreview } from "@/components/slides/DeckPreview";
-import { createDemoDeck } from "@/slide-engine/fixtures/demo-deck";
+import { samples, type SampleId } from "@/slide-engine/fixtures/sample-decks";
 import { useLocalDeck } from "@/features/presentations/local-store";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 import { Library } from "@/components/library/Library";
@@ -17,19 +17,40 @@ import { DeckoLogo } from "@/components/brand/DeckoLogo";
 import { UserCount } from "@/components/stats/UserCount";
 import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
 import { setPendingAttachments } from "@/features/attachments/handoff";
+import { saveTopicDraft } from "@/features/generation/topic-draft";
+import { FREE_DECKS_PER_DAY, GUEST_DECKS_PER_DAY } from "@/features/usage/limits";
 
-/** Navigation entry that is not built yet: visibly disabled, never a dead click. */
-function SoonItem({ icon, label }: { icon: React.ReactNode; label: string }) {
+/** "2.0.0" → "2.0"; patch releases show in full ("2.0.1"). */
+const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "2.0";
+
+/** Help & feedback: public issue tracker (no email address is published). */
+const FEEDBACK_URL = "https://github.com/jeetpastagia/Decko-ai/issues/new/choose";
+
+/** Sample decks for first-time visitors (owner review, item 03), each playable with its motion and 3D world. */
+function SampleGallery() {
+  const [current, setCurrent] = useState<SampleId>("demo");
+  const sample = samples.find((s) => s.id === current) ?? samples[0];
+  const deck = useMemo(() => sample.deck(), [sample]);
   return (
-    <button className="nav-item" disabled aria-disabled="true" title="Coming in a later sprint" style={{ opacity: 0.55, cursor: "not-allowed" }}>
-      {icon}{label} <span className="soon">Soon</span>
-    </button>
+    <section aria-labelledby="samples-heading" className="samples">
+      <div className="samples-head">
+        <div><h2 id="samples-heading">See what Decko makes</h2><p>Sample decks. Press play to see the motion and 3D worlds.</p></div>
+        <a className="generate-button no-underline" href={`/present?sample=${sample.id}`}><Play size={15} /> Play with motion</a>
+      </div>
+      <div className="samples-tabs" role="tablist" aria-label="Sample decks">
+        {samples.map((s) => (
+          <button key={s.id} type="button" role="tab" aria-selected={s.id === current} onClick={() => setCurrent(s.id)}>
+            <b>{s.label}</b><small>{s.blurb}</small>
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={sample.label}><DeckPreview key={sample.id} deck={deck} badge="SAMPLE" /></div>
+    </section>
   );
 }
 
 export default function Home() {
   const router = useRouter();
-  const demoDeck = useMemo(() => createDemoDeck(), []);
   const savedDeck = useLocalDeck();
   const [prompt, setPrompt] = useState("");
   // Phones and small tablets: the sidebar is a drawer opened from the ☰ button.
@@ -42,7 +63,8 @@ export default function Home() {
   }, [navOpen]);
 
   const auth = useAuth();
-  const initial = auth.status === "signed-in" ? (auth.email[0] ?? "D").toUpperCase() : "D";
+  const guest = auth.status === "signed-in" && auth.guest;
+  const initial = auth.status === "signed-in" && !guest ? (auth.email[0] ?? "D").toUpperCase() : "G";
 
   // After "Delete my account" the account page sends people here with ?deleted=1.
   const [deletedNotice, setDeletedNotice] = useState(false);
@@ -56,7 +78,8 @@ export default function Home() {
   const openCreate = (topic = prompt) => {
     // Attached files ride along to the create page (client-side navigation keeps them in memory).
     setPendingAttachments(tray.items);
-    router.push(topic.trim() ? `/create?topic=${encodeURIComponent(topic.trim().slice(0, 1000))}` : "/create");
+    saveTopicDraft(topic); // not in the URL: history, logs and referrers never see it
+    router.push("/create");
   };
 
   return (
@@ -65,20 +88,23 @@ export default function Home() {
       <aside id="main-nav" className={`sidebar${navOpen ? " open" : ""}`} aria-label="Main menu" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setNavOpen(false); }}>
         <button type="button" className="nav-close" aria-label="Close menu" onClick={() => setNavOpen(false)}><X size={18} /></button>
         <div className="brand"><DeckoLogo size={32} className="logo-mark" title="Decko AI" /><span>decko<span className="brand-ai"> AI</span></span></div>
-        <div className="workspace-select"><div className="workspace-avatar">A</div><span><b>Personal workspace</b><small>Free plan</small></span></div>
+        <div className="workspace-select"><div className="workspace-avatar">A</div><span><b>Personal workspace</b><small>{guest ? "Guest trial" : "Free plan"}</small></span></div>
         <div className="nav-label">WORKSPACE</div>
         <button className="nav-item active" aria-current="page"><LayoutDashboard size={17} />Home <span className="nav-dot" /></button>
-        <Link className="nav-item no-underline" href="/deck"><FilePlus2 size={17} />Latest deck</Link>
-        <SoonItem icon={<Clock3 size={17} />} label="Recent" />
+        {auth.status === "signed-in"
+          ? <a className="nav-item no-underline" href="#library-heading"><Clock3 size={17} />My presentations</a>
+          : <Link className="nav-item no-underline" href="/deck"><FilePlus2 size={17} />Latest deck</Link>}
         <div className="nav-label nav-label-spaced">CREATE</div>
         <Link className="nav-item no-underline" href="/create"><WandSparkles size={17} />AI presentation</Link>
-        <SoonItem icon={<Presentation size={17} />} label="Templates" />
         <div className="sidebar-bottom">
-          <SoonItem icon={<CircleHelp size={17} />} label="Help & feedback" />
-          {auth.status === "signed-in"
-            ? <Link className="nav-item no-underline" href="/account"><Settings2 size={17} />Account &amp; usage</Link>
-            : <SoonItem icon={<Settings2 size={17} />} label="Settings" />}
-          {auth.status === "signed-in" ? (
+          <a className="nav-item no-underline" href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer"><CircleHelp size={17} />Help &amp; feedback</a>
+          {auth.status === "signed-in" && <Link className="nav-item no-underline" href="/account"><Settings2 size={17} />Account &amp; usage</Link>}
+          {guest ? (
+            <div className="profile">
+              <div className="profile-avatar">G</div>
+              <span><b>Guest</b><small><Link href="/login?mode=sign-up" className="text-inherit underline">Save your work</Link></small></span>
+            </div>
+          ) : auth.status === "signed-in" ? (
             <div className="profile">
               <div className="profile-avatar">{initial}</div>
               <span className="min-w-0"><b className="block truncate" title={auth.email}>{auth.email}</b><small><button type="button" onClick={() => void signOut().then(() => router.refresh())} className="border-0 bg-transparent p-0 text-inherit underline">Sign out</button></small></span>
@@ -124,6 +150,14 @@ export default function Home() {
             <div className="prompt-bottom"><div className="prompt-hints"><AttachButton tray={tray} /><span>PDF, Word, photos… · Next: refine audience, tone and outline</span></div><button className="generate-button" disabled={tray.busy} onClick={() => openCreate()}><Sparkles size={16} /> Create presentation <ArrowRight size={15} /></button></div>
           </section>
 
+          <p className="plan-note" data-testid="plan-note">
+            {guest
+              ? <>Guest trial: {GUEST_DECKS_PER_DAY} free deck today. <Link href="/login?mode=sign-up">Save your work</Link> for {FREE_DECKS_PER_DAY} a day.</>
+              : auth.status === "signed-in"
+                ? <>Free plan: {FREE_DECKS_PER_DAY} new AI decks a day · PowerPoint &amp; PDF export · all motion and 3D · <Link href="/account">Your usage</Link></>
+                : <>Free: try {GUEST_DECKS_PER_DAY} deck without an account, or {FREE_DECKS_PER_DAY} a day with a free account · PowerPoint &amp; PDF export · all motion and 3D</>}
+          </p>
+
           <section className="quick-options">
             <button onClick={() => openCreate("Create a professional business pitch deck")}><div className="quick-icon purple"><Presentation size={18} /></div><span><b>Pitch deck</b><small>Tell your big story</small></span><ArrowRight size={15} /></button>
             <button onClick={() => openCreate("Create a clear educational presentation for beginners")}><div className="quick-icon blue"><FileText size={18} /></div><span><b>Education</b><small>Make learning click</small></span><ArrowRight size={15} /></button>
@@ -138,10 +172,10 @@ export default function Home() {
               <DeckPreview deck={savedDeck} badge="AI GENERATED" />
             </>
           ) : (
-            <DeckPreview deck={demoDeck} badge="DEMO DECK" />
+            <SampleGallery />
           )}
 
-          <footer className="footer"><span className="inline-flex items-center gap-1.5"><DeckoLogo size={14} /> DECKO AI</span><span>Ideas, beautifully presented.</span><span>Version 1.0</span></footer>
+          <footer className="footer"><span className="inline-flex items-center gap-1.5"><DeckoLogo size={14} /> DECKO AI</span><span>Ideas, beautifully presented.</span><span>Version {appVersion}</span></footer>
         </div>
       </section>
 
