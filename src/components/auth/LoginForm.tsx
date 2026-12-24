@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Loader2, MailCheck } from "lucide-react";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -9,22 +9,35 @@ import { AuthCard, authButton, authField, authLabel } from "./AuthCard";
 
 type Mode = "sign-in" | "sign-up" | "forgot";
 const MIN_PASSWORD = 8;
+/** Supabase's free email sender allows only a few emails per hour. */
+const RESEND_WAIT = 60;
 
-/** Email + password sign in, sign up and "forgot password" (agreed: email/password only for now). */
 const LINK_ERRORS = {
   link: "We couldn't sign you in from that link — it may have expired, or it was opened in a different browser. If you just confirmed your email, it worked: simply sign in below.",
   reset: "That password reset link has expired or was already used. Enter your email below and we'll send you a new one."
 } as const;
 
+/** Email + password sign in, sign up and "forgot password" (agreed: email/password only for now). */
 export function LoginForm({ initialMode = "sign-in", next = "/", linkError = null }: { initialMode?: Mode; next?: string; linkError?: keyof typeof LINK_ERRORS | null }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(linkError ? LINK_ERRORS[linkError] : null);
-  const [sent, setSent] = useState<null | "confirm" | "reset">(null);
+  const [sent, setSentState] = useState<null | "confirm" | "reset">(null);
+  const [wait, setWait] = useState(0); // seconds until "Send again" works
+  const [resent, setResent] = useState(false);
   const supabase = getBrowserSupabase();
   const target = safeNext(next);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const setSent = (kind: null | "confirm" | "reset") => { setSentState(kind); setResent(false); setWait(kind ? RESEND_WAIT : 0); };
+  const callback = (to: string) => `${window.location.origin}/auth/confirm?next=${encodeURIComponent(to)}`;
 
   if (!supabase) {
     return (
@@ -43,7 +56,6 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
     if (mode !== "forgot" && password.length < MIN_PASSWORD) return setError(`Password must be at least ${MIN_PASSWORD} characters.`);
     setBusy(true);
     try {
-      const callback = (to: string) => `${window.location.origin}/auth/confirm?next=${encodeURIComponent(to)}`;
       if (mode === "sign-in") {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) return setError(authErrorMessage(err.message));
@@ -65,6 +77,24 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
     }
   }
 
+  async function sendAgain() {
+    if (!supabase || !sent || wait > 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { error: err } = sent === "reset"
+        ? await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback("/account/password") })
+        : await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback(target) } });
+      if (err) return setError(authErrorMessage(err.message));
+      setResent(true);
+      setWait(RESEND_WAIT);
+    } catch {
+      setError(authErrorMessage("network"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (sent) {
     return (
       <AuthCard title="Check your email">
@@ -74,7 +104,18 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
             ? <span>We sent a confirmation link to <b>{email}</b>. Open it to finish creating your account.</span>
             : <span>If an account exists for <b>{email}</b>, we sent a link to set a new password.</span>}
         </p>
-        <button type="button" onClick={() => switchTo("sign-in")} className="mt-4 border-0 bg-transparent p-0 text-[13px] font-semibold text-[#6246dc]">Back to sign in</button>
+        <p className="m-0 mt-3 text-[12px] text-[#6e6c80]">
+          {resent ? "Sent again. Use the newest email: older links stop working." : "No email? Check spam, or wait a minute and send it again."}
+        </p>
+        {error && <p role="alert" className="m-0 mt-3 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
+        <button type="button" onClick={sendAgain} disabled={busy || wait > 0} className={`${authButton} mt-4`}>
+          {busy && <Loader2 size={15} className="animate-spin" />}
+          {wait > 0 ? `Send again in ${wait}s` : sent === "reset" ? "Send reset link again" : "Send confirmation again"}
+        </button>
+        <div className="mt-4 flex flex-wrap justify-between gap-2 text-[13px]">
+          <button type="button" onClick={() => switchTo("sign-in")} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc]">Back to sign in</button>
+          <button type="button" onClick={() => setSent(null)} className="border-0 bg-transparent p-0 text-[#6e6c80]">Use a different email</button>
+        </div>
       </AuthCard>
     );
   }
@@ -85,7 +126,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
     <AuthCard title={titles[mode][0]} subtitle={titles[mode][1]}>
       <form onSubmit={submit} className="space-y-3.5" noValidate>
         <label className="block"><span className={authLabel}>Email</span>
-          <input className={authField} type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className={authField} type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} />
         </label>
         {mode !== "forgot" && (
           <label className="block"><span className={authLabel}>Password</span>
