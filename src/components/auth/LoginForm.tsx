@@ -11,12 +11,17 @@ type Mode = "sign-in" | "sign-up" | "forgot";
 const MIN_PASSWORD = 8;
 
 /** Email + password sign in, sign up and "forgot password" (agreed: email/password only for now). */
-export function LoginForm({ initialMode = "sign-in", next = "/", linkError = false }: { initialMode?: Mode; next?: string; linkError?: boolean }) {
+const LINK_ERRORS = {
+  link: "We couldn't sign you in from that link — it may have expired, or it was opened in a different browser. If you just confirmed your email, it worked: simply sign in below.",
+  reset: "That password reset link has expired or was already used. Enter your email below and we'll send you a new one."
+} as const;
+
+export function LoginForm({ initialMode = "sign-in", next = "/", linkError = null }: { initialMode?: Mode; next?: string; linkError?: keyof typeof LINK_ERRORS | null }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(linkError ? "We couldn't sign you in from that link — it may have expired, or it was opened in a different browser. If you just confirmed your email, it worked: simply sign in below." : null);
+  const [error, setError] = useState<string | null>(linkError ? LINK_ERRORS[linkError] : null);
   const [sent, setSent] = useState<null | "confirm" | "reset">(null);
   const supabase = getBrowserSupabase();
   const target = safeNext(next);
@@ -38,7 +43,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = fal
     if (mode !== "forgot" && password.length < MIN_PASSWORD) return setError(`Password must be at least ${MIN_PASSWORD} characters.`);
     setBusy(true);
     try {
-      const callback = (to: string) => `${window.location.origin}/auth/callback?next=${encodeURIComponent(to)}`;
+      const callback = (to: string) => `${window.location.origin}/auth/confirm?next=${encodeURIComponent(to)}`;
       if (mode === "sign-in") {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) return setError(authErrorMessage(err.message));
