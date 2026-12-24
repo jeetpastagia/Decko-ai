@@ -194,6 +194,7 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 **Context:** on a phone, the password reset link failed with "We couldn't sign you in from that link". Supabase's default links use a one-time code (PKCE) that only works in the browser that asked for the email, and the Gmail app opens links in its own browser.
 **Decision:**
 - New route `/auth/confirm` takes `token_hash` + `type` (recovery, email, signup, email_change only) and calls `verifyOtp`, which needs nothing saved in the browser. The Supabase email templates link there (see docs/deploy.md).
+- Opening a token link (GET) never uses it up: it shows `/auth/continue`, a page with one **Continue** button that POSTs back to `/auth/confirm`, which then verifies (same-site check). Email apps and safety scanners open links in the background but never press buttons, so they can't spend the one-time link before the person taps it (owner report 2026-12-24: every reset link showed "expired").
 - It still accepts the old `code` links, so emails sent before the template change keep working where they did before. `/auth/callback` stays for the same reason.
 - A failed reset link opens "Reset your password" with a clear message (`/login?error=reset`), instead of the generic sign-in error.
 - `next` still goes through `safeNext`, so a link can never send someone to another site.
