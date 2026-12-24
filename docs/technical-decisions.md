@@ -211,6 +211,17 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Also in Sprint 11: the topic travels in `sessionStorage` instead of `/create?topic=…` (item 09); the user count is hidden under 100 users (item 04); the footer reads the version from package.json (item 08); Home has 4 sample decks that play with their motion at `/present?sample=…` (item 03).
 - Not yet: deleting old, unused guest accounts automatically (needs a scheduled job; Supabase lists them under Authentication → Users as anonymous).
 
+## ADR-029 — Charts, diagrams and tables (v3 Sprint 12, 2026-12-24)
+**Context:** the owner's review (item 06) asked for real charts, diagrams and tables, with editable data, that export as native PowerPoint objects, and said the AI must never invent numbers.
+**Decision:**
+- **On screen:** charts are SVG drawn in the element's own aspect ratio (so text never stretches), colours come from the theme (`seriesColors`). Types: column, bar, line, area, pie, donut. Diagrams are HTML boxes with SVG connectors: process, flowchart, timeline, comparison, SWOT, org chart, cycle. Tables are real HTML tables with an accent header row. Everything has an accessible label.
+- **Motion:** a draw-in animation (bars grow, lines draw, slices pop, nodes rise) only while presenting, when the element has a build, the motion style isn't "off" and the device tier isn't "reduced". `prefers-reduced-motion` turns it off.
+- **PowerPoint:** native charts (`addChart`, data editable in PowerPoint) and native tables (`addTable`); diagrams become shapes and connectors. The source note goes under the chart as text.
+- **Editing:** `update_chart` / `update_table` / `update_diagram` operations, validated by the schema like 3D models. The panel has a data grid, paste from Excel or Google Sheets (tab-separated), CSV import (.xlsx files: copy the cells, or save as CSV, no extra library). Half-typed values ("1.", "-") are kept as text so typing never loses keystrokes.
+- **No invented numbers:** a new chart is marked "Example data: replace with yours", and the mark goes away when you paste or import your own data. The AI gets three new layouts (chart, diagram, table), and the server checks that **every chart number and every table figure appears in the user's own input** (topic, outline, attached files, or the slide being rewritten), the same check as the big-number slide. If one doesn't, the slide becomes bullets.
+- **Layout changes never lose a visual:** `carryVisuals` keeps charts, diagrams, tables and 3D models (with their data) when a slide changes layout.
+- Not yet: Excel (.xlsx) file upload, charts from attached spreadsheets, and combined chart types.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

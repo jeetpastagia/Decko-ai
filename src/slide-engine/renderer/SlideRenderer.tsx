@@ -13,6 +13,9 @@ import type { Theme } from "../themes";
 import { fonts } from "../fonts";
 import { Ambient } from "./Ambient";
 import { ModelBox } from "./ModelBox";
+import { ChartView } from "../charts/ChartView";
+import { DiagramView } from "../charts/DiagramView";
+import { TableView } from "../charts/TableView";
 import { isListStyle, isNumbered, listMarker } from "../lists";
 import { authorLink, photoSrc, unsplashLink } from "../photos";
 
@@ -153,7 +156,7 @@ function PendingElement({ label }: { label: string }) {
   );
 }
 
-function ElementView({ element, items, theme }: { element: SlideElement; items?: ItemReveal; theme: Theme }) {
+function ElementView({ element, items, theme, animate = false }: { element: SlideElement; items?: ItemReveal; theme: Theme; /** Presenting: charts, diagrams and tables draw themselves in. */ animate?: boolean }) {
   switch (element.type) {
     case "text":
       return <TextBox element={element} items={items} />;
@@ -162,9 +165,11 @@ function ElementView({ element, items, theme }: { element: SlideElement; items?:
     case "image":
       return element.photo ? <PhotoBox element={element} /> : <PendingElement label="Empty photo frame" />;
     case "chart":
-      return <PendingElement label={`Chart: ${element.title}`} />;
+      return <ChartView element={element} theme={theme} animate={animate} />;
     case "diagram":
-      return <PendingElement label={`Diagram (${element.diagramType})`} />;
+      return <DiagramView element={element} theme={theme} animate={animate} />;
+    case "table":
+      return <TableView element={element} theme={theme} animate={animate} />;
     case "model":
       return <ModelBox element={element} colors={theme.colors} />;
   }
@@ -189,6 +194,8 @@ export type SlideRendererProps = {
 export function SlideRenderer({ slide, theme, label, className, build, ambient }: SlideRendererProps) {
   const schedule = build ? revealSchedule(slide, build.style) : null;
   const durationMs = build ? buildDurationMs(build.style, build.tier ?? "full") : 0;
+  // Charts animate in while presenting, unless motion is off or reduced (v3 Sprint 12).
+  const playing = Boolean(build && build.style !== "off" && build.tier !== "reduced");
   return (
     <div
       role="group"
@@ -217,7 +224,7 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         if (!build || click === undefined) {
           return (
             <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
-              <ElementView element={element} theme={theme} />
+              <ElementView element={element} theme={theme} animate={playing} />
             </div>
           );
         }
@@ -232,7 +239,7 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         return (
           <div key={element.id} data-element-id={element.id} data-build-step={click} style={boxStyle(element, index)}>
             <div style={{ width: "100%", height: "100%", ...revealCss(effect, click <= build.step, durationMs) }}>
-              <ElementView element={element} theme={theme} />
+              <ElementView element={element} theme={theme} animate={playing && click <= build.step} />
             </div>
           </div>
         );

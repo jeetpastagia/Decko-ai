@@ -174,20 +174,50 @@ export const ImageElement = BaseElement.extend({
   photo: Photo.optional()
 });
 
+/** v3 Sprint 12 (ADR-029): drawn as SVG, exported as native PowerPoint charts. */
+export const chartTypes = ["bar", "column", "line", "area", "pie", "donut"] as const;
 export const ChartElement = BaseElement.extend({
   type: z.literal("chart"),
-  chartType: z.enum(["bar", "line", "pie", "area"]),
+  chartType: z.enum(chartTypes),
   title: z.string().max(200),
   data: z.array(z.record(z.string().max(64), z.union([z.string().max(200), z.number().finite()]))).max(200),
   categoryKey: z.string().max(64),
-  series: z.array(z.object({ key: z.string().max(64), label: z.string().max(100) })).max(12)
+  series: z.array(z.object({ key: z.string().max(64), label: z.string().max(100) })).max(12),
+  /**
+   * Where the numbers come from, shown under the chart: "Your data", a source,
+   * or "Example data: replace with yours". The AI never invents numbers
+   * without this note (owner review, page 6).
+   */
+  dataNote: z.string().max(200).optional(),
+  /** Value labels on bars/points/slices. Omitted = true. */
+  showValues: z.boolean().optional(),
+  /** Legend for 2+ series (or pie slices). Omitted = true. */
+  showLegend: z.boolean().optional(),
+  /** Added to every value label, e.g. "%" or " k". */
+  valueSuffix: z.string().max(8).optional()
 });
 
+export const diagramTypes = ["flowchart", "timeline", "process", "comparison", "swot", "org", "cycle"] as const;
 export const DiagramElement = BaseElement.extend({
   type: z.literal("diagram"),
-  diagramType: z.enum(["flowchart", "timeline", "process", "comparison"]),
-  nodes: z.array(z.object({ id, label: z.string().max(200), kind: z.string().max(32).optional() })).max(50),
+  diagramType: z.enum(diagramTypes),
+  nodes: z.array(z.object({
+    id,
+    label: z.string().max(200),
+    /** Second line (dates on a timeline, roles in an org chart, details in SWOT). */
+    detail: z.string().max(300).optional(),
+    kind: z.string().max(32).optional()
+  })).max(50),
   edges: z.array(z.object({ from: id, to: id, label: z.string().max(100).optional() })).max(100)
+});
+
+/** A simple table: first row is the header unless headerRow is false. */
+export const TableElement = BaseElement.extend({
+  type: z.literal("table"),
+  rows: z.array(z.array(z.string().max(300)).min(1).max(8)).min(1).max(15),
+  headerRow: z.boolean().optional(),
+  /** Text size in 1/1000 of slide width, like text. Omitted = fits automatically. */
+  fontSize: z.number().finite().min(8).max(60).optional()
 });
 
 /** Built-in 3D models (Sprint 10, ADR-026): made in code, coloured by the theme. */
@@ -219,6 +249,7 @@ export const ModelElement = BaseElement.extend({
 
 export const SlideElement = z.discriminatedUnion("type", [
   TextElement,
+  TableElement,
   ShapeElement,
   ImageElement,
   ChartElement,
@@ -264,6 +295,7 @@ export type ShapeElement = z.infer<typeof ShapeElement>;
 export type ImageElement = z.infer<typeof ImageElement>;
 export type ChartElement = z.infer<typeof ChartElement>;
 export type DiagramElement = z.infer<typeof DiagramElement>;
+export type TableElement = z.infer<typeof TableElement>;
 export type ModelElement = z.infer<typeof ModelElement>;
 export type SlideElement = z.infer<typeof SlideElement>;
 export type SourceReference = z.infer<typeof SourceReference>;

@@ -6,6 +6,7 @@ import { shapeKinds, type ColorToken, type ImageElement, type ModelElement, type
 import { layouts, layoutIds, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
 import { authorLink, photoSrc } from "@/slide-engine/photos";
 import { PhotoPicker } from "./PhotoPicker";
+import { ChartProperties, DiagramProperties, TableProperties } from "./VisualProperties";
 import { ModelPicker } from "./ModelPicker";
 import { modelName } from "@/features/models/catalog";
 import type { Theme } from "@/slide-engine/themes";
@@ -361,12 +362,14 @@ export function PropertiesPanel(props: Props) {
     <aside aria-label="Properties" className="h-full overflow-y-auto">
       {selected ? (
         <>
-          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type === "model" ? "3D model" : selected.type}>
+          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type === "model" ? "3D model" : selected.type === "chart" ? "Chart" : selected.type === "table" ? "Table" : "Diagram"}>
             {selected.type === "text" && <TextProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "shape" && <ShapeProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "image" && <ImageProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
             {selected.type === "model" && <ModelProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
-            {selected.type !== "text" && selected.type !== "shape" && selected.type !== "image" && selected.type !== "model" && <p className="m-0 text-[12px] text-[#6e6c80]">Editing for this element type arrives in a later sprint.</p>}
+            {selected.type === "chart" && <ChartProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
+            {selected.type === "table" && <TableProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
+            {selected.type === "diagram" && <DiagramProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
           </Section>
           <Section title="Position & size">
             <GeometryFields el={selected} slideId={slide.id} dispatch={dispatch} />

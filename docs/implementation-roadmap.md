@@ -53,6 +53,10 @@ Source: the owner's review `docs/Decko_AI_V1_V2_Feedback_and_V3_Roadmap.pdf` plu
 | **16** | AI Redesign & research | **upload a .pptx and redesign it** without losing content, with motion and 3D added (the review's recommended differentiator, with the Critic) · research with clickable citations, source slides, unverified-claim flags, documents vs. web. |
 
 
+**Design rule (owner, 2026-12-24):** the deck editor's new design is in the review PDF, **pages 3–5**. Page 3 is the dark reference (slide rail, icon insert bar, Present/Share, a Design/Animate/Interact right panel, "Ask AI" on the selection). Page 4 is the light concept (Insert ▾, AI assist, "Refine with AI" pill, a Design panel with Text/Alignment/Brand colours/Slide layout). Page 5 is the toolbar (undo/redo kept apart from the insert tools; tables, charts and diagrams added). Every **new** screen or tab in Sprints 12–16 (Templates, Brand Kit, Copilot…) follows the same design language; existing screens are redesigned after Sprint 16.
+
+**Full UI design (owner, 2026-12-24):** `docs/Decko_AI_V3_Complete_UI_Design.pdf` (11 screens) is the look for every screen: 1 Sign in, 2 Create account, 3 Home, 4 Create with AI (setup + outline review), 5 My presentations, 6 Templates, 7 Editor (light), 8 Brand kit, 9 Share & export dialog, 10 Presenter view. **Page 11 is not used** (another app's screenshot). **The editor follows the review PDF, pages 3–5** (above); page 7 here must match it. **Take only the layout and UI** (structure, spacing, components, light violet style). **Keep Decko's identity:** the Decko name, the "d" monogram logo, Decko's own colours, 3D worlds, 3D models and motion. Never copy the mock-ups' sample content: made-up people (Emma Carter, Emily Carter, Olivia Chen, Emily Chen), made-up companies (Northline, Arden Architecture), sample deck titles, stock photos or the V3 badge. The real app shows the user's own name and decks there. Things the mock-ups show that Decko doesn't do yet (Google sign-in, Remember me, Google Slides export, folders, favourites, Settings) are **features to plan**, never fake buttons.
+
 **After Sprint 16: the new design for every other screen** (Home, Create, Login, Account, Present, Library), in the same style as the editor (owner decision 2026-12-24: the editor first, everything else after the sprints).
 
 v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them in v3 rather than move the AI sprints to v4 (2026-12-24).
@@ -305,6 +309,14 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Home:** 5 sample decks (demo, pitch, lesson, sales proposal, report), each playable with its motion and 3D world; free-plan limits under the prompt; the user count only from 100 users; the footer shows "Version 2.0" from package.json.
 - **Sidebar:** no "Soon" items. Signed in, "My presentations" jumps to the library (guests: "Latest deck"); Help & feedback opens GitHub issues; Account & usage appears only when signed in; Templates comes back in Sprint 14.
 - **Privacy:** the topic goes to /create in sessionStorage, never in the URL; old `?topic=` links still work and are removed from the address bar.
+
+### v3 Sprint 12 (part 1) — Charts, diagrams & tables (2026-12-24, branch `feat/s12-charts`, ADR-029)
+- **Insert:** Chart, Table and Diagram buttons in the toolbar. Charts: column, bar, line, area, pie, donut. Diagrams: process, flowchart, timeline, comparison, SWOT, org chart (with "Reports to"), cycle.
+- **Data:** edit cells in the panel, paste from Excel or Google Sheets, or import a CSV. New charts say "Example data" until you use your own.
+- **AI:** new chart, diagram and table layouts. Chart numbers and table figures must come from your topic, outline or files; otherwise Decko writes bullets instead.
+- **Present & export:** draw-in motion while presenting; native, editable PowerPoint charts and tables; diagrams as shapes. Search finds text in tables.
+- **Check:** 375 unit tests, 19 Playwright tests (new: insert, paste, present and export a chart, table and SWOT).
+- Next in Sprint 12: the new editor design (review PDF pages 3–5).
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.

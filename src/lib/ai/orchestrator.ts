@@ -237,7 +237,9 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
     z.object({ slide: AISlide })
   );
   const c = input.current;
-  const sourceText = [input.context.topic, input.deckTitle, ...input.storyline, input.instruction, c.title, c.subtitle, c.stat, ...(c.bullets ?? []), ...(c.leftBullets ?? []), ...(c.rightBullets ?? [])]
+  const sourceText = [input.context.topic, input.deckTitle, ...input.storyline, input.instruction, c.title, c.subtitle, c.stat, ...(c.bullets ?? []), ...(c.leftBullets ?? []), ...(c.rightBullets ?? []),
+    // The slide's own chart and table count as the user's data.
+    ...(c.chart?.series.flatMap((x) => x.values.map(String)) ?? []), ...(c.table?.flat() ?? [])]
     .filter(Boolean)
     .join("\n");
   const placed = fitPosition(result.slide.layoutId, fitContent(result.slide.content), input.index, total);

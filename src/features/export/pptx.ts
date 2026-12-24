@@ -14,6 +14,7 @@ import { getTheme, type Theme } from "@/slide-engine/themes";
 import { fonts } from "@/slide-engine/fonts";
 import { bulletChars, isListStyle, isNumbered, type ListStyle } from "@/slide-engine/lists";
 import { authorLink, photoCredit, photoSrc } from "@/slide-engine/photos";
+import { planChart, planDiagram, planTable, type PlannedChart, type PlannedDiagram, type PlannedTable } from "./pptx-visuals";
 
 export const SLIDE_W_IN = 13.333;
 export const SLIDE_H_IN = 7.5;
@@ -60,7 +61,7 @@ export type PlannedPlaceholder = Box & { kind: "placeholder"; label: string; col
 export type PlannedImage = Box & { kind: "image"; url: string; altText: string; credit: { text: string; url: string }; fallback: PlannedPlaceholder };
 /** A 3D model, exported as a still picture of it (PowerPoint has no live 3D we can rely on). */
 export type PlannedModel = Box & { kind: "model"; source: ModelSource; palette: ModelPalette; px: { width: number; height: number }; altText: string; fallback: PlannedPlaceholder };
-export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder | PlannedImage | PlannedModel;
+export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlaceholder | PlannedImage | PlannedModel | PlannedChart | PlannedTable | PlannedDiagram;
 
 export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string };
 export type DeckPlan = { title: string; headingFont: string; bodyFont: string; slides: PlannedSlide[] };
@@ -154,8 +155,9 @@ function planElement(el: SlideElement, theme: Theme): PlannedItem {
       const pxH = Math.round((pxW * (el.height * 9)) / (el.width * 16));
       return { kind: "image", ...box(el), url: photoSrc(el.photo, pxW, el.fit === "cover" ? pxH : undefined), altText: el.altText, credit: { text: photoCredit(el.photo), url: authorLink(el.photo) }, fallback };
     }
-    case "chart": return { kind: "placeholder", ...box(el), label: `Chart: ${el.title}`, color: hex(theme.colors.muted) };
-    case "diagram": return { kind: "placeholder", ...box(el), label: `Diagram (${el.diagramType})`, color: hex(theme.colors.muted) };
+    case "chart": return planChart(el, box(el), theme);
+    case "table": return planTable(el, box(el), theme);
+    case "diagram": return planDiagram(el, box(el), theme);
     case "model": {
       // Twice the on-screen size of a 1600 px slide, so it stays sharp when projected.
       const long = Math.min(2048, Math.max(400, Math.round(32 * Math.max(el.width, (el.height * 9) / 16))));
@@ -223,7 +225,54 @@ export async function buildPptx(doc: PresentationDocument) {
     const slide = pptx.addSlide();
     slide.background = { color: planned.background };
     for (const item of planned.items) {
+      if (item.kind === "diagram") {
+        for (const c of item.connectors) {
+          slide.addShape("line", { x: Math.min(c.x1, c.x2), y: Math.min(c.y1, c.y2), w: Math.max(0.01, Math.abs(c.x2 - c.x1)), h: Math.abs(c.y2 - c.y1), flipH: c.x2 < c.x1, flipV: c.y2 < c.y1, line: { color: c.color, width: 1.5, endArrowType: c.arrow ? "triangle" : undefined } });
+        }
+        for (const bx of item.boxes) {
+          slide.addText(
+            [{ text: bx.label, options: { bold: true, breakLine: Boolean(bx.detail) } }, ...(bx.detail ? [{ text: bx.detail, options: { fontSize: Math.max(8, item.fontSize - 2) } }] : [])],
+            { x: bx.x, y: bx.y, w: bx.w, h: bx.h, shape: bx.shape, fill: { color: bx.fill }, color: bx.color, fontFace: item.fontFace, fontSize: item.fontSize, align: "center", valign: "middle", margin: 4, fit: "shrink", rectRadius: bx.shape === "roundRect" ? 0.12 : undefined }
+          );
+        }
+        continue;
+      }
       const pos = { x: item.x, y: item.y, w: item.w, h: item.h };
+      if (item.kind === "chart") {
+        const type = item.chartType; // pptxgenjs chart names: "bar" | "line" | "area" | "pie" | "doughnut"
+        slide.addChart(type, item.series, {
+          ...pos,
+          barDir: item.barDir,
+          chartColors: item.colors,
+          showLegend: item.showLegend,
+          legendPos: "t",
+          legendColor: item.mutedColor,
+          legendFontFace: item.fontFace,
+          showValue: item.showValues && item.chartType !== "pie" && item.chartType !== "doughnut",
+          showPercent: item.showValues && (item.chartType === "pie" || item.chartType === "doughnut"),
+          dataLabelColor: item.textColor,
+          showTitle: Boolean(item.title),
+          title: item.title,
+          titleColor: item.textColor,
+          titleFontFace: item.fontFace,
+          catAxisLabelColor: item.textColor,
+          valAxisLabelColor: item.mutedColor,
+          catAxisLabelFontFace: item.fontFace,
+          valAxisLabelFontFace: item.fontFace,
+          valGridLine: { color: item.mutedColor, style: "solid", size: 0.5 },
+          holeSize: item.chartType === "doughnut" ? 55 : undefined,
+          lineDataSymbol: "circle",
+          lineSize: 2
+        });
+        if (item.note) slide.addText(item.note.text, { ...item.note.box, margin: 0, fontSize: 9, italic: true, color: item.mutedColor, fontFace: item.fontFace, valign: "bottom" });
+        continue;
+      }
+      if (item.kind === "table") {
+        slide.addTable(item.rows.map((row) => row.map((c) => ({ text: c.text, options: { bold: c.bold, fill: { color: c.fill }, color: c.color } }))), {
+          x: item.x, y: item.y, w: item.w, colW: item.colW, fontSize: item.fontSize, fontFace: item.fontFace, border: { type: "solid", pt: 0.5, color: item.borderColor }, margin: 0.06, valign: "middle"
+        });
+        continue;
+      }
       if (item.kind === "text") {
         slide.addText(
           item.runs.map((run, i) => ({ text: run.text, options: { breakLine: i < item.runs.length - 1, ...(run.bullet ? { bullet: run.bullet } : {}) } })),
