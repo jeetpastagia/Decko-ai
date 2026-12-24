@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ChevronDown, ChevronUp, Copy, Lock, MoreHorizontal, Sparkles, Trash2, Unlock } from "lucide-react";
 import { SlideRenderer, textCss, themeVariables } from "@/slide-engine/renderer/SlideRenderer";
 import { ModelMode } from "@/slide-engine/renderer/ModelBox";
 import type { Slide, SlideElement, TextElement } from "@/slide-engine/schema";
@@ -18,6 +19,9 @@ type Props = {
   dispatch: (op: Operation) => void;
   /** Text elements whose content doesn't fit their box (from the health check). */
   overflowIds?: ReadonlySet<string>;
+  /** "Refine with AI" on the selected element. */
+  onRefine?: (el: SlideElement) => void;
+  onDuplicate?: (el: SlideElement) => void;
 };
 
 type Drag = { kind: "move" | "resize"; id: string; startX: number; startY: number; orig: SlideElement; rect: DOMRect };
@@ -35,7 +39,7 @@ function describe(el: SlideElement) {
  * overlay of selectable boxes. Drag to move, corner handle to resize,
  * double-click (or Enter) to edit text in place.
  */
-export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSelect, dispatch, overflowIds }: Props) {
+export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSelect, dispatch, overflowIds, onRefine, onDuplicate }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -119,7 +123,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
     <div className="relative w-full" onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
       {/* Hide the rendered copy of the element being edited in place. */}
       {editing && SAFE_ID.test(editing.id) && <style>{`[data-canvas] [data-element-id="${editing.id}"]{visibility:hidden}`}</style>}
-      <div data-canvas ref={surfaceRef} className="relative overflow-hidden rounded-lg shadow-[0_8px_30px_#1b173c26]" onPointerDown={() => { onSelect(null); setEditingId(null); }}>
+      <div data-canvas ref={surfaceRef} className="relative overflow-hidden rounded-lg shadow-[0_8px_30px_#1b173c26] ring-1 ring-[var(--ed-line)]" onPointerDown={() => { onSelect(null); setEditingId(null); }}>
         <ModelMode mode="live"><SlideRenderer slide={slide} theme={theme} label={`Slide ${slideIndex + 1} of ${total} (editing)`} /></ModelMode>
         <div className="absolute inset-0" style={{ ...themeVariables(theme), containerType: "inline-size" }}>
           {slide.elements.map((el, i) => {
@@ -137,14 +141,14 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
                 onFocus={() => onSelect(el.id)}
                 onKeyDown={(e) => onBoxKeyDown(e, el)}
                 title={overflowing ? "Text doesn't fit this box" : undefined}
-                className={`absolute ${overflowing ? "outline-2 outline-offset-1 outline-dashed outline-[#e0455f]" : "outline-none"} ${selected ? "ring-2 ring-[#7c5cff]" : "hover:ring-1 hover:ring-[#7c5cff]/60 focus-visible:ring-2 focus-visible:ring-[#7c5cff]"} ${el.locked ? "cursor-default" : "cursor-move"}`}
+                className={`absolute ${overflowing ? "outline-2 outline-offset-1 outline-dashed outline-[#e0455f]" : "outline-none"} ${selected ? "ring-2 ring-[var(--ed-accent)]" : "hover:ring-1 hover:ring-[var(--ed-accent)]/60 focus-visible:ring-2 focus-visible:ring-[var(--ed-accent)]"} ${el.locked ? "cursor-default" : "cursor-move"}`}
                 style={{ left: `${el.x}%`, top: `${el.y}%`, width: `${el.width}%`, height: `${el.height}%`, zIndex: (el.zIndex ?? i) + 1, touchAction: "none" }}
               >
                 {selected && !el.locked && !editing && (
                   <span
                     aria-hidden
                     onPointerDown={(e) => startDrag(e, el, "resize")}
-                    className="absolute -right-1.5 -bottom-1.5 h-3 w-3 cursor-nwse-resize rounded-sm border-2 border-white bg-[#7c5cff] shadow"
+                    className="absolute -right-1.5 -bottom-1.5 h-3 w-3 cursor-nwse-resize rounded-sm border-2 border-white bg-[var(--ed-accent)] shadow"
                   />
                 )}
               </div>
@@ -171,7 +175,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
                 }
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute m-0 resize-none border-0 bg-transparent p-0 ring-2 ring-[#7c5cff] outline-none"
+              className="absolute m-0 resize-none border-0 bg-transparent p-0 ring-2 ring-[var(--ed-accent)] outline-none"
               style={{
                 left: `${editing.x}%`,
                 top: `${editing.y}%`,
@@ -185,12 +189,60 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedId, onSe
           )}
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-[#6e6c80] [@media(pointer:coarse)]:hidden">
+      {(() => {
+        const sel = slide.elements.find((e) => e.id === selectedId);
+        return sel && !editing ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 aspect-video" style={{ zIndex: 30 }}>
+            <SelectionBar key={sel.id} el={sel} slideId={slide.id} dispatch={dispatch} onSelect={onSelect} onRefine={onRefine} onDuplicate={onDuplicate} />
+          </div>
+        ) : null;
+      })()}
+      <p className="mt-2 text-[11px] text-[var(--ed-muted)] [@media(pointer:coarse)]:hidden">
         Click to select · drag to move (snaps to guides; hold Alt for free placement) · corner to resize · double-click to edit text · press ? for all shortcuts
       </p>
-      <p className="mt-2 hidden text-[11px] text-[#6e6c80] [@media(pointer:coarse)]:block">
+      <p className="mt-2 hidden text-[11px] text-[var(--ed-muted)] [@media(pointer:coarse)]:block">
         Tap to select · drag to move · drag a corner to resize · double-tap to edit text
       </p>
+    </div>
+  );
+}
+
+/**
+ * Floating bar on the selection (owner review page 4): "Refine with AI" and a
+ * ⋯ menu with duplicate, lock, layer order and delete.
+ */
+function SelectionBar({ el, slideId, dispatch, onSelect, onRefine, onDuplicate }: { el: SlideElement; slideId: string; dispatch: (op: Operation) => void; onSelect: (id: string | null) => void; onRefine?: (el: SlideElement) => void; onDuplicate?: (el: SlideElement) => void }) {
+  const [menu, setMenu] = useState(false);
+  const below = el.y < 9; // no room above: sit under the element
+  const style = {
+    left: `${Math.min(Math.max(el.x, 0), 72)}%`,
+    top: below ? `calc(${Math.min(el.y + el.height, 100)}% + 8px)` : `calc(${el.y}% - 40px)`
+  };
+  const item = "flex w-full items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[12px] text-[var(--ed-ink)] hover:bg-[var(--ed-hover)]";
+  const act = (fn: () => void) => () => { setMenu(false); fn(); };
+  return (
+    <div role="toolbar" aria-label="Selected element" className="pointer-events-auto absolute flex items-center gap-0.5 rounded-full border border-[var(--ed-accent-line)] bg-[var(--ed-surface)] p-0.5 shadow-lg" style={style}
+      onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") setMenu(false); }}>
+      {onRefine && (
+        <button type="button" onClick={() => onRefine(el)} className="flex h-7 items-center gap-1.5 rounded-full border-0 bg-[var(--ed-accent-soft)] px-3 text-[12px] font-semibold text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]">
+          <Sparkles size={13} /> Refine with AI
+        </button>
+      )}
+      <div className="relative">
+        <button type="button" aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}
+          className="grid h-7 w-7 place-items-center rounded-full border-0 bg-transparent text-[var(--ed-ink2)] hover:bg-[var(--ed-hover)]"><MoreHorizontal size={15} /></button>
+        {menu && (
+          <div role="menu" aria-label="Element actions" className="absolute top-full left-0 z-40 mt-1 w-48 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1 shadow-xl">
+            {onDuplicate && <button role="menuitem" type="button" className={item} onClick={act(() => onDuplicate(el))}><Copy size={13} /> Duplicate</button>}
+            <button role="menuitem" type="button" className={item} onClick={act(() => dispatch({ type: "set_locked", slideId, elementId: el.id, locked: !el.locked }))}>
+              {el.locked ? <><Unlock size={13} /> Unlock</> : <><Lock size={13} /> Lock position</>}
+            </button>
+            <button role="menuitem" type="button" className={item} onClick={act(() => dispatch({ type: "reorder_element", slideId, elementId: el.id, direction: "forward" }))}><ChevronUp size={13} /> Bring forward</button>
+            <button role="menuitem" type="button" className={item} onClick={act(() => dispatch({ type: "reorder_element", slideId, elementId: el.id, direction: "backward" }))}><ChevronDown size={13} /> Send backward</button>
+            <button role="menuitem" type="button" className={`${item} text-[var(--ed-bad)]`} onClick={act(() => { dispatch({ type: "delete_element", slideId, elementId: el.id }); onSelect(null); })}><Trash2 size={13} /> Delete</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

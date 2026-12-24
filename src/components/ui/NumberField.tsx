@@ -45,11 +45,11 @@ export function NumberField({ label, value, min, max, step = 1, stepper, disable
 
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-[10px] font-bold tracking-wide text-[#6e6c80]">{label}</span>
-      <span className="flex min-w-0 items-stretch overflow-hidden rounded-md border border-[#e4e1ee] bg-white focus-within:border-[#8c72ff]">
+      <span className="mb-1 block text-[10px] font-bold tracking-wide text-[var(--ed-muted)]">{label}</span>
+      <span className="flex min-w-0 items-stretch overflow-hidden rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] focus-within:border-[var(--ed-focus)]">
         {stepper && (
           <button type="button" tabIndex={-1} aria-label={`Decrease ${label}`} disabled={disabled || value <= min} onClick={() => bump(-1)}
-            className="grid w-7 shrink-0 place-items-center border-0 border-r border-[#eeecf4] bg-[#faf9fe] text-[#55536a] disabled:opacity-35"><Minus size={12} /></button>
+            className="grid w-7 shrink-0 place-items-center border-0 border-r border-[var(--ed-line)] bg-[var(--ed-subtle)] text-[var(--ed-ink2)] disabled:opacity-35"><Minus size={12} /></button>
         )}
         <input
           type="text"
@@ -65,11 +65,11 @@ export function NumberField({ label, value, min, max, step = 1, stepper, disable
             else if (e.key === "ArrowUp") { e.preventDefault(); setDraft(null); bump(1); }
             else if (e.key === "ArrowDown") { e.preventDefault(); setDraft(null); bump(-1); }
           }}
-          className="w-full min-w-0 border-0 bg-transparent px-2 py-1.5 text-[12px] text-[#25233a] tabular-nums outline-none disabled:opacity-50"
+          className="w-full min-w-0 border-0 bg-transparent px-2 py-1.5 text-[12px] text-[var(--ed-ink)] tabular-nums outline-none disabled:opacity-50"
         />
         {stepper && (
           <button type="button" tabIndex={-1} aria-label={`Increase ${label}`} disabled={disabled || value >= max} onClick={() => bump(1)}
-            className="grid w-7 shrink-0 place-items-center border-0 border-l border-[#eeecf4] bg-[#faf9fe] text-[#55536a] disabled:opacity-35"><Plus size={12} /></button>
+            className="grid w-7 shrink-0 place-items-center border-0 border-l border-[var(--ed-line)] bg-[var(--ed-subtle)] text-[var(--ed-ink2)] disabled:opacity-35"><Plus size={12} /></button>
         )}
       </span>
     </label>

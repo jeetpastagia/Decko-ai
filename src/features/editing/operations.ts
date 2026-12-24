@@ -30,6 +30,7 @@ export type Operation =
   | { type: "update_chart"; slideId: string; elementId: string; patch: ChartPatch }
   | { type: "update_table"; slideId: string; elementId: string; patch: Partial<Pick<TableElement, "rows" | "headerRow" | "fontSize">> }
   | { type: "update_diagram"; slideId: string; elementId: string; patch: Partial<Pick<DiagramElement, "diagramType" | "nodes" | "edges">> }
+  | { type: "set_locked"; slideId: string; elementId: string; locked: boolean }
   | { type: "move_element"; slideId: string; elementId: string; x: number; y: number }
   | { type: "resize_element"; slideId: string; elementId: string; width: number; height: number }
   | { type: "add_element"; slideId: string; element: SlideElement }
@@ -186,6 +187,14 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
         const parsed = DiagramElementSchema.safeParse(next);
         if (!parsed.success) throw new OperationError("That diagram can't be used");
         return parsed.data;
+      });
+
+    case "set_locked":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        const next = { ...el };
+        if (op.locked) next.locked = true;
+        else delete next.locked;
+        return next;
       });
 
     case "move_element":

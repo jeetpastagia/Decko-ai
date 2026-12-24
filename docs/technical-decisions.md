@@ -222,6 +222,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Layout changes never lose a visual:** `carryVisuals` keeps charts, diagrams, tables and 3D models (with their data) when a slide changes layout.
 - Not yet: Excel (.xlsx) file upload, charts from attached spreadsheets, and combined chart types.
 
+## ADR-030 — Editor redesign and Light / Dark / System (v3 Sprint 12, 2026-12-24)
+**Context:** the owner's review (pages 3–5) set the editor's new look: a focused canvas, a numbered slide rail, contextual properties on the right, Insert ▾ and AI assist in the top bar, "Refine with AI" on the selection, and a workspace appearance that never changes the slides.
+**Decision:**
+- **Colour tokens:** the editor's chrome uses only `--ed-*` CSS variables (globals.css). Light values are the old colours; `html[data-ed-theme="dark"]` redefines them. Slides keep their theme colours and are never affected. New screens (Templates, Brand Kit, Copilot) use the same tokens.
+- **Appearance** is stored per browser (`decko:appearance:v1`: light, dark or system); System follows `prefers-color-scheme`. It's in the ⋯ menu, next to Version history and Keyboard shortcuts.
+- **Layout:** the top bar has the Decko logo, deck name, save state, undo/redo, Insert ▾, AI assist, Present, Export, ⋯ and the account. A toolbar card above the slide holds the quick inserts and the theme (page 5). The right panel has Design / Motion / AI / Check tabs, with collapsible sections, layout thumbnails built from the slide's own content, and the theme's colours.
+- **AI:** "AI assist" and "Refine with AI" (on the selected element) open the AI tab with a suggested instruction. It rewrites only the current slide, as before. Deck-wide Copilot edits come in Sprint 15.
+- **Selection menu (⋯):** duplicate, lock position (new `set_locked` operation), bring forward, send backward, delete.
+- Not yet: rotate and group (they need schema changes, planned for Sprint 13 with the pro editor tools), and the Brand colours editor (Sprint 14).
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

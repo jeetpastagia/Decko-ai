@@ -29,7 +29,7 @@ function LibraryTile({ model, theme, onPick }: { model: (typeof libraryModels)[n
   }, [model, theme]);
   return (
     <button type="button" onClick={onPick} aria-label={`Add ${modelCatalog[model].name}`}
-      className="group flex w-full flex-col items-center gap-1 rounded-lg border border-[#e4e1ee] bg-white p-1.5 text-[11px] font-semibold text-[#3b3950] hover:border-[#8c72ff] focus:outline focus:outline-2 focus:outline-[#6246dc]">
+      className="group flex w-full flex-col items-center gap-1 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1.5 text-[11px] font-semibold text-[var(--ed-ink2)] hover:border-[var(--ed-focus)] focus:outline focus:outline-2 focus:outline-[var(--ed-accent)]">
       <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-md" style={{ background: theme.colors.background }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- generated preview */}
         {src ? <img src={src} alt="" className="h-full w-full object-contain transition-transform group-hover:scale-105" />
@@ -55,15 +55,15 @@ function Uploads({ onPick, onClose }: { onPick: Props["onPick"]; onClose: () => 
     return () => { live = false; };
   }, [signedIn]);
 
-  if (auth.status === "loading") return <p className="m-0 flex items-center gap-2 text-[12px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Checking your account…</p>;
+  if (auth.status === "loading") return <p className="m-0 flex items-center gap-2 text-[12px] text-[var(--ed-muted)]"><Loader2 size={14} className="animate-spin" /> Checking your account…</p>;
   if (!signedIn) {
     return (
-      <div className="rounded-lg bg-[#f6f4fd] p-4 text-[12.5px] text-[#4a4860]">
-        <p className="m-0 font-semibold text-[#25233a]">Upload your own 3D models</p>
+      <div className="rounded-lg bg-[var(--ed-subtle)] p-4 text-[12.5px] text-[var(--ed-ink2)]">
+        <p className="m-0 font-semibold text-[var(--ed-ink)]">Upload your own 3D models</p>
         <p className="m-0 mt-1">Your models are kept privately in your account, so you need {auth.status === "signed-in" ? "a free account. Save your work to upload." : "to be signed in."}</p>
-        {auth.status === "signed-in" && <a href="/login?mode=sign-up&next=%2Feditor" className="mt-2 inline-block font-semibold text-[#6246dc] underline">Save your work</a>}
-        {auth.status === "signed-out" && <a href="/login?next=%2Feditor" className="mt-2 inline-block font-semibold text-[#6246dc] underline">Sign in</a>}
-        {auth.status === "disabled" && <p className="m-0 mt-2 text-[#8a88a0]">Accounts aren&apos;t switched on for this site.</p>}
+        {auth.status === "signed-in" && <a href="/login?mode=sign-up&next=%2Feditor" className="mt-2 inline-block font-semibold text-[var(--ed-accent)] underline">Save your work</a>}
+        {auth.status === "signed-out" && <a href="/login?next=%2Feditor" className="mt-2 inline-block font-semibold text-[var(--ed-accent)] underline">Sign in</a>}
+        {auth.status === "disabled" && <p className="m-0 mt-2 text-[var(--ed-faint)]">Accounts aren&apos;t switched on for this site.</p>}
       </div>
     );
   }
@@ -103,26 +103,26 @@ function Uploads({ onPick, onClose }: { onPick: Props["onPick"]; onClose: () => 
         <button type="button" disabled={busy !== null || full} onClick={() => input.current?.click()} className="generate-button px-4">
           {busy === "upload" ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {busy === "upload" ? "Checking and uploading…" : "Upload a .glb file"}
         </button>
-        <span className="text-[11px] text-[#8a88a0]">Up to {MAX_MODEL_BYTES / 1048576} MB · {items ? `${items.length} of ${MAX_MODELS_PER_USER} used` : "…"}</span>
+        <span className="text-[11px] text-[var(--ed-faint)]">Up to {MAX_MODEL_BYTES / 1048576} MB · {items ? `${items.length} of ${MAX_MODELS_PER_USER} used` : "…"}</span>
         <input ref={input} type="file" accept=".glb,model/gltf-binary" className="sr-only" aria-label="Choose a .glb file" tabIndex={-1}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
       </div>
-      {error && <p role="alert" className="m-0 rounded-lg bg-[#fdf0f3] px-3 py-2 text-[12px] text-[#a3123a]">{error}</p>}
+      {error && <p role="alert" className="m-0 rounded-lg bg-[var(--ed-bad-bg)] px-3 py-2 text-[12px] text-[var(--ed-bad)]">{error}</p>}
       {items === null ? (
-        <p className="m-0 flex items-center gap-2 text-[12px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Loading your models…</p>
+        <p className="m-0 flex items-center gap-2 text-[12px] text-[var(--ed-muted)]"><Loader2 size={14} className="animate-spin" /> Loading your models…</p>
       ) : items.length === 0 ? (
-        <p className="m-0 text-[12px] text-[#6e6c80]">No models yet. Export one from Blender (File → Export → glTF 2.0 → “glTF Binary (.glb)”) or download a free .glb, then upload it here.</p>
+        <p className="m-0 text-[12px] text-[var(--ed-muted)]">No models yet. Export one from Blender (File → Export → glTF 2.0 → “glTF Binary (.glb)”) or download a free .glb, then upload it here.</p>
       ) : (
         <ul className="m-0 grid list-none gap-1.5 p-0" aria-label="Your 3D models">
           {items.map((m) => (
-            <li key={m.path} className="flex items-center gap-2 rounded-lg border border-[#e4e1ee] bg-white px-2.5 py-1.5">
-              <Box size={15} className="shrink-0 text-[#6246dc]" aria-hidden />
+            <li key={m.path} className="flex items-center gap-2 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2.5 py-1.5">
+              <Box size={15} className="shrink-0 text-[var(--ed-accent)]" aria-hidden />
               <button type="button" disabled={busy !== null} onClick={() => { onPick({ kind: "upload", path: m.path, name: m.name }, m.name); onClose(); }}
-                className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-[12.5px] font-semibold text-[#25233a] hover:text-[#6246dc]">
+                className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-[12.5px] font-semibold text-[var(--ed-ink)] hover:text-[var(--ed-accent)]">
                 {m.name}
               </button>
-              <span className="text-[10.5px] text-[#8a88a0]">{(m.size / 1048576).toFixed(1)} MB</span>
-              <button type="button" disabled={busy !== null} onClick={() => void remove(m)} aria-label={`Delete ${m.name}`} className="grid h-7 w-7 place-items-center rounded-md border-0 bg-transparent text-[#a3123a] hover:bg-[#fdf0f3]">
+              <span className="text-[10.5px] text-[var(--ed-faint)]">{(m.size / 1048576).toFixed(1)} MB</span>
+              <button type="button" disabled={busy !== null} onClick={() => void remove(m)} aria-label={`Delete ${m.name}`} className="grid h-7 w-7 place-items-center rounded-md border-0 bg-transparent text-[var(--ed-bad)] hover:bg-[var(--ed-bad-bg)]">
                 {busy === m.path ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
               </button>
             </li>
@@ -144,14 +144,14 @@ export function ModelPicker({ theme, onClose, onPick }: Props) {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal?.();
   }, []);
-  const tabCls = (on: boolean) => `rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "bg-[#6246dc] text-white" : "bg-[#f1eff8] text-[#4a4860]"}`;
+  const tabCls = (on: boolean) => `rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-line-soft)] text-[var(--ed-ink2)]"}`;
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-labelledby="model-picker-title"
-      className="m-auto w-[min(720px,94vw)] rounded-xl border border-[#e4e1ee] p-0 shadow-2xl backdrop:bg-[#1b173c]/40">
+      className="m-auto w-[min(720px,94vw)] rounded-xl border border-[var(--ed-line)] p-0 shadow-2xl backdrop:bg-[#1b173c]/40">
       <div className="flex max-h-[86vh] flex-col px-5 py-4">
         <div className="flex items-center justify-between">
-          <h2 id="model-picker-title" className="m-0 text-[15px] font-bold text-[#25233a]">Add a 3D model</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="border-0 bg-transparent text-[20px] leading-none text-[#6e6c80]">×</button>
+          <h2 id="model-picker-title" className="m-0 text-[15px] font-bold text-[var(--ed-ink)]">Add a 3D model</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="border-0 bg-transparent text-[20px] leading-none text-[var(--ed-muted)]">×</button>
         </div>
         <div className="mt-3 flex gap-1.5" role="tablist" aria-label="Model source">
           <button type="button" role="tab" aria-selected={tab === "library"} className={tabCls(tab === "library")} onClick={() => setTab("library")}>Library</button>
@@ -168,7 +168,7 @@ export function ModelPicker({ theme, onClose, onPick }: Props) {
             <Uploads onPick={onPick} onClose={onClose} />
           )}
         </div>
-        <p className="mb-0 mt-3 text-[11px] text-[#8a88a0]">Models turn slowly on the slide; while presenting you can drag them to turn them. Exports show a still picture.</p>
+        <p className="mb-0 mt-3 text-[11px] text-[var(--ed-faint)]">Models turn slowly on the slide; while presenting you can drag them to turn them. Exports show a still picture.</p>
       </div>
     </dialog>
   );

@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Loader2, ShieldCheck, Sparkles, Trash2, Underline } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Trash2, Underline, Bold, ChevronRight, RemoveFormatting } from "lucide-react";
 import { shapeKinds, type ColorToken, type ImageElement, type ModelElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
-import { layouts, layoutIds, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
+import { buildSlide, layouts, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
+import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
+import { sequentialIds } from "@/slide-engine/ids";
 import { authorLink, photoSrc } from "@/slide-engine/photos";
 import { PhotoPicker } from "./PhotoPicker";
 import { ChartProperties, DiagramProperties, TableProperties } from "./VisualProperties";
@@ -16,8 +18,6 @@ import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { NumberField } from "@/components/ui/NumberField";
 import { ColorPicker } from "@/components/ui/ColorPicker";
 import type { Operation } from "@/features/editing/operations";
-import { GenerationClientError, requestSlideRegeneration } from "@/features/generation/client";
-import { loadGenerationContext } from "@/features/presentations/local-store";
 
 type Props = {
   slide: Slide;
@@ -30,15 +30,19 @@ type Props = {
   dispatch: (op: Operation) => void;
 };
 
-const field = "w-full rounded-md border border-[#e4e1ee] bg-white px-2 py-1.5 text-[12px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
-const labelCls = "mb-1 block text-[10px] font-bold tracking-wide text-[#6e6c80]";
+const field = "w-full rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[12px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
+const labelCls = "mb-1 block text-[10px] font-bold tracking-wide text-[var(--ed-muted)]";
 
+/** A collapsible panel section (owner review page 4). Open by default. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-b border-[#f0eef6] px-4 py-3">
-      <h3 className="m-0 mb-2 text-[11px] font-extrabold tracking-wide text-[#25233a]">{title}</h3>
-      {children}
-    </section>
+    <details open className="group/section border-b border-[var(--ed-line-soft)]">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 hover:bg-[var(--ed-subtle)] [&::-webkit-details-marker]:hidden">
+        <h3 className="m-0 text-[11px] font-extrabold tracking-wide text-[var(--ed-ink)]">{title}</h3>
+        <ChevronRight size={14} aria-hidden className="text-[var(--ed-faint)] transition-transform group-open/section:rotate-90" />
+      </summary>
+      <div className="px-4 pb-3">{children}</div>
+    </details>
   );
 }
 
@@ -48,7 +52,7 @@ function ContrastHint({ color, background, large }: { color: string; background:
   const needed = large ? 3 : 4.5;
   if (ratio >= needed) return null;
   return (
-    <p role="status" className="m-0 flex items-start gap-1.5 rounded-md bg-[#fff8e6] px-2 py-1.5 text-[11px] text-[#7a5200]">
+    <p role="status" className="m-0 flex items-start gap-1.5 rounded-md bg-[var(--ed-warn-bg)] px-2 py-1.5 text-[11px] text-[var(--ed-warn)]">
       <AlertTriangle size={13} className="mt-px shrink-0" /> Low contrast ({ratio.toFixed(1)}:1) on this theme&apos;s background — may be hard to read. Aim for {needed}:1 or more.
     </p>
   );
@@ -75,7 +79,7 @@ const fontCategories = ["Sans serif", "Serif", "Monospace", "Handwriting"] as co
 function ToggleButton({ label, pressed, onClick, children }: { label: string; pressed: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}
-      className={`grid h-7 w-9 place-items-center rounded-md border ${pressed ? "border-[#6246dc] bg-[#f4f1ff] text-[#6246dc]" : "border-[#e4e1ee] bg-white"}`}>{children}</button>
+      className={`grid h-7 w-9 place-items-center rounded-md border ${pressed ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]" : "border-[var(--ed-line)] bg-[var(--ed-surface)]"}`}>{children}</button>
   );
 }
 
@@ -122,6 +126,7 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
       <div>
         <span className={labelCls}>STYLE</span>
         <div className="flex gap-1" role="group" aria-label="Text style">
+          <ToggleButton label="Bold" pressed={el.style.fontWeight >= 700} onClick={() => style({ fontWeight: el.style.fontWeight >= 700 ? 400 : 700 })}><Bold size={14} /></ToggleButton>
           <ToggleButton label="Italic" pressed={Boolean(el.style.italic)} onClick={() => style({ italic: !el.style.italic })}><Italic size={14} /></ToggleButton>
           <ToggleButton label="Underline" pressed={Boolean(el.style.underline)} onClick={() => style({ underline: !el.style.underline })}><Underline size={14} /></ToggleButton>
           <select aria-label="Letter case" className={`${field} ml-1 w-auto flex-1`} value={el.style.textCase ?? "none"} onChange={(e) => style({ textCase: e.target.value as TextStyle["textCase"] })}>
@@ -130,6 +135,7 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
             <option value="capitalize">Aa Title Case</option>
             <option value="lowercase">aa lowercase</option>
           </select>
+          <ToggleButton label="Clear formatting" pressed={false} onClick={() => style({ italic: false, underline: false, textCase: "none", letterSpacing: 0, customColor: undefined, customFont: undefined })}><RemoveFormatting size={14} /></ToggleButton>
         </div>
       </div>
       <div>
@@ -172,12 +178,12 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
           </select>
         </label>
         {listOn && (
-          <label className="mt-1.5 flex items-center gap-2 text-[11px] text-[#4a4860]">
+          <label className="mt-1.5 flex items-center gap-2 text-[11px] text-[var(--ed-ink2)]">
             <input type="checkbox" checked={Boolean(el.style.listAccent)} onChange={(e) => style({ listAccent: e.target.checked })} />
             Colour markers with the accent colour
           </label>
         )}
-        {listOn && <p className="m-0 mt-1 text-[10px] text-[#8a889c]">Each line of text becomes one item.</p>}
+        {listOn && <p className="m-0 mt-1 text-[10px] text-[var(--ed-faint)]">Each line of text becomes one item.</p>}
       </div>
       <ColorPicker label="COLOUR" theme={theme} value={{ token: el.style.colorToken, custom: el.style.customColor }}
         onChange={(v) => style({ colorToken: v.token ?? el.style.colorToken, customColor: v.custom })} />
@@ -215,7 +221,7 @@ function ShapeProperties({ el, slideId, theme, dispatch }: { el: ShapeElement; s
       {(el.strokeToken || el.customStroke) && (
         <label className="block">
           <span className={labelCls}>{isLine ? "THICKNESS" : "BORDER WIDTH"}</span>
-          <input type="range" min={1} max={12} className="w-full accent-[#6a4ee6]" value={el.strokeWidth ?? 2} onChange={(e) => patch({ strokeWidth: Number(e.target.value) })} />
+          <input type="range" min={1} max={12} className="w-full accent-[var(--ed-accent)]" value={el.strokeWidth ?? 2} onChange={(e) => patch({ strokeWidth: Number(e.target.value) })} />
         </label>
       )}
     </div>
@@ -230,17 +236,17 @@ function ImageProperties({ el, slideId, dispatch }: { el: ImageElement; slideId:
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- Unsplash CDN */}
           <img src={photoSrc(el.photo, 400)} alt="" className="block aspect-[4/3] w-full rounded-md object-cover" style={{ background: el.photo.color ?? "#eee" }} />
-          <p className="m-0 text-[11px] text-[#6e6c80]">
-            Photo by <a href={authorLink(el.photo)} target="_blank" rel="noopener noreferrer" className="text-[#6246dc]">{el.photo.author}</a> on Unsplash
+          <p className="m-0 text-[11px] text-[var(--ed-muted)]">
+            Photo by <a href={authorLink(el.photo)} target="_blank" rel="noopener noreferrer" className="text-[var(--ed-accent)]">{el.photo.author}</a> on Unsplash
           </p>
         </>
       ) : (
-        <p className="m-0 text-[12px] text-[#6e6c80]">This frame has no photo yet.</p>
+        <p className="m-0 text-[12px] text-[var(--ed-muted)]">This frame has no photo yet.</p>
       )}
       <div className="flex gap-2">
         <button type="button" onClick={() => setPicking(true)} className="generate-button flex-1 justify-center"><ImageIcon size={14} /> {el.photo ? "Change photo" : "Choose photo"}</button>
         {el.photo && (
-          <button type="button" onClick={() => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: null })} className="rounded-md border border-[#e4e1ee] bg-white px-2.5 text-[11px] font-semibold">Remove</button>
+          <button type="button" onClick={() => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: null })} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2.5 text-[11px] font-semibold">Remove</button>
         )}
       </div>
       <label className="block">
@@ -268,12 +274,12 @@ function ModelProperties({ el, slideId, theme, dispatch }: { el: ModelElement; s
   const current = el.colorToken ?? "accent";
   return (
     <div className="space-y-2.5">
-      <p className="m-0 flex items-center gap-1.5 text-[12.5px] font-semibold text-[#25233a]">
-        <Box size={14} className="text-[#6246dc]" aria-hidden /> {modelName(el.source)}
-        <span className="font-normal text-[#8a88a0]">· {el.source.kind === "library" ? "built-in" : "your upload"}</span>
+      <p className="m-0 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ed-ink)]">
+        <Box size={14} className="text-[var(--ed-accent)]" aria-hidden /> {modelName(el.source)}
+        <span className="font-normal text-[var(--ed-faint)]">· {el.source.kind === "library" ? "built-in" : "your upload"}</span>
       </p>
       <button type="button" onClick={() => setPicking(true)} className="generate-button w-full justify-center"><Box size={14} /> Change model</button>
-      <label className="flex items-center gap-2 text-[12px] text-[#3b3950]">
+      <label className="flex items-center gap-2 text-[12px] text-[var(--ed-ink2)]">
         <input type="checkbox" checked={el.autoSpin !== false} onChange={(e) => update({ autoSpin: e.target.checked })} />
         Turn slowly on its own
       </label>
@@ -284,7 +290,7 @@ function ModelProperties({ el, slideId, theme, dispatch }: { el: ModelElement; s
             {modelColors.map((c) => (
               <button key={c.token} type="button" role="radio" aria-checked={current === c.token} aria-label={c.label} title={c.label}
                 onClick={() => update({ colorToken: c.token })}
-                className={`h-7 w-7 rounded-full border-2 ${current === c.token ? "border-[#6246dc]" : "border-[#e4e1ee]"}`}
+                className={`h-7 w-7 rounded-full border-2 ${current === c.token ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)]"}`}
                 style={{ background: theme.colors[c.token] }} />
             ))}
           </div>
@@ -294,63 +300,52 @@ function ModelProperties({ el, slideId, theme, dispatch }: { el: ModelElement; s
         <span className={labelCls}>DESCRIPTION (FOR SCREEN READERS)</span>
         <input className={field} maxLength={500} value={el.altText} onChange={(e) => update({ altText: e.target.value })} />
       </label>
-      <p className="m-0 text-[10.5px] text-[#8a88a0]">While presenting, drag the model to turn it. PowerPoint and PDF get a still picture.</p>
+      <p className="m-0 text-[10.5px] text-[var(--ed-faint)]">While presenting, drag the model to turn it. PowerPoint and PDF get a still picture.</p>
       {picking && <ModelPicker theme={theme} onClose={() => setPicking(false)} onPick={(source, altText) => update({ source, altText })} />}
     </div>
   );
 }
 
-function RegeneratePanel({ slide, slideIndex, allSlides, deckTitle, dispatch, onSelect }: Pick<Props, "slide" | "slideIndex" | "allSlides" | "deckTitle" | "dispatch" | "onSelect">) {
-  const [instruction, setInstruction] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+const swatchNames: [keyof Theme["colors"], string][] = [["background", "Background"], ["surface", "Surface"], ["text", "Text"], ["muted", "Muted text"], ["accent", "Accent"], ["accent2", "Second accent"]];
 
-  async function regenerate() {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBusy(true);
-    setMessage(null);
-    try {
-      const context = loadGenerationContext();
-      const fresh = await requestSlideRegeneration(
-        {
-          context: { topic: context.topic ?? deckTitle, audience: context.audience, tone: context.tone, language: context.language },
-          deckTitle,
-          storyline: allSlides.map((s) => slideToContent(s).title),
-          index: slideIndex,
-          current: slideToContent(slide),
-          keepPhoto: Boolean(slidePhoto(slide)),
-          instruction
-        },
-        controller.signal
-      );
-      dispatch({ type: "replace_slide", slideId: slide.id, slide: fresh });
-      onSelect(null);
-      setMessage({ kind: "ok", text: "Slide rewritten. Press Ctrl+Z to undo." });
-    } catch (error) {
-      if (error instanceof GenerationClientError && error.code === "CANCELLED") return;
-      setMessage({ kind: "error", text: error instanceof Error ? error.message : "Could not regenerate this slide." });
-    } finally {
-      if (abortRef.current === controller) setBusy(false);
-    }
-  }
-
+/** The deck theme's colours. Picking your own brand colours comes with Brand Kit (Sprint 14). */
+function ThemeSwatches({ theme }: { theme: Theme }) {
   return (
-    <div className="space-y-2">
-      <label className="block">
-        <span className={labelCls}>WHAT SHOULD CHANGE? (OPTIONAL)</span>
-        <textarea className={`${field} min-h-[64px] resize-y`} maxLength={300} value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="e.g. Make it shorter, add an example, compare two options" />
-      </label>
-      <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={regenerate} className="generate-button flex-1 justify-center">
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? "Rewriting…" : "Rewrite this slide"}
-        </button>
-        {busy && <button type="button" onClick={() => abortRef.current?.abort()} className="rounded-md border border-[#e4e1ee] bg-white px-2.5 text-[11px] font-semibold">Cancel</button>}
+    <div>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {swatchNames.filter(([k]) => typeof theme.colors[k] === "string").map(([k, label]) => (
+          <li key={k} title={`${label} ${theme.colors[k]}`} className="h-7 w-7 rounded-full ring-1 ring-[var(--ed-line)]" style={{ background: theme.colors[k] }}>
+            <span className="sr-only">{label} {theme.colors[k]}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 mt-1.5 text-[10px] text-[var(--ed-faint)]">{theme.name}. Change the theme in the top bar.</p>
+    </div>
+  );
+}
+
+/** Layout thumbnails built from this slide's own content, so you see the result before choosing. */
+function LayoutPicker({ slide, theme, dispatch }: { slide: Slide; theme: Theme; dispatch: (op: Operation) => void }) {
+  const previews = useMemo(() => {
+    const content = slideToContent(slide);
+    const photo = slidePhoto(slide);
+    return Object.values(layouts).map((l) => ({ id: l.id, name: l.name, slide: buildSlide(l.id, content, sequentialIds(`p-${l.id}-`), undefined, photo ? { photo } : undefined) }));
+  }, [slide]);
+  return (
+    <div>
+      <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-2">
+        {previews.map((p) => {
+          const on = slide.layoutId === p.id;
+          return (
+            <button key={p.id} type="button" role="radio" aria-checked={on} aria-label={p.name} title={p.name} onClick={() => !on && dispatch({ type: "change_layout", slideId: slide.id, layoutId: p.id as LayoutId })}
+              className={`block rounded-lg border-2 bg-transparent p-0.5 text-left ${on ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)] hover:border-[var(--ed-accent-line)]"}`}>
+              <span aria-hidden className="pointer-events-none block overflow-hidden rounded-md"><SlideRenderer slide={p.slide} theme={theme} /></span>
+              <span className={`mt-0.5 block truncate px-0.5 text-[10px] font-semibold ${on ? "text-[var(--ed-accent)]" : "text-[var(--ed-muted)]"}`}>{p.name}</span>
+            </button>
+          );
+        })}
       </div>
-      {message && <p role={message.kind === "error" ? "alert" : "status"} className={`m-0 text-[11px] ${message.kind === "error" ? "text-[#a3123a]" : "text-[#2f7d4a]"}`}>{message.text}</p>}
-      <p className="m-0 flex items-start gap-1 text-[10px] text-[#8a88a0]"><ShieldCheck size={12} className="mt-px shrink-0" /> This slide&apos;s text, the slide titles and your instruction are sent to Google Gemini. Other slides are not changed.</p>
+      <p className="m-0 mt-2 text-[10px] text-[var(--ed-faint)]">Switching layout keeps your text, notes, charts and 3D models, but resets positions and styling on this slide. Undo with Ctrl+Z.</p>
     </div>
   );
 }
@@ -376,29 +371,23 @@ export function PropertiesPanel(props: Props) {
           </Section>
           <Section title="Arrange">
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "forward" })} className="flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2 py-1 text-[11px]"><ChevronUp size={12} /> Bring forward</button>
-              <button type="button" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "backward" })} className="flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2 py-1 text-[11px]"><ChevronDown size={12} /> Send backward</button>
-              <button type="button" onClick={() => { dispatch({ type: "delete_element", slideId: slide.id, elementId: selected.id }); onSelect(null); }} className="flex items-center gap-1 rounded-md border border-[#f3c9d1] bg-white px-2 py-1 text-[11px] text-[#a3123a]"><Trash2 size={12} /> Delete</button>
+              <button type="button" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "forward" })} className="flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px]"><ChevronUp size={12} /> Bring forward</button>
+              <button type="button" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "backward" })} className="flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px]"><ChevronDown size={12} /> Send backward</button>
+              <button type="button" onClick={() => { dispatch({ type: "delete_element", slideId: slide.id, elementId: selected.id }); onSelect(null); }} className="flex items-center gap-1 rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px] text-[var(--ed-bad)]"><Trash2 size={12} /> Delete</button>
             </div>
           </Section>
         </>
       ) : (
-        <Section title="Slide layout">
-          <label className="block">
-            <span className={labelCls}>LAYOUT</span>
-            <select className={field} value={(layoutIds as readonly string[]).includes(slide.layoutId) ? slide.layoutId : ""}
-              onChange={(e) => dispatch({ type: "change_layout", slideId: slide.id, layoutId: e.target.value as LayoutId })}>
-              {!(layoutIds as readonly string[]).includes(slide.layoutId) && <option value="">Custom</option>}
-              {Object.values(layouts).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-          </label>
-          <p className="m-0 mt-1.5 text-[10px] text-[#8a88a0]">Switching layout keeps your text and notes but resets positions and styling on this slide. Undo with Ctrl+Z.</p>
-          <p className="m-0 mt-3 text-[11px] text-[#6e6c80]">Select an element on the slide to edit it.</p>
-        </Section>
+        <>
+          <Section title="Slide layout">
+            <LayoutPicker slide={slide} theme={theme} dispatch={dispatch} />
+          </Section>
+          <Section title="Theme colours">
+            <ThemeSwatches theme={theme} />
+          </Section>
+          <p className="m-0 px-4 py-3 text-[11px] text-[var(--ed-muted)]">Select something on the slide to edit it, or use Insert to add text, photos, 3D models, charts and more.</p>
+        </>
       )}
-      <Section title="AI: rewrite slide">
-        <RegeneratePanel {...props} />
-      </Section>
     </aside>
   );
 }

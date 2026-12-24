@@ -7,6 +7,30 @@
  */
 @layer base {
   :root{--logo-from:#8c72ff;--logo-to:#5a3fd6;--logo-ink:#fff;--bg:#f8f8fc;--panel:#fff;--text:#181725;--muted:#88889a;--line:#eae9f1;--purple:#7357ed;--purple-dark:#5e43d7;--purple-soft:#f0edff;--sidebar:260px}
+  /*
+   * Editor colours (v3 Sprint 12): the editor's chrome uses only these tokens,
+   * so Light / Dark / System changes the workspace and never the slides.
+   */
+  :root{
+    --ed-app:#f4f3f9;--ed-surface:#fff;--ed-subtle:#f7f6fb;--ed-hover:#f4f1ff;
+    --ed-ink:#25233a;--ed-ink2:#3b3950;--ed-muted:#6e6c80;--ed-faint:#8a88a0;
+    --ed-line:#e4e1ee;--ed-line-soft:#f0eef6;
+    --ed-accent:#6246dc;--ed-accent-hover:#5236c8;--ed-accent-soft:#f4f1ff;--ed-accent-line:#d8ceff;--ed-accent-ink:#4b3aa8;--ed-focus:#8c72ff;
+    --ed-warn-bg:#fff8e6;--ed-warn:#7a5200;--ed-warn-line:#e8c97a;
+    --ed-bad-bg:#fff5f7;--ed-bad:#a3123a;--ed-bad-ink:#8a1f35;--ed-bad-line:#f3c1cc;
+    --ed-good:#2f7d4a;--ed-good-bg:#f0fbf5;
+    color-scheme:light;
+  }
+  html[data-ed-theme="dark"]{
+    --ed-app:#100e1c;--ed-surface:#1a1830;--ed-subtle:#211e38;--ed-hover:#2a2648;
+    --ed-ink:#eceaf7;--ed-ink2:#cfcce2;--ed-muted:#a6a3bd;--ed-faint:#85829e;
+    --ed-line:#332f4d;--ed-line-soft:#29263f;
+    --ed-accent:#7c5cff;--ed-accent-hover:#8d71ff;--ed-accent-soft:#2b2452;--ed-accent-line:#4c3f91;--ed-accent-ink:#cbbfff;--ed-focus:#a08cff;
+    --ed-warn-bg:#3a2e10;--ed-warn:#f3d27a;--ed-warn-line:#6b5520;
+    --ed-bad-bg:#3a1620;--ed-bad:#ff8fa3;--ed-bad-ink:#ffb3c0;--ed-bad-line:#6b2a38;
+    --ed-good:#6fd39a;--ed-good-bg:#12301f;
+    color-scheme:dark;
+  }
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--font-dm-sans),sans-serif}
   button,textarea,input,select{font:inherit}
@@ -15,6 +39,11 @@
 }
 
 @layer components {
+  /* Editor: form fields follow the workspace colours (Light / Dark / System). */
+  .ed-root :is(button, input, textarea, select) { color: inherit; }
+  .ed-root :is(input, textarea, select)::placeholder { color: var(--ed-faint); }
+  .ed-root option, .ed-root optgroup { background: var(--ed-surface); color: var(--ed-ink); }
+
   /* Charts, diagrams and tables draw themselves in while presenting (v3 Sprint 12, ADR-029). */
   .deck-chart .deck-bar-v, .deck-chart .deck-bar-h, .deck-chart .deck-slice { transform-box: view-box; }
   .deck-chart-animate .deck-chart-series { animation: deck-fade-in 500ms ease-out both; }

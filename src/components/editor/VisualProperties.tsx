@@ -10,11 +10,11 @@ import { newId } from "@/slide-engine/ids";
 
 /** Property editors for charts, tables and diagrams (v3 Sprint 12, ADR-029). */
 
-const field = "w-full rounded-md border border-[#e4e1ee] bg-white px-2 py-1.5 text-[12px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
-const cell = "w-full min-w-[64px] border-0 bg-transparent px-1.5 py-1 text-[12px] text-[#25233a] focus:bg-[#f4f1ff] focus:outline-none";
-const labelCls = "mb-1 block text-[10px] font-bold tracking-wide text-[#6e6c80]";
-const smallBtn = "inline-flex items-center gap-1 rounded-md border border-[#e4e1ee] bg-white px-2 py-1 text-[11px] font-semibold text-[#25233a] hover:border-[#8c72ff] disabled:opacity-40";
-const iconBtn = "grid h-6 w-6 shrink-0 place-items-center rounded text-[#6e6c80] hover:bg-[#f4f1ff] hover:text-[#6246dc] disabled:opacity-30";
+const field = "w-full rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[12px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
+const cell = "w-full min-w-[64px] border-0 bg-transparent px-1.5 py-1 text-[12px] text-[var(--ed-ink)] focus:bg-[var(--ed-accent-soft)] focus:outline-none";
+const labelCls = "mb-1 block text-[10px] font-bold tracking-wide text-[var(--ed-muted)]";
+const smallBtn = "inline-flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ed-ink)] hover:border-[var(--ed-focus)] disabled:opacity-40";
+const iconBtn = "grid h-6 w-6 shrink-0 place-items-center rounded text-[var(--ed-muted)] hover:bg-[var(--ed-accent-soft)] hover:text-[var(--ed-accent)] disabled:opacity-30";
 
 type Dispatch = (op: Operation) => void;
 
@@ -41,15 +41,15 @@ function GridEditor({ grid, onChange, maxRows, maxCols, minCols = 1, cornerLabel
   const delCol = (c: number) => onChange(grid.map((row) => row.filter((_, j) => j !== c)));
   return (
     <div className="space-y-1.5">
-      <div className="max-h-[260px] overflow-auto rounded-md border border-[#e4e1ee] bg-white">
+      <div className="max-h-[260px] overflow-auto rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)]">
         <table className="w-full border-collapse">
           <tbody>
             {grid.map((row, r) => (
-              <tr key={r} className={r === 0 ? "bg-[#f7f6fb] font-semibold" : "border-t border-[#f0eef6]"}>
+              <tr key={r} className={r === 0 ? "bg-[var(--ed-subtle)] font-semibold" : "border-t border-[var(--ed-line-soft)]"}>
                 {row.map((v, c) => (
-                  <td key={c} className="border-l border-[#f0eef6] first:border-l-0">
+                  <td key={c} className="border-l border-[var(--ed-line-soft)] first:border-l-0">
                     {r === 0 && c === 0 && cornerLabel !== undefined
-                      ? <span className="block px-1.5 py-1 text-[11px] text-[#6e6c80]">{cornerLabel}</span>
+                      ? <span className="block px-1.5 py-1 text-[11px] text-[var(--ed-muted)]">{cornerLabel}</span>
                       : <input className={cell} value={v} maxLength={r === 0 ? 100 : 200} aria-label={`Row ${r + 1}, column ${c + 1}`} onChange={(e) => set(r, c, e.target.value)} />}
                   </td>
                 ))}
@@ -58,7 +58,7 @@ function GridEditor({ grid, onChange, maxRows, maxCols, minCols = 1, cornerLabel
                 </td>
               </tr>
             ))}
-            <tr className="border-t border-[#f0eef6]">
+            <tr className="border-t border-[var(--ed-line-soft)]">
               {grid[0]?.map((_, c) => (
                 <td key={c} className="text-center">
                   {(c > 0 || cornerLabel === undefined) && <button type="button" className={`${iconBtn} mx-auto`} aria-label={`Remove ${colName} ${c + 1}`} title={`Remove ${colName}`} disabled={cols <= minCols + (cornerLabel === undefined ? 0 : 1)} onClick={() => delCol(c)}><X size={12} /></button>}
@@ -108,15 +108,15 @@ function DataImport({ onGrid }: { onGrid: (grid: string[][]) => string | null })
           <button type="button" className={smallBtn} disabled={!text.trim()} onClick={() => apply(text)}>Use this data</button>
         </div>
       )}
-      {error && <p role="alert" className="m-0 text-[11px] text-[#b42318]">{error}</p>}
+      {error && <p role="alert" className="m-0 text-[11px] text-[var(--ed-bad)]">{error}</p>}
     </div>
   );
 }
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center gap-2 text-[12px] text-[#25233a]">
-      <input type="checkbox" className="accent-[#6246dc]" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}
+    <label className="flex items-center gap-2 text-[12px] text-[var(--ed-ink)]">
+      <input type="checkbox" className="accent-[var(--ed-accent)]" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}
     </label>
   );
 }
@@ -148,13 +148,13 @@ export function ChartProperties({ el, slideId, dispatch }: { el: ChartElement; s
       <div>
         <span className={labelCls}>DATA</span>
         <GridEditor grid={grid} onChange={(g) => onGrid(g, true)} maxRows={200} maxCols={13} minCols={1} cornerLabel="Label" rowName="Row" colName="Series" />
-        {round && el.series.length > 1 && <p className="m-0 mt-1 text-[11px] text-[#6e6c80]">Pie and donut charts show the first series only.</p>}
+        {round && el.series.length > 1 && <p className="m-0 mt-1 text-[11px] text-[var(--ed-muted)]">Pie and donut charts show the first series only.</p>}
       </div>
       <DataImport onGrid={(g) => onGrid(g, false)} />
       <label className="block">
         <span className={labelCls}>SOURCE NOTE</span>
         <input className={field} value={el.dataNote ?? ""} maxLength={200} placeholder="e.g. Source: company sales, 2026" onChange={(e) => patch({ dataNote: e.target.value })} />
-        {example && <span className="mt-1 block text-[11px] text-[#7a5200]">These are example numbers. Replace them with yours, then change or clear this note.</span>}
+        {example && <span className="mt-1 block text-[11px] text-[var(--ed-warn)]">These are example numbers. Replace them with yours, then change or clear this note.</span>}
       </label>
       <div className="grid grid-cols-2 gap-2">
         <Toggle label="Values" checked={el.showValues !== false} onChange={(v) => patch({ showValues: v })} />
@@ -248,7 +248,7 @@ export function DiagramProperties({ el, slideId, dispatch }: { el: DiagramElemen
       <div className="space-y-2">
         <span className={labelCls}>{el.diagramType === "swot" ? "QUADRANTS" : el.diagramType === "org" ? "PEOPLE & TEAMS" : "STEPS"}</span>
         {nodes.map((n, i) => (
-          <div key={n.id} className="space-y-1 rounded-md border border-[#e4e1ee] bg-white p-1.5">
+          <div key={n.id} className="space-y-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] p-1.5">
             <div className="flex items-center gap-1">
               <input className={`${field} border-0 px-1 py-1`} value={n.label} maxLength={200} aria-label={`Item ${i + 1} label`} onChange={(e) => setNode(i, { label: e.target.value })} />
               {!fixedCount && <>
@@ -263,7 +263,7 @@ export function DiagramProperties({ el, slideId, dispatch }: { el: DiagramElemen
                 onChange={(e) => setNode(i, { detail: e.target.value })} />
             )}
             {el.diagramType === "org" && i > 0 && (
-              <label className="flex items-center gap-1.5 text-[11px] text-[#6e6c80]">
+              <label className="flex items-center gap-1.5 text-[11px] text-[var(--ed-muted)]">
                 Reports to
                 <select className={`${field} py-0.5`} value={parentOf(n.id)} onChange={(e) => setParent(n.id, e.target.value)}>
                   <option value="">Nobody (top)</option>
