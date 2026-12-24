@@ -204,7 +204,7 @@ describe("drawing and exporting photos", () => {
     const url = new URL(item.url);
     const ratio = Number(url.searchParams.get("w")) / Number(url.searchParams.get("h"));
     expect(ratio).toBeCloseTo(item.w / item.h, 1);
-    expect(item.credit.text).toBe("Photo: Author w1 / Unsplash");
+    expect(item.credit!.text).toBe("Photo: Author w1 / Unsplash");
     expect(item.fallback.kind).toBe("placeholder");
   });
 });

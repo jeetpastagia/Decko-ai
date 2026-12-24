@@ -8,6 +8,8 @@ import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { sequentialIds } from "@/slide-engine/ids";
 import { authorLink, photoSrc } from "@/slide-engine/photos";
 import { PhotoPicker } from "./PhotoPicker";
+import { BrandPanel } from "./BrandPanel";
+import type { Brand } from "@/slide-engine/schema";
 import { ChartProperties, DiagramProperties, TableProperties } from "./VisualProperties";
 import { ModelPicker } from "./ModelPicker";
 import { modelName } from "@/features/models/catalog";
@@ -31,6 +33,8 @@ type Props = {
   selection?: SlideElement[];
   onSelect: (id: string | null) => void;
   dispatch: (op: Operation) => void;
+  /** The deck's brand (v3 Sprint 14). */
+  brand?: Brand;
 };
 
 const field = "w-full rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[12px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
@@ -302,18 +306,18 @@ function ImageProperties({ el, slideId, dispatch }: { el: ImageElement; slideId:
         <p className="m-0 text-[12px] text-[var(--ed-muted)]">This frame has no photo yet.</p>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setPicking(true)} className="generate-button flex-1 justify-center"><ImageIcon size={14} /> {el.photo ? "Change photo" : "Choose photo"}</button>
-        {el.photo && (
+        <button type="button" onClick={() => setPicking(true)} className="generate-button flex-1 justify-center"><ImageIcon size={14} /> {el.photo || el.upload ? "Change photo" : "Choose photo"}</button>
+        {(el.photo || el.upload) && (
           <button type="button" onClick={() => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: null })} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2.5 text-[11px] font-semibold">Remove</button>
         )}
       </div>
       <label className="block">
         <span className={labelCls}>DESCRIPTION (FOR SCREEN READERS)</span>
-        <input className={field} maxLength={500} value={el.altText} onChange={(e) => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: el.photo ?? null, altText: e.target.value })} />
+        <input className={field} maxLength={500} value={el.altText} onChange={(e) => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: el.photo ?? null, ...(el.upload ? { upload: el.upload } : {}), altText: e.target.value })} />
       </label>
       {picking && (
         <PhotoPicker initialQuery={el.altText} onClose={() => setPicking(false)}
-          onPick={(photo, altText) => dispatch({ type: "set_photo", slideId, elementId: el.id, photo, altText })} />
+          onPick={(choice, altText) => dispatch({ type: "set_photo", slideId, elementId: el.id, photo: "photo" in choice ? choice.photo : null, ...("upload" in choice ? { upload: choice.upload } : {}), altText })} />
       )}
     </div>
   );
@@ -366,7 +370,7 @@ function ModelProperties({ el, slideId, theme, dispatch }: { el: ModelElement; s
 
 const swatchNames: [keyof Theme["colors"], string][] = [["background", "Background"], ["surface", "Surface"], ["text", "Text"], ["muted", "Muted text"], ["accent", "Accent"], ["accent2", "Second accent"]];
 
-/** The deck theme's colours. Picking your own brand colours comes with Brand Kit (Sprint 14). */
+/** The deck's colours (theme, with brand colours if a brand is on). */
 function ThemeSwatches({ theme }: { theme: Theme }) {
   return (
     <div>
@@ -443,6 +447,9 @@ export function PropertiesPanel(props: Props) {
         <>
           <Section title="Slide layout">
             <LayoutPicker slide={slide} theme={theme} dispatch={dispatch} />
+          </Section>
+          <Section title="Brand">
+            <BrandPanel brand={props.brand} dispatch={dispatch} />
           </Section>
           <Section title="Theme colours">
             <ThemeSwatches theme={theme} />

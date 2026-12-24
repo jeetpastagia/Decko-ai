@@ -13,6 +13,7 @@ import type { Theme } from "../themes";
 import { fonts } from "../fonts";
 import { Ambient } from "./Ambient";
 import { ModelBox } from "./ModelBox";
+import { UploadedPhotoBox } from "./UploadedPhotoBox";
 import { ChartView } from "../charts/ChartView";
 import { DiagramView } from "../charts/DiagramView";
 import { TableView } from "../charts/TableView";
@@ -163,7 +164,7 @@ function ElementView({ element, items, theme, animate = false }: { element: Slid
     case "shape":
       return <ShapeBox element={element} />;
     case "image":
-      return element.photo ? <PhotoBox element={element} /> : <PendingElement label="Empty photo frame" />;
+      return element.upload ? <UploadedPhotoBox element={element} /> : element.photo ? <PhotoBox element={element} /> : <PendingElement label="Empty photo frame" />;
     case "chart":
       return <ChartView element={element} theme={theme} animate={animate} />;
     case "diagram":
@@ -244,6 +245,25 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
           </div>
         );
       })}
+      {theme.brand && <BrandMarks brand={theme.brand} />}
     </div>
+  );
+}
+
+/** Brand Kit logo (bottom right) and footer (bottom left), above the slide's content (v3 Sprint 14). */
+function BrandMarks({ brand }: { brand: NonNullable<Theme["brand"]> }) {
+  return (
+    <>
+      {brand.footer && (
+        <div data-brand="footer" style={{ position: "absolute", left: "4%", bottom: "2.4%", maxWidth: "60%", zIndex: 5000, color: "var(--deck-muted)", fontFamily: "var(--deck-font-body)", fontSize: "1.15cqw", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>
+          {brand.footer}
+        </div>
+      )}
+      {brand.logo && (
+        // eslint-disable-next-line @next/next/no-img-element -- a small data URL from the Brand Kit
+        <img data-brand="logo" src={brand.logo} alt="" draggable={false}
+          style={{ position: "absolute", right: "3%", bottom: "2%", height: "5%", maxWidth: "16%", objectFit: "contain", objectPosition: "right bottom", zIndex: 5000, pointerEvents: "none" }} />
+      )}
+    </>
   );
 }

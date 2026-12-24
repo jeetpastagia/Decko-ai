@@ -535,3 +535,43 @@ test("templates: open from the menu, preview with motion, fill one in yourself",
   await expect(page.getByRole("radio", { name: /Warp/ })).toBeChecked();
   expect(errors).toEqual([]);
 });
+
+test("brand kit: set it up, new decks get it, the PowerPoint has it", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Brand kit" }).click();
+  await expect(page.getByRole("heading", { name: "Brand kit", level: 1 })).toBeVisible();
+  // A tiny PNG logo, made in the page.
+  const logo = await page.evaluate(async () => {
+    const c = document.createElement("canvas"); c.width = 120; c.height = 40;
+    const x = c.getContext("2d")!; x.fillStyle = "#e4572e"; x.fillRect(0, 0, 120, 40);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Upload logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(logo, "base64") });
+  await expect(page.getByRole("img", { name: "Your logo" })).toBeVisible();
+  await page.getByLabel("Slide footer").fill("Acme Studio · Confidential");
+  await page.getByLabel("Main colour hex code").fill("#e4572e");
+  await page.getByLabel("Heading font").selectOption("playfair");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(/Saved in this browser/)).toBeVisible();
+
+  // A new deck from a template carries the brand.
+  await page.goto("/templates");
+  await page.getByRole("button", { name: "Use Lesson template" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Fill it in myself/ }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  const canvas = page.getByRole("group", { name: /Slide 1 of .* \(editing\)/ });
+  await expect(canvas.getByText("Acme Studio · Confidential")).toBeVisible();
+  await expect(canvas.locator("img[data-brand=logo]")).toBeVisible();
+  await expect(page.getByText("Your brand is on this deck.")).toBeVisible();
+
+  const download = await exportAs(page, /PowerPoint/);
+  const { readFileSync } = await import("node:fs");
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(readFileSync(await download.path()));
+  const slide2 = await zip.file("ppt/slides/slide2.xml")!.async("string");
+  expect(slide2).toContain("Acme Studio · Confidential");
+  expect(slide2).toContain("Playfair Display");
+  expect(Object.keys(zip.files).some((f) => /^ppt\/media\//.test(f))).toBe(true); // the logo
+  expect(errors).toEqual([]);
+});

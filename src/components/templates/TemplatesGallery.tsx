@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { Loader2, Play, Search, Sparkles, SquarePen, X } from "lucide-react";
 import { AppShell } from "@/components/shell/AppShell";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
-import { getTheme } from "@/slide-engine/themes";
+import { deckTheme } from "@/slide-engine/themes";
 import { templateCategories, templateDeck, templates, type Template, type TemplateCategory } from "@/features/templates/catalog";
 import { saveTemplateChoice } from "@/features/templates/choice";
 import { saveTopicDraft } from "@/features/generation/topic-draft";
 import { saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
 import { cloud } from "@/features/presentations/cloud-client";
 import { useAuth } from "@/features/auth/useAuth";
+import { loadBrandKit, withBrandKit } from "@/features/brand/kit";
 
 /**
  * Template gallery (v3 Sprint 14, UI design PDF page 6): purpose templates with
@@ -62,7 +63,7 @@ export function TemplatesGallery() {
 
 function TemplateCard({ template, onUse }: { template: Template; onUse: () => void }) {
   const deck = useMemo(() => templateDeck(template), [template]);
-  const theme = getTheme(deck.themeId);
+  const theme = deckTheme(deck);
   return (
     <li className="rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-surface)] p-2.5 shadow-sm">
       <div className="grid grid-cols-[minmax(0,1fr)_28%] gap-2" aria-hidden>
@@ -114,7 +115,7 @@ function UseTemplateDialog({ template, onClose }: { template: Template | null; o
     if (!template) return;
     setBusy(true);
     setError(null);
-    const deck = templateDeck(template, { fresh: true });
+    const deck = withBrandKit(templateDeck(template, { fresh: true }), await loadBrandKit());
     if (auth.status === "signed-in") {
       try {
         const created = await cloud.create(deck);

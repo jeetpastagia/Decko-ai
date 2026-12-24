@@ -255,6 +255,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Preview** plays the template with its motion at `/present?template=id` (Esc returns to the gallery).
 - **Shared app frame:** the Home sidebar and top bar moved to `AppShell`, so Templates (and the Brand Kit in part 2) share the same menu. The gallery uses the `--ed-*` tokens.
 
+## ADR-033 — Brand Kit and your own photos (v3 Sprint 14 part 2, 2026-12-24)
+**Context:** the roadmap's Sprint 14: "Brand Kit: logo, colours, fonts, footer/contact, applied to every deck · your own photos on slides (uploads)". The page follows the UI design PDF page 8 (layout only).
+**Decision:**
+- **The deck carries its brand** (`deck.brand`): a copy of the kit (logo, two accent colours, heading and body fonts, footer, show/hide switches). Presenting, share links, PDF, PNG/JPG and PowerPoint all read the deck, so they look the same with no extra lookups. Changing the kit doesn't silently restyle old decks: the editor's Design tab has "Apply my brand kit", "Update from Brand Kit" and "Remove brand" (undoable `set_brand`).
+- **Theme + brand:** `deckTheme(doc)` = the theme with the brand's accents and fonts. The theme keeps the background, surface and text colours, so contrast stays safe; text on the accent switches between white and near-black automatically. The page warns when a brand colour is hard to read on light or dark themes.
+- **Logo:** stored as a small PNG data URL (at most 600 × 300, under 200,000 characters). SVG and other formats are drawn into a PNG in the browser first, so decks never hold SVG. Drawn at the bottom right of each slide; the footer at the bottom left.
+- **Where the kit lives:** `brand_kits` (one row per person, RLS owner-only, migration 0008) when signed in, cached in localStorage; only localStorage without an account. New decks (AI or template) get the kit when "Put my brand on new presentations" is on, and the kit's default template is preselected in /create.
+- **Your own photos:** resized in the browser (longest side 2400 px, JPEG, PNG when transparent), uploaded to the private `photos` bucket (`<user id>/<uuid>_<w>x<h>.jpg|png`, at most 200 per person, 5 MB each). Image elements keep only the path and size (`upload`), never a URL. They're downloaded with the user's session; viewers of a shared deck can read the photos it uses (`is_shared_photo`), like 3D models in ADR-031. Uploading needs an account (guests count). PowerPoint embeds them, cropped to cover.
+- Deleting an account removes the Brand Kit (cascade) and the photo folder (the account API does it first).
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

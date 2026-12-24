@@ -341,6 +341,14 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Check:** 407 unit tests, 21 Playwright tests (new: templates from the menu, preview, fill in), screenshots on desktop and phone.
 - Next (part 2): Brand Kit and your own photos (uploads).
 
+### v3 Sprint 14 (part 2) — Brand Kit & your own photos (2026-12-24, branch `feat/s14-brand-kit`, ADR-033)
+- **Brand kit** in the menu (UI PDF page 8): logo upload, main and second colour, heading and body font, slide footer, default template, "Put my brand on new presentations", live preview and typography sample. Saved to your account, or in this browser without one.
+- **On decks:** new decks get your brand automatically; in the editor, Design tab → Brand: apply, update, remove, show/hide logo and footer. It shows when presenting, in share links, PDF, pictures and PowerPoint (fonts, colours, footer and logo).
+- **Your own photos:** Choose a photo → "Your photos": upload (JPG, PNG, WebP, GIF), pick, delete. Private to your account; people you share a deck with see the photos in it. In the PowerPoint file too.
+- **Owner setup:** run migration 0008 (after 0007).
+- **Check:** 420 unit tests, 22 Playwright tests (new: set up a brand kit, a new deck gets it, the PowerPoint has the footer, font and logo), screenshots on desktop and phone. Uploads and the account copy of the Brand Kit need accounts, which are off in tests: try them on the live site after migration 0008.
+- Known: the Library's small previews don't show the brand yet; a big heading in a narrow box can split a word with a wide font (e.g. Playfair on Section break).
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

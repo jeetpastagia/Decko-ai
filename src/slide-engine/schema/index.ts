@@ -166,6 +166,15 @@ export const Photo = z.object({
 });
 export type Photo = z.infer<typeof Photo>;
 
+/** Your own photo (v3 Sprint 14, ADR-033): "<user id>/<random id>_<w>x<h>.jpg|png" in the private "photos" bucket (migration 0008). */
+export const PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}_\d{1,5}x\d{1,5}\.(jpg|png)$/;
+export const UploadedPhoto = z.object({
+  path: z.string().max(120).regex(PHOTO_PATH),
+  width: z.number().int().min(1).max(10000),
+  height: z.number().int().min(1).max(10000)
+});
+export type UploadedPhoto = z.infer<typeof UploadedPhoto>;
+
 export const ImageElement = BaseElement.extend({
   type: z.literal("image"),
   assetId: id,
@@ -173,7 +182,9 @@ export const ImageElement = BaseElement.extend({
   fit: z.enum(["contain", "cover"]),
   crop: z.object({ x: percent, y: percent, width: percent, height: percent }).optional(),
   /** Decko addition (ADR-022): the stock photo shown. Omitted = empty photo frame. */
-  photo: Photo.optional()
+  photo: Photo.optional(),
+  /** Your own uploaded photo (v3 Sprint 14). Used instead of `photo`. */
+  upload: UploadedPhoto.optional()
 });
 
 /** v3 Sprint 12 (ADR-029): drawn as SVG, exported as native PowerPoint charts. */
@@ -278,6 +289,30 @@ export const Slide = z.object({
   transition: SlideTransition.optional()
 });
 
+/**
+ * Brand applied to a deck (v3 Sprint 14, ADR-033): a copy of the Brand Kit, kept
+ * in the deck so presenting, share links and every export look the same.
+ * Colours replace the theme's accents; fonts replace its heading/body fonts.
+ */
+export const LOGO_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+export const MAX_LOGO_CHARS = 200_000;
+export const Brand = z.object({
+  /** PNG, resized in the browser (at most 600 × 300). */
+  logo: z.string().max(MAX_LOGO_CHARS).regex(LOGO_DATA_URL).optional(),
+  /** The logo's size in pixels (for its shape in exports). */
+  logoWidth: z.number().int().min(1).max(4000).optional(),
+  logoHeight: z.number().int().min(1).max(4000).optional(),
+  accent: HexColor.optional(),
+  accent2: HexColor.optional(),
+  headingFont: z.enum(fontIds).optional(),
+  bodyFont: z.enum(fontIds).optional(),
+  footer: z.string().trim().max(80).optional(),
+  /** Omitted = shown. */
+  showLogo: z.boolean().optional(),
+  showFooter: z.boolean().optional()
+});
+export type Brand = z.infer<typeof Brand>;
+
 export const PresentationDocument = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   id,
@@ -288,6 +323,8 @@ export const PresentationDocument = z.object({
   slides: z.array(Slide).min(1).max(100),
   /** Motion: deck style. Omitted = "smooth" (owner decision 2026-12-19). */
   motion: DeckMotion.optional(),
+  /** Brand Kit copy (v3 Sprint 14). Omitted = the theme as it is. */
+  brand: Brand.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });
