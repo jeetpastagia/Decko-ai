@@ -22,7 +22,8 @@ const PT_PER_UNIT = 0.96; // 960 pt slide width / 1000
 /** CSS line-height is a multiple of the font size; PowerPoint's "single" spacing is ~1.2×. */
 const PPT_SINGLE_LINE = 1.2;
 
-type Box = { x: number; y: number; w: number; h: number };
+/** rotate: degrees clockwise, as in the editor (v3 Sprint 13). Charts, tables and diagrams export straight. */
+type Box = { x: number; y: number; w: number; h: number; rotate?: number };
 
 export type PlannedRun = {
   text: string;
@@ -70,7 +71,9 @@ const hex = (color: string) => color.replace("#", "").toUpperCase();
 const round = (n: number, digits = 3) => Math.round(n * 10 ** digits) / 10 ** digits;
 
 function box(el: SlideElement): Box {
-  return { x: round((el.x / 100) * SLIDE_W_IN), y: round((el.y / 100) * SLIDE_H_IN), w: round((el.width / 100) * SLIDE_W_IN), h: round((el.height / 100) * SLIDE_H_IN) };
+  const b: Box = { x: round((el.x / 100) * SLIDE_W_IN), y: round((el.y / 100) * SLIDE_H_IN), w: round((el.width / 100) * SLIDE_W_IN), h: round((el.height / 100) * SLIDE_H_IN) };
+  if (el.rotation) b.rotate = ((el.rotation % 360) + 360) % 360;
+  return b;
 }
 
 const numberTypes: Record<string, NumberType> = {
@@ -180,7 +183,7 @@ export function planDeck(doc: PresentationDocument): DeckPlan {
 }
 
 /** Safe file name from the deck title. */
-export function exportFileName(title: string, ext: "pptx" | "pdf"): string {
+export function exportFileName(title: string, ext: "pptx" | "pdf" | "png" | "jpg" | "zip"): string {
   const base = title.normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "presentation";
   return `${base}.${ext}`;
 }
@@ -237,7 +240,7 @@ export async function buildPptx(doc: PresentationDocument) {
         }
         continue;
       }
-      const pos = { x: item.x, y: item.y, w: item.w, h: item.h };
+      const pos = { x: item.x, y: item.y, w: item.w, h: item.h, ...("rotate" in item && item.rotate ? { rotate: item.rotate } : {}) };
       if (item.kind === "chart") {
         const type = item.chartType; // pptxgenjs chart names: "bar" | "line" | "area" | "pie" | "doughnut"
         slide.addChart(type, item.series, {
@@ -331,7 +334,16 @@ export async function buildPptx(doc: PresentationDocument) {
 }
 
 /** Build and download the .pptx in the browser. */
-export async function downloadPptx(doc: PresentationDocument) {
-  const pptx = await buildPptx(doc);
+/** Which slides (0-based) and whether speaker notes go into the file (Share & export dialog). */
+export type PptxOptions = { indexes?: number[]; notes?: boolean };
+
+/** The deck as it should be exported: chosen slides only, notes removed if not wanted. */
+export function deckForExport(doc: PresentationDocument, { indexes, notes = true }: PptxOptions = {}): PresentationDocument {
+  const slides = (indexes ? indexes.map((i) => doc.slides[i]).filter(Boolean) : doc.slides).map((s) => (notes ? s : { ...s, speakerNotes: "" }));
+  return { ...doc, slides };
+}
+
+export async function downloadPptx(doc: PresentationDocument, options: PptxOptions = {}) {
+  const pptx = await buildPptx(deckForExport(doc, options));
   await pptx.writeFile({ fileName: exportFileName(doc.title, "pptx") });
 }

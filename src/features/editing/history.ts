@@ -40,6 +40,13 @@ function mergeKey(op: Operation): string | null {
     case "move_element":
     case "resize_element":
       return `${op.type}:${op.slideId}:${op.elementId}`;
+    case "set_rotation":
+    case "update_chart":
+    case "update_table":
+    case "update_diagram":
+      return `${op.type}:${op.slideId}:${op.elementId}`;
+    case "move_elements":
+      return `move_elements:${op.slideId}:${op.moves.map((m) => m.elementId).sort().join(",")}`;
     case "update_notes":
       return `notes:${op.slideId}`;
     case "rename_deck":

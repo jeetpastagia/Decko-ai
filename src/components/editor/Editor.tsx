@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, ImageIcon, Loader2, Minus, Pencil, Play, Redo2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, Download, ImageIcon, Loader2, Minus, Pencil, Play, Redo2, Share2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation } from "@/features/editing/operations";
 import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
 import { getTheme, themes } from "@/slide-engine/themes";
+import { newId } from "@/slide-engine/ids";
 import type { ModelSource, Photo, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
 import { EditorCanvas } from "./EditorCanvas";
-import { ExportMenu } from "./ExportMenu";
+import { ShareExportDialog, type DialogTab } from "./ShareExportDialog";
 import { useDeckPersistence, type SaveTarget } from "./useDeckPersistence";
 import { VersionsDialog } from "./VersionsDialog";
 import { HealthPanel } from "./HealthPanel";
@@ -64,7 +65,9 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [history, send] = useReducer(historyReducer, initialDeck, initHistory);
   const doc = history.doc;
   const [activeIndex, setActiveIndex] = useState(() => Math.max(0, Math.min(initialSlide, initialDeck.slides.length - 1)));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<string[]>([]);
+  const setSelectedIds = useCallback((ids: string[]) => setSelection(ids), []);
+  const setSelectedId = useCallback((id: string | null) => setSelection(id ? [id] : []), []);
   const [showVersions, setShowVersions] = useState(false);
   const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
   const [sideTab, setSideTab] = useState<"design" | "motion" | "ai" | "check">("design");
@@ -72,6 +75,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [aiDraft, setAiDraft] = useState<{ text: string; key: number }>({ text: "", key: 0 });
   const { appearance, setAppearance } = useAppearance();
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [shareTab, setShareTab] = useState<DialogTab | null>(null);
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
@@ -80,7 +84,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const index = Math.min(activeIndex, doc.slides.length - 1);
   const slide = doc.slides[index];
   const theme = getTheme(doc.themeId);
+  // Only ids still on this slide (after undo, delete or a slide change).
+  const selectedIds = useMemo(() => selection.filter((id) => slide.elements.some((e) => e.id === id)), [selection, slide.elements]);
+  const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
   const selected = slide.elements.find((e) => e.id === selectedId) ?? null;
+  const selectedEls = slide.elements.filter((e) => selectedIds.includes(e.id));
 
   const dispatch = useCallback((op: Operation) => send({ type: "apply", op }), []);
 
@@ -113,11 +121,22 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     dispatch({ type: "add_element", slideId: slide.id, element: copy });
     setSelectedId(copy.id);
     clipboardRef.current = copy; // next paste cascades instead of stacking
-  }, [dispatch, slide.id]);
+  }, [dispatch, setSelectedId, slide.id]);
+  /** Copies of the selection (a copied group stays a group), nudged and selected. */
+  const duplicateMany = useCallback(() => {
+    const groups = new Map<string, string>();
+    const copies = slide.elements.filter((e) => selectedIds.includes(e.id)).map((e) => {
+      const copy = cloneElement(e);
+      if (e.groupId) copy.groupId = groups.get(e.groupId) ?? groups.set(e.groupId, newId("grp")).get(e.groupId);
+      return copy;
+    });
+    for (const copy of copies) dispatch({ type: "add_element", slideId: slide.id, element: copy });
+    setSelectedIds(copies.map((c) => c.id));
+  }, [dispatch, selectedIds, setSelectedIds, slide.elements, slide.id]);
   const activate = useCallback((i: number) => {
     setActiveIndex(i);
     setSelectedId(null);
-  }, []);
+  }, [setSelectedId]);
 
   // --- Saving ------------------------------------------------------------------
   const persistence = useDeckPersistence(doc, target);
@@ -146,6 +165,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
       if (mod && !isTyping(e.target)) {
         const key = e.key.toLowerCase();
         const selectedEl = slide.elements.find((el) => el.id === selectedId);
+        if (key === "a") { e.preventDefault(); setSelectedIds(slide.elements.map((el) => el.id)); return; }
+        if (key === "g" && !e.shiftKey && selectedIds.length > 1) { e.preventDefault(); dispatch({ type: "group_elements", slideId: slide.id, elementIds: selectedIds }); return; }
+        if (key === "g" && e.shiftKey && selectedIds.length) { e.preventDefault(); dispatch({ type: "ungroup_elements", slideId: slide.id, elementIds: selectedIds }); return; }
+        if (key === "d" && selectedIds.length > 1) { e.preventDefault(); duplicateMany(); return; }
+        if (key === "x" && selectedIds.length > 1) { e.preventDefault(); dispatch({ type: "delete_elements", slideId: slide.id, elementIds: selectedIds }); setSelectedId(null); return; }
         if (key === "z" && !e.shiftKey) { e.preventDefault(); send({ type: "undo" }); }
         else if ((key === "z" && e.shiftKey) || key === "y") { e.preventDefault(); send({ type: "redo" }); }
         else if (key === "c" && selectedEl) { e.preventDefault(); clipboardRef.current = selectedEl; }
@@ -156,6 +180,13 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
       } else if (!isTyping(e.target) && e.key === "?") {
         e.preventDefault();
         setShowShortcuts(true);
+      } else if (!isTyping(e.target) && !mod && !e.defaultPrevented && selectedIds.length && (e.key === "Delete" || e.key === "Backspace")) {
+        // e.g. after Ctrl+A, when focus isn't on an element (the element's own handler runs first otherwise).
+        e.preventDefault();
+        dispatch({ type: "delete_elements", slideId: slide.id, elementIds: selectedIds });
+        setSelectedId(null);
+      } else if (!isTyping(e.target) && !mod && !e.defaultPrevented && selectedIds.length && e.key === "Escape") {
+        setSelectedId(null);
       } else if (!isTyping(e.target) && !mod && selectedId === null) {
         if (e.key === "PageDown") { e.preventDefault(); activate(Math.min(doc.slides.length - 1, index + 1)); }
         if (e.key === "PageUp") { e.preventDefault(); activate(Math.max(0, index - 1)); }
@@ -163,7 +194,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activate, dispatch, doc.slides.length, index, pasteElement, selectedId, slide.elements, slide.id]);
+  }, [activate, dispatch, doc.slides.length, index, pasteElement, selectedId, selectedIds, setSelectedId, setSelectedIds, slide.elements, slide.id, duplicateMany]);
 
   function addText() {
     const el = newTextElement();
@@ -202,7 +233,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     <div className="ed-root flex h-screen flex-col bg-[var(--ed-app)] text-[var(--ed-ink)]">
       {/* Top bar (owner review pages 4–5): brand, deck name, history, insert, theme | AI, Present, Export */}
       <header className="flex flex-wrap items-center gap-2 border-b border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2">
-        <Link href="/" aria-label="Back to home" title="Back to home" className="flex shrink-0 items-center rounded-lg p-0.5 no-underline hover:bg-[var(--ed-hover)]"><DeckoLogo size={30} /></Link>
+        <Link href="/" aria-label="Back to home" title="Leave the editor (your work is saved)"
+          className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 text-[12px] font-semibold text-[var(--ed-ink2)] no-underline hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)]">
+          <ArrowLeft size={15} aria-hidden /> <span className="max-sm:sr-only">Back</span>
+        </Link>
+        <DeckoLogo size={30} className="hidden shrink-0 sm:block" />
         <div className="flex min-w-[150px] flex-1 items-center gap-1 md:flex-none">
           <label className="group flex min-w-0 items-center gap-1 rounded-lg border border-transparent px-1.5 hover:border-[var(--ed-line)] focus-within:border-[var(--ed-focus)]">
             <span className="sr-only">Presentation title</span>
@@ -232,7 +267,10 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           </button>
           <a href={`/present?slide=${index + 1}${idQuery}`} onClick={present} title="Present from this slide (opens full screen view)"
             className="flex h-8 items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-white no-underline hover:bg-[var(--ed-accent-hover)]"><Play size={13} /> Present</a>
-          <ExportMenu doc={doc} prepare={persistence.saveNow} printQuery={idQuery} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")} />
+          <button type="button" onClick={() => setShareTab("share")} title="Share a view-only link"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"><Share2 size={13} /> <span className="max-sm:sr-only">Share</span></button>
+          <button type="button" onClick={() => setShareTab("export")} aria-haspopup="dialog" title="Download as PowerPoint, PDF or pictures"
+            className="flex h-8 items-center gap-1 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2.5 text-[12px] hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)]"><Download size={13} /> <span className="max-sm:sr-only">Export</span></button>
           <MoreMenu appearance={appearance} onAppearance={setAppearance} onShortcuts={() => setShowShortcuts(true)} onVersions={cloudId ? () => setShowVersions(true) : undefined} />
           <AccountBadge />
         </div>
@@ -307,7 +345,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
               </select>
             </label>
             </div>
-            <EditorCanvas slide={slide} slideIndex={index} total={doc.slides.length} theme={theme} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} overflowIds={overflowIds}
+            <EditorCanvas slide={slide} slideIndex={index} total={doc.slides.length} theme={theme} selectedIds={selectedIds} onSelectIds={setSelectedIds} dispatch={dispatch} overflowIds={overflowIds}
               onRefine={(el) => openAi(refineDraft(el))} onDuplicate={(el) => { const copy = cloneElement(el); dispatch({ type: "add_element", slideId: slide.id, element: copy }); setSelectedId(copy.id); }} />
             <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--ed-muted)] md:hidden">
               <button type="button" disabled={index === 0} onClick={() => activate(index - 1)} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 disabled:opacity-40">Previous</button>
@@ -334,7 +372,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
-            {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} onSelect={setSelectedId} dispatch={dispatch} />}
+            {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} selection={selectedEls} onSelect={setSelectedId} dispatch={dispatch} />}
             {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
             {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} dispatch={dispatch} onSelect={setSelectedId} />}
             {sideTab === "check" && <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}
@@ -347,6 +385,9 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           onRestored={(deck, revision) => { setShowVersions(false); onRestored?.(deck, revision); }} />
       )}
       <ShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <ShareExportDialog open={shareTab !== null} tab={shareTab ?? "export"} onTab={setShareTab} onClose={() => setShareTab(null)}
+        doc={doc} slideIndex={index} problemCount={issues.filter((i) => i.severity === "error").length} onReview={() => setSideTab("check")}
+        prepare={persistence.saveNow} printQuery={idQuery} cloudId={cloudId} saveToAccount={saveToAccount} canSignIn={signInHint} />
       {modelPickerOpen && <ModelPicker theme={theme} onClose={() => setModelPickerOpen(false)} onPick={addModel} />}
       {photoPickerOpen && <PhotoPicker initialQuery="" onClose={() => setPhotoPickerOpen(false)} onPick={addPhoto} />}
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Trash2, Underline, Bold, ChevronRight, RemoveFormatting } from "lucide-react";
+import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Trash2, Underline, Bold, ChevronRight, RemoveFormatting, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Group, Ungroup, RotateCw } from "lucide-react";
 import { shapeKinds, type ColorToken, type ImageElement, type ModelElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
 import { buildSlide, layouts, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
@@ -16,6 +16,7 @@ import { fontIds, fonts, type FontId } from "@/slide-engine/fonts";
 import { bulletStyles, isListStyle, listStyleLabels, numberStyles, type ListStyle } from "@/slide-engine/lists";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { NumberField } from "@/components/ui/NumberField";
+import { alignMoves, distributeMoves, type AlignEdge } from "@/features/editing/arrange";
 import { ColorPicker } from "@/components/ui/ColorPicker";
 import type { Operation } from "@/features/editing/operations";
 
@@ -26,6 +27,8 @@ type Props = {
   deckTitle: string;
   theme: Theme;
   selected: SlideElement | null;
+  /** Everything selected; 2+ shows align, distribute and group. */
+  selection?: SlideElement[];
   onSelect: (id: string | null) => void;
   dispatch: (op: Operation) => void;
 };
@@ -67,6 +70,61 @@ function GeometryFields({ el, slideId, dispatch }: { el: SlideElement; slideId: 
       <NumberField label="Y %" value={el.y} min={0} max={100} step={0.5} disabled={el.locked} onChange={(y) => move(el.x, y)} />
       <NumberField label="Width %" value={el.width} min={1} max={100} step={0.5} disabled={el.locked} onChange={(w) => size(w, el.height)} />
       <NumberField label="Height %" value={el.height} min={1} max={100} step={0.5} disabled={el.locked} onChange={(h) => size(el.width, h)} />
+      <NumberField label="Rotation °" value={el.rotation ?? 0} min={-180} max={180} step={15} stepper disabled={el.locked} onChange={(rotation) => dispatch({ type: "set_rotation", slideId, elementId: el.id, rotation })} />
+      <div className="flex items-end">
+        <button type="button" disabled={el.locked || !el.rotation} onClick={() => dispatch({ type: "set_rotation", slideId, elementId: el.id, rotation: 0 })}
+          className="flex h-[30px] w-full items-center justify-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] text-[11px] disabled:opacity-40"><RotateCw size={12} /> Straighten</button>
+      </div>
+      <div className="col-span-2"><AlignButtons els={[el]} slideId={slideId} dispatch={dispatch} label="ALIGN ON SLIDE" /></div>
+    </div>
+  );
+}
+
+const alignIcons: [AlignEdge, string, typeof AlignStartVertical][] = [
+  ["left", "Align left", AlignStartVertical], ["center", "Align centre", AlignCenterVertical], ["right", "Align right", AlignEndVertical],
+  ["top", "Align top", AlignStartHorizontal], ["middle", "Align middle", AlignCenterHorizontal], ["bottom", "Align bottom", AlignEndHorizontal]
+];
+
+/** Six align buttons: to the slide for one element, to each other for several. */
+function AlignButtons({ els, slideId, dispatch, label }: { els: SlideElement[]; slideId: string; dispatch: (op: Operation) => void; label: string }) {
+  const movable = els.filter((e) => !e.locked);
+  return (
+    <div>
+      <span className={labelCls}>{label}</span>
+      <div className="flex gap-1" role="group" aria-label={label.toLowerCase()}>
+        {alignIcons.map(([edge, name, Icon]) => (
+          <button key={edge} type="button" aria-label={name} title={name} disabled={!movable.length}
+            onClick={() => dispatch({ type: "move_elements", slideId, moves: alignMoves(els, edge).filter((m) => movable.some((e) => e.id === m.elementId)) })}
+            className="grid h-7 flex-1 place-items-center rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] text-[var(--ed-ink2)] hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)] disabled:opacity-40"><Icon size={14} /></button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Several elements selected: align, distribute, group (owner review page 5). */
+function MultiSelection({ els, slideId, dispatch, onSelect }: { els: SlideElement[]; slideId: string; dispatch: (op: Operation) => void; onSelect: (id: string | null) => void }) {
+  const ids = els.map((e) => e.id);
+  const grouped = els.length > 1 && Boolean(els[0].groupId) && els.every((e) => e.groupId === els[0].groupId);
+  const anyGrouped = els.some((e) => e.groupId);
+  const btn = "flex items-center justify-center gap-1.5 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[11px] font-semibold hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)] disabled:opacity-40";
+  return (
+    <div className="space-y-3">
+      <p className="m-0 text-[12px] text-[var(--ed-ink2)]"><b>{els.length} elements</b> selected{grouped ? " (a group)" : ""}. Shift-click adds or removes one.</p>
+      <AlignButtons els={els} slideId={slideId} dispatch={dispatch} label="ALIGN TO EACH OTHER" />
+      <div>
+        <span className={labelCls}>DISTRIBUTE (3 OR MORE)</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button type="button" className={btn} disabled={els.length < 3} onClick={() => dispatch({ type: "move_elements", slideId, moves: distributeMoves(els, "horizontal") })}><AlignHorizontalSpaceAround size={13} /> Across</button>
+          <button type="button" className={btn} disabled={els.length < 3} onClick={() => dispatch({ type: "move_elements", slideId, moves: distributeMoves(els, "vertical") })}><AlignVerticalSpaceAround size={13} /> Down</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <button type="button" className={btn} disabled={grouped} onClick={() => dispatch({ type: "group_elements", slideId, elementIds: ids })} title="Ctrl+G"><Group size={13} /> Group</button>
+        <button type="button" className={btn} disabled={!anyGrouped} onClick={() => dispatch({ type: "ungroup_elements", slideId, elementIds: ids })} title="Ctrl+Shift+G"><Ungroup size={13} /> Ungroup</button>
+      </div>
+      <button type="button" onClick={() => { dispatch({ type: "delete_elements", slideId, elementIds: ids }); onSelect(null); }}
+        className="flex w-full items-center justify-center gap-1 rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[11px] text-[var(--ed-bad)]"><Trash2 size={12} /> Delete {els.length} elements</button>
     </div>
   );
 }
@@ -352,10 +410,14 @@ function LayoutPicker({ slide, theme, dispatch }: { slide: Slide; theme: Theme; 
 
 /** Right panel: element properties, slide layout, and AI rewrite. */
 export function PropertiesPanel(props: Props) {
-  const { slide, theme, selected, dispatch, onSelect } = props;
+  const { slide, theme, selected, dispatch, onSelect, selection = [] } = props;
   return (
     <aside aria-label="Properties" className="h-full overflow-y-auto">
-      {selected ? (
+      {selection.length > 1 ? (
+        <Section title="Selection">
+          <MultiSelection els={selection} slideId={slide.id} dispatch={dispatch} onSelect={onSelect} />
+        </Section>
+      ) : selected ? (
         <>
           <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type === "model" ? "3D model" : selected.type === "chart" ? "Chart" : selected.type === "table" ? "Table" : "Diagram"}>
             {selected.type === "text" && <TextProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
