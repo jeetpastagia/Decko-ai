@@ -6,7 +6,7 @@
  * 1cqw = 1% of slide width. Canonical font size is in 1/1000 of slide width,
  * so fontSize N renders at N * 0.1cqw at every zoom level.
  */
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
 import { buildDurationMs, EASE, hiddenStyle, revealSchedule, type MotionTier } from "@/features/motion/engine";
 import type { Theme } from "../themes";
@@ -71,7 +71,18 @@ function revealCss(effect: ElementBuild["effect"], shown: boolean, durationMs: n
 
 type ItemReveal = { clicks: number[]; step: number; effect: ElementBuild["effect"]; durationMs: number };
 
-function TextBox({ element, items }: { element: TextElement; items?: ItemReveal }) {
+/** A text box with a link (e.g. a source) opens it in a new tab, without advancing the slide. */
+function Linked({ href, children }: { href?: string; children: ReactNode }) {
+  if (!href) return <>{children}</>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer nofollow" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
+      style={{ color: "inherit", textDecoration: "inherit", display: "contents" }}>
+      {children}
+    </a>
+  );
+}
+
+function TextBox({ element, items, links }: { element: TextElement; items?: ItemReveal; links?: boolean }) {
   const { style } = element;
   const textStyle = textCss(style);
   const listStyle = style.listStyle;
@@ -80,6 +91,7 @@ function TextBox({ element, items }: { element: TextElement; items?: ItemReveal 
   const List = numbered ? "ol" : "ul";
   return (
     <div data-text-box style={{ display: "flex", flexDirection: "column", justifyContent: justify[style.verticalAlign], height: "100%" }}>
+      <Linked href={links ? element.href : undefined}>
       {isListStyle(listStyle) ? (
         <List style={{ ...textStyle, listStyle: "none", padding: 0 }}>
           {element.content.split("\n").filter((line) => line.trim()).map((line, i) => (
@@ -95,6 +107,7 @@ function TextBox({ element, items }: { element: TextElement; items?: ItemReveal 
       ) : (
         <p style={{ ...textStyle, whiteSpace: "pre-wrap" }}>{element.content}</p>
       )}
+      </Linked>
     </div>
   );
 }
@@ -157,10 +170,10 @@ function PendingElement({ label }: { label: string }) {
   );
 }
 
-function ElementView({ element, items, theme, animate = false }: { element: SlideElement; items?: ItemReveal; theme: Theme; /** Presenting: charts, diagrams and tables draw themselves in. */ animate?: boolean }) {
+function ElementView({ element, items, theme, animate = false, links }: { element: SlideElement; items?: ItemReveal; theme: Theme; /** Presenting: charts, diagrams and tables draw themselves in. */ animate?: boolean; links?: boolean }) {
   switch (element.type) {
     case "text":
-      return <TextBox element={element} items={items} />;
+      return <TextBox element={element} items={items} links={links} />;
     case "shape":
       return <ShapeBox element={element} />;
     case "image":
@@ -190,9 +203,11 @@ export type SlideRendererProps = {
   build?: { step: number; style: MotionStyle; tier?: MotionTier };
   /** Presenting only (Sprint 8): living background behind the content. */
   ambient?: { kind: AmbientKind; tier: MotionTier };
+  /** Presenting, share links and print: text with a link (e.g. a source) can be clicked. Off in the editor. */
+  links?: boolean;
 };
 
-export function SlideRenderer({ slide, theme, label, className, build, ambient }: SlideRendererProps) {
+export function SlideRenderer({ slide, theme, label, className, build, ambient, links }: SlideRendererProps) {
   const schedule = build ? revealSchedule(slide, build.style) : null;
   const durationMs = build ? buildDurationMs(build.style, build.tier ?? "full") : 0;
   // Charts animate in while presenting, unless motion is off or reduced (v3 Sprint 12).
@@ -225,7 +240,7 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         if (!build || click === undefined) {
           return (
             <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
-              <ElementView element={element} theme={theme} animate={playing} />
+              <ElementView element={element} theme={theme} animate={playing} links={links} />
             </div>
           );
         }
@@ -233,14 +248,14 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient }
         if (itemClicks) {
           return (
             <div key={element.id} data-element-id={element.id} style={boxStyle(element, index)}>
-              <ElementView element={element} theme={theme} items={{ clicks: itemClicks, step: build.step, effect, durationMs }} />
+              <ElementView element={element} theme={theme} items={{ clicks: itemClicks, step: build.step, effect, durationMs }} links={links} />
             </div>
           );
         }
         return (
           <div key={element.id} data-element-id={element.id} data-build-step={click} style={boxStyle(element, index)}>
             <div style={{ width: "100%", height: "100%", ...revealCss(effect, click <= build.step, durationMs) }}>
-              <ElementView element={element} theme={theme} animate={playing && click <= build.step} />
+              <ElementView element={element} theme={theme} animate={playing && click <= build.step} links={links} />
             </div>
           </div>
         );

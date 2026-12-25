@@ -22,6 +22,10 @@ import { AICritique, cleanCritique, Critique, type CritiqueRequest } from "@/fea
 import type { RedesignReport, RedesignRequest } from "@/features/redesign/schema";
 import { chartAsLines, composeNotes, missingLines, originalLines, slideText, tableAsLines, withFullChart, withFullTable } from "@/features/redesign/keep";
 import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
+import { researchTopic } from "./research";
+import { documentSources, type ResearchSource } from "@/features/research/sources";
+import { buildSourcesSlides } from "@/features/research/slide";
+import type { SourceReference } from "@/slide-engine/schema";
 import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
 
 /**
@@ -100,9 +104,29 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
   return parsed.data;
 }
 
+/** Web research for the outline; a failed search never blocks the deck (rate limits do). */
+async function researchFor(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number) {
+  if (!request.research) return { found: undefined, unavailable: false };
+  try {
+    const found = await researchTopic(provider, request, Math.min(timeoutMs, 60_000));
+    return { found, unavailable: !found };
+  } catch (error) {
+    if (error instanceof AIError && (error.code === "AI_RATE_LIMITED" || error.code === "AI_BLOCKED")) throw error;
+    console.warn(`[ai] task=research failed code=${error instanceof AIError ? error.code : "unknown"}`);
+    return { found: undefined, unavailable: true };
+  }
+}
+
+/** How sources are listed for the AI: number, kind and title only. */
+const sourceList = (sources: ResearchSource[]) => sources.map((s) => ({ n: s.n, kind: s.kind, title: s.title }));
+
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = []): Promise<Outline> {
   const range = outlineRange(request);
   const template = getTemplate(request.templateId);
+  const { found, unavailable } = await researchFor(provider, request, timeoutMs);
+  const webSources = found?.sources ?? [];
+  // The user's files are sources too, numbered after the web pages (only in a researched deck).
+  const sources = request.research ? [...webSources, ...documentSources(attachments.map((a) => a.name), webSources.length + 1)] : [];
   const raw = await callValidated(
     provider,
     {
@@ -118,7 +142,8 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         endWithThankYouSlide: request.thankYouSlide,
         ...(template ? { templateStructure: templateStructure(template).map(({ position, role }) => ({ position, role })) } : {}),
         ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {}),
-        ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {})
+        ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {}),
+        ...(found?.research.brief ? { webResearch: found.research.brief, sources: sourceList(sources) } : {})
       },
       timeoutMs,
       ...(attachments.length ? { attachments } : {})
@@ -135,7 +160,14 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
   }));
   // The brief only matters when files were attached; otherwise it would just repeat the outline.
   const brief = attachments.length ? clip(raw.brief, 3000) : undefined;
-  const outline = Outline.safeParse({ title: clip(raw.title, 120) ?? request.topic.slice(0, 120), slides, ...(brief ? { brief } : {}) });
+  const outline = Outline.safeParse({
+    title: clip(raw.title, 120) ?? request.topic.slice(0, 120),
+    slides,
+    ...(brief ? { brief } : {}),
+    ...(sources.length ? { sources } : {}),
+    ...(found ? { research: found.research } : {}),
+    ...(unavailable ? { researchUnavailable: true } : {})
+  });
   if (!outline.success) throw new AIError("AI_BAD_RESPONSE", "The AI produced an incomplete outline. Please try again.", true);
   return outline.data;
 }
@@ -172,6 +204,8 @@ export async function generateDeck(
             // Whole story for context; only `writeSlides` are written in this call.
             storyline: outline.slides.map((s, i) => `${i + 1}. ${s.title}`),
             ...(outline.brief ? { sourceBrief: outline.brief } : {}),
+            ...(outline.sources?.length ? { sources: sourceList(outline.sources) } : {}),
+            ...(outline.research?.brief ? { webResearch: outline.research.brief } : {}),
             writeSlides: positions.map((i) => ({
               slideNumber: i + 1,
               isFirstSlide: i === 0,
@@ -192,7 +226,7 @@ export async function generateDeck(
   );
 
   // Text the user wrote or approved: the only place a big-number stat may come from.
-  const sourceText = [request.topic, outline.title, outline.brief ?? "", ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])].join("\n");
+  const sourceText = [request.topic, outline.title, outline.brief ?? "", outline.research?.brief ?? "", ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])].join("\n");
 
   // Slides map to positions by order. A missing slide falls back to the approved outline.
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>
@@ -201,17 +235,25 @@ export async function generateDeck(
       const raw = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       const fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
-      return { ...fitted, speakerNotes: clip(raw.speakerNotes, 2000) ?? "" };
+      return { ...fitted, speakerNotes: clip(raw.speakerNotes, 2000) ?? "", cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
   const withPhotos = findPhotos ? choosePhotoSlides(planned) : planned;
   const photos = await pickPhotos(withPhotos, findPhotos);
+  const accessedAt = new Date().toISOString();
   const slides = withPhotos.map((p, i) => {
     const photo = photos[i];
     const { layoutId, content } = p.layoutId === "photo" && !photo ? withoutPhoto(p.content) : p;
-    return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: [] }, photo ? { photo } : undefined);
+    return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
   });
   for (const slide of slides) slide.id = newId("sl");
+  // A researched deck ends with its sources, before the thank-you slide if there is one.
+  if (outline.sources?.length) {
+    const listed = buildSourcesSlides(outline.sources.map((s) => toReference(s, accessedAt)), () => newId("el"));
+    for (const slide of listed) slide.id = newId("sl");
+    const at = outline.slides[outline.slides.length - 1]?.kind === "thank-you" ? slides.length - 1 : slides.length;
+    slides.splice(at, 0, ...listed);
+  }
 
   const now = new Date().toISOString();
   const doc = normalizePresentation({
@@ -231,6 +273,19 @@ export async function generateDeck(
   const valid = PresentationDocument.safeParse(directMotion(doc, template?.motion.style ?? DEFAULT_STYLE));
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The generated deck failed validation. Please try again.", true);
   return valid.data;
+}
+
+/** A numbered source as it is kept on a slide. */
+function toReference(s: ResearchSource, accessedAt: string): SourceReference {
+  return { id: newId("src"), title: s.title, kind: s.kind, ...(s.url ? { url: s.url, accessedAt } : {}), ...(s.publisher ? { publisher: s.publisher } : {}) };
+}
+
+/** The sources a slide cites, by number; unknown numbers are dropped. */
+export function citedSources(cites: number[], sources: ResearchSource[] | undefined, accessedAt: string): SourceReference[] {
+  if (!sources?.length) return [];
+  const byNumber = new Map(sources.map((s) => [s.n, s]));
+  const numbers = [...new Set(cites.filter((n) => Number.isInteger(n)))].slice(0, 10);
+  return numbers.flatMap((n) => (byNumber.has(n) ? [toReference(byNumber.get(n)!, accessedAt)] : []));
 }
 
 /**

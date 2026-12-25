@@ -11,7 +11,7 @@ export const maxDuration = 180;
 
 /** POST /api/generations/slides — approved outline → canonical PresentationDocument. */
 export async function POST(request: Request) {
-  return guardGeneration(request, { kind: "deck", schema: SlidesRequest, burst: 10 }, async (body, { requestId, usage }) => {
+  return guardGeneration(request, { kind: "deck", schema: SlidesRequest, burst: 10, maxBytes: 200_000 }, async (body, { requestId, usage }) => {
     const deck = await generateDeck(getProvider(), body.request, body.outline, getServerEnv().AI_TIMEOUT_MS, photosEnabled() ? findSlidePhotos : undefined);
     trackSlidePhotos(deck.slides);
     return NextResponse.json({ deck, requestId, usage });

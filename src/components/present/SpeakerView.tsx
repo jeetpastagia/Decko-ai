@@ -72,7 +72,7 @@ export function SpeakerView({ deck }: { deck: PresentationDocument }) {
             {state.black && <span className="ml-2 rounded bg-[#e0455f] px-1.5 py-0.5 text-white">SCREEN PAUSED</span>}
           </p>
           <div className="overflow-hidden rounded-lg ring-2 ring-[#7c5cff]">
-            <SlideRenderer slide={current} theme={theme} label={`Current slide ${Math.min(state.index + 1, total)}`} build={ended ? undefined : { step: state.step, style }} />
+            <SlideRenderer links slide={current} theme={theme} label={`Current slide ${Math.min(state.index + 1, total)}`} build={ended ? undefined : { step: state.step, style }} />
           </div>
         </section>
 

@@ -161,7 +161,7 @@ export function MotionStage({ deck, theme, index, step, tier, label, endScreen }
 
   const layer = (i: number, s: number) =>
     i >= total ? endScreen : (
-      <SlideRenderer slide={deck.slides[i]} theme={theme} label={label(i)} build={{ step: s, style, tier }} ambient={style === "off" ? undefined : { kind: deck.motion?.ambient ?? "none", tier }} />
+      <SlideRenderer links slide={deck.slides[i]} theme={theme} label={label(i)} build={{ step: s, style, tier }} ambient={style === "off" ? undefined : { kind: deck.motion?.ambient ?? "none", tier }} />
     );
 
   const leavingSteps = shown.from && shown.from.index < total ? Math.max(shown.from.step, 0) : 0;

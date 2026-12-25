@@ -372,6 +372,14 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - No new quota kind or migration: a redesign counts as one AI deck.
 - Next (part 2): research with clickable citations, source slides and unverified-claim flags.
 
+### v3 Sprint 16 (part 2) — Research with sources (2026-12-28, branch `feat/s16-research`, ADR-037)
+- **"Research the web and cite sources"** on the Create page (off by default): Decko searches the web with Google Search before writing the outline. The outline step lists the sources found (numbered, with links; web pages and your attached files kept apart) and Google's search suggestions.
+- **Citations:** each slide keeps the sources its facts come from, and the deck ends with a **Sources** slide (before the thank-you slide) whose lines open the page while presenting and in PowerPoint.
+- **Editor:** a Sources list per slide (open, remove, add a source) and a Link field for any text box.
+- **Unverified claims:** the Check tab flags figures and strong claims ("68%", "₹5 lakh", "world's largest") and charts on slides with no source.
+- If the web search isn't available, the deck is still made and the outline says so. No new quota kind or migration: research is part of the outline.
+- **Check:** 481 unit tests, 26 Playwright tests (new: research → sources → cited slides → clickable Sources slide while presenting), screenshots.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

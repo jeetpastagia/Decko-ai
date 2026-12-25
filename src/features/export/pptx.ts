@@ -46,6 +46,8 @@ export type PlannedText = Box & {
   lineSpacingMultiple: number;
   charSpacing?: number;
   paraSpaceAfter?: number;
+  /** The box links to this page (e.g. a source on the Sources slide). */
+  href?: string;
 };
 
 export type PlannedShape = Box & {
@@ -123,7 +125,8 @@ function planText(el: TextElement, theme: Theme): PlannedText {
     valign: s.verticalAlign,
     lineSpacingMultiple: round((s.lineHeight ?? 1.3) / PPT_SINGLE_LINE, 2),
     charSpacing: s.letterSpacing ? round(s.letterSpacing * fontSize, 1) : undefined,
-    paraSpaceAfter: isListStyle(listStyle) ? round(fontSize * 0.35, 1) : undefined
+    paraSpaceAfter: isListStyle(listStyle) ? round(fontSize * 0.35, 1) : undefined,
+    ...(el.href ? { href: el.href } : {})
   };
 }
 
@@ -307,7 +310,7 @@ export async function buildPptx(doc: PresentationDocument) {
       }
       if (item.kind === "text") {
         slide.addText(
-          item.runs.map((run, i) => ({ text: run.text, options: { breakLine: i < item.runs.length - 1, ...(run.bullet ? { bullet: run.bullet } : {}) } })),
+          item.runs.map((run, i) => ({ text: run.text, options: { breakLine: i < item.runs.length - 1, ...(run.bullet ? { bullet: run.bullet } : {}), ...(item.href ? { hyperlink: { url: item.href } } : {}) } })),
           {
             ...pos,
             margin: 0,

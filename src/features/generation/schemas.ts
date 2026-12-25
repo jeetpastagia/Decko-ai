@@ -4,6 +4,7 @@ import { LayoutId, SlideContent } from "@/slide-engine/layouts";
 import { chartTypes, diagramTypes } from "@/slide-engine/schema";
 import { Attachments } from "@/features/attachments/schema";
 import { templateIds } from "@/features/templates/catalog";
+import { MAX_SOURCES, Research, ResearchSource } from "@/features/research/sources";
 
 export const MIN_SLIDES = 3;
 export const MAX_SLIDES = 20;
@@ -31,7 +32,9 @@ export const GenerationRequest = z.object({
   /** How much each slide says: "concise" = short phrases, "detailed" = full informative points. */
   detail: z.enum(detailLevels).default("detailed"),
   /** Template from the gallery (v3 Sprint 14): the AI follows its structure; the deck gets its motion and 3D world. */
-  templateId: z.enum(templateIds).optional()
+  templateId: z.enum(templateIds).optional(),
+  /** Search the web first and cite sources on the slides (v3 Sprint 16, ADR-037). */
+  research: z.boolean().default(false)
 });
 export type GenerationRequest = z.infer<typeof GenerationRequest>;
 
@@ -81,7 +84,16 @@ export const Outline = z.object({
    * written by the outline step and given to the slide writer, so slides can use
    * the files' details without sending the files twice.
    */
-  brief: z.string().trim().max(3000).optional()
+  brief: z.string().trim().max(3000).optional(),
+  /**
+   * Numbered sources the slides may cite (v3 Sprint 16, ADR-037): web pages from the
+   * research step, then the user's attached files.
+   */
+  sources: z.array(ResearchSource).max(MAX_SOURCES * 2).optional(),
+  /** What the web research found, with [n] markers pointing into `sources`. */
+  research: Research.optional(),
+  /** Research was asked for but the web search wasn't available; the deck uses the AI's own knowledge. */
+  researchUnavailable: z.boolean().optional()
 });
 export type Outline = z.infer<typeof Outline>;
 
@@ -126,7 +138,9 @@ export const AISlide = z.object({
     diagram: z.object({ type: z.enum(diagramTypes), items: z.array(z.object({ label: z.string(), detail: z.string().optional() })) }).optional(),
     table: z.array(z.array(z.string())).optional()
   }),
-  speakerNotes: z.string().optional()
+  speakerNotes: z.string().optional(),
+  /** Numbers of the sources (from "sources") this slide's facts come from. */
+  sources: z.array(z.number()).optional()
 });
 export const AISlides = z.object({ slides: z.array(AISlide) });
 export type AISlide = z.infer<typeof AISlide>;

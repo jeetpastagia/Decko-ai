@@ -125,7 +125,9 @@ export const TextElement = BaseElement.extend({
   type: z.literal("text"),
   content: z.string().max(5000),
   role: z.enum(["title", "subtitle", "body", "caption", "label"]).optional(),
-  style: TextStyle
+  style: TextStyle,
+  /** Link opened when the text is clicked while presenting or in exports (v3 Sprint 16, e.g. a source). */
+  href: z.url({ protocol: /^https?$/ }).max(2000).optional()
 });
 
 export const ShapeElement = BaseElement.extend({
@@ -276,7 +278,9 @@ export const SourceReference = z.object({
   url: z.url({ protocol: /^https?$/ }).max(2000).optional(),
   publisher: z.string().max(200).optional(),
   accessedAt: z.iso.datetime().optional(),
-  supportsElementIds: z.array(id).max(100).optional()
+  supportsElementIds: z.array(id).max(100).optional(),
+  /** Where it came from (v3 Sprint 16): a web page or the user's own file. */
+  kind: z.enum(["web", "document"]).optional()
 });
 
 export const Slide = z.object({

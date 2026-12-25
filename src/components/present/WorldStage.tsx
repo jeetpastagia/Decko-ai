@@ -297,7 +297,7 @@ export default function WorldStage({ deck, theme, index, step, tier, label, endC
         {ended ? (
           <div className="aspect-video" />
         ) : (
-          <ModelMode mode="live" interactive><SlideRenderer slide={deck.slides[shown.index]} theme={theme} label={label(shown.index)} build={{ step: shown.step, style, tier }} /></ModelMode>
+          <ModelMode mode="live" interactive><SlideRenderer links slide={deck.slides[shown.index]} theme={theme} label={label(shown.index)} build={{ step: shown.step, style, tier }} /></ModelMode>
         )}
       </div>
       {ended && !flying && (
