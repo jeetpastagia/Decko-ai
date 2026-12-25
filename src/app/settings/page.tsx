@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, CircleHelp, KeyRound, LogIn, LogOut, Monitor, Moon, Sparkles, Sun, UserPlus, UserRound } from "lucide-react";
+import { CircleHelp, KeyRound, LogIn, LogOut, Monitor, Moon, Sparkles, Sun, UserPlus, UserRound } from "lucide-react";
 import { AppShell } from "@/components/shell/AppShell";
 import { FEEDBACK_URL } from "@/components/shell/links";
 import { useAppearance, type Appearance } from "@/components/editor/appearance";
@@ -10,26 +10,6 @@ import { useUiMotion, type UiMotion } from "@/features/settings/ui-motion";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 
 const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "2.0";
-
-/** A tiny picture of the app in light or dark, for the appearance cards. */
-function Preview({ dark }: { dark: boolean }) {
-  const c = dark
-    ? { bg: "#000", side: "#111", line: "#2a2a2a", card: "#151515", text: "#3a3a3a" }
-    : { bg: "#f8f8fc", side: "#fff", line: "#e9e6f2", card: "#fff", text: "#dcd9e6" };
-  return (
-    <span aria-hidden className="flex h-[84px] overflow-hidden rounded-lg border" style={{ background: c.bg, borderColor: c.line }}>
-      <span className="flex w-[30%] flex-col gap-1.5 border-r p-2" style={{ background: c.side, borderColor: c.line }}>
-        <span className="h-2 w-[70%] rounded" style={{ background: "#7357ed" }} />
-        <span className="h-1.5 w-[80%] rounded" style={{ background: c.text }} />
-        <span className="h-1.5 w-[60%] rounded" style={{ background: c.text }} />
-      </span>
-      <span className="flex flex-1 flex-col gap-1.5 p-2">
-        <span className="h-2 w-[55%] rounded" style={{ background: c.text }} />
-        <span className="flex-1 rounded-md border" style={{ background: c.card, borderColor: c.line }} />
-      </span>
-    </span>
-  );
-}
 
 const appearanceOptions: { id: Appearance; label: string; hint: string; icon: typeof Sun }[] = [
   { id: "light", label: "Light", hint: "Bright and clean", icon: Sun },
@@ -72,25 +52,20 @@ export default function SettingsPage() {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           <Card id="appearance-h" title="Appearance" hint="Applies to every screen: home, create, the editor and your account.">
-            <div role="radiogroup" aria-labelledby="appearance-h" className="grid gap-3 sm:grid-cols-3">
-              {appearanceOptions.map(({ id, label, hint, icon: Icon }) => {
+            <div role="radiogroup" aria-labelledby="appearance-h" className="inline-grid w-full max-w-[360px] grid-cols-3 gap-1 rounded-xl bg-[var(--ed-subtle)] p-1">
+              {appearanceOptions.map(({ id, label, icon: Icon }) => {
                 const on = appearance === id;
                 return (
                   <button key={id} type="button" role="radio" aria-checked={on} onClick={() => setAppearance(id)}
-                    className={`choice relative rounded-xl border-2 bg-[var(--ed-surface)] p-2.5 text-left ${on ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)]"}`}>
-                    {id === "system" ? (
-                      <span aria-hidden className="grid grid-cols-2 gap-1"><Preview dark={false} /><Preview dark /></span>
-                    ) : <Preview dark={id === "dark"} />}
-                    <span className="mt-2.5 flex items-center gap-2">
-                      <Icon size={15} className={on ? "text-[var(--ed-accent)]" : "text-[var(--ed-muted)]"} aria-hidden />
-                      <span className="min-w-0 flex-1"><b className="block text-[13px] text-[var(--ed-ink)]">{label}</b><small className="block text-[11px] text-[var(--ed-muted)]">{hint}</small></span>
-                      {on && <span className="grid h-5 w-5 place-items-center rounded-full bg-[var(--ed-accent)] text-white"><Check size={12} aria-hidden /></span>}
-                    </span>
+                    className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors ${on ? "bg-[var(--ed-surface)] text-[var(--ed-ink)] shadow-sm ring-1 ring-[var(--ed-line)]" : "text-[var(--ed-muted)] hover:text-[var(--ed-ink)]"}`}>
+                    <Icon size={15} className={on ? "text-[var(--ed-accent)]" : ""} aria-hidden /> {label}
                   </button>
                 );
               })}
             </div>
-            {appearance === "system" && <p className="m-0 mt-3 text-[12px] text-[var(--ed-muted)]">Your device is using <b className="text-[var(--ed-ink2)]">{resolved}</b> mode right now.</p>}
+            <p className="m-0 mt-3 text-[12px] text-[var(--ed-muted)]">
+              {appearance === "system" ? <>Follows your device: <b className="text-[var(--ed-ink2)]">{resolved}</b> right now.</> : appearanceOptions.find((o) => o.id === appearance)?.hint}
+            </p>
           </Card>
 
           <Card id="motion-h" title="Interface animations" hint="Hover lifts, sliding arrows and button sweeps. Presenting keeps each deck's own motion.">
