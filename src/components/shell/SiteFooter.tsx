@@ -6,7 +6,7 @@ import { useAuth } from "@/features/auth/useAuth";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
 import { FEEDBACK_URL } from "./links";
 
-const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "2.0";
+const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "3.0";
 
 /** Public contact details the owner chose to show (2026-12-25). Nothing else personal goes here. */
 export const CREATOR = {

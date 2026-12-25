@@ -9,7 +9,7 @@ import { useAppearance, type Appearance } from "@/components/editor/appearance";
 import { useUiMotion, type UiMotion } from "@/features/settings/ui-motion";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 
-const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "2.0";
+const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "3.0";
 
 const appearanceOptions: { id: Appearance; label: string; hint: string; icon: typeof Sun }[] = [
   { id: "light", label: "Light", hint: "Bright and clean", icon: Sun },

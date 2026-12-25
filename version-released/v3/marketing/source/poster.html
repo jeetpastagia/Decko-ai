@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decko AI 3.0 "Complete": launch photo</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  Same light lavender Decko style as v1 and v2.
+  ?size=post → 1080×1350 Instagram feed post (4:5)
+  ?size=wide → 1200×627  LinkedIn feed post
+  Rendered at 2× by render-marketing.cjs. Pictures are real frames from the app (shots/).
+-->
+<style>
+  :root { --purple:#6246dc; --purple2:#8c72ff; --ink:#1d1a33; --muted:#6e6c80; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { font-family:"DM Sans",sans-serif; color:var(--ink); }
+  .canvas { position:relative; overflow:hidden; background:
+      radial-gradient(900px 640px at 100% -10%, #e4dcff 0%, transparent 60%),
+      radial-gradient(760px 540px at -10% 110%, #ece6ff 0%, transparent 60%),
+      linear-gradient(180deg,#fbfaff,#f3f0fd); }
+  .brand { display:flex; align-items:center; gap:14px; font:800 34px Manrope,sans-serif; letter-spacing:-1.6px; }
+  .brand small { font-size:17px; color:var(--purple); letter-spacing:0; margin-left:2px; }
+  .logo { width:52px; height:52px; filter:drop-shadow(0 10px 18px #6246dc40); }
+  .pill { display:inline-flex; align-items:center; gap:10px; padding:9px 16px; border-radius:999px; background:#fff; border:1.5px solid #e2dafd; color:var(--purple); font:700 15px "DM Sans"; letter-spacing:.4px; box-shadow:0 4px 14px #6246dc14; white-space:nowrap; }
+  .pill i { width:9px; height:9px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 5px #22c55e22; }
+  h1 { font:800 64px/1.02 Manrope,sans-serif; letter-spacing:-2.8px; margin:0; }
+  h1 span { background:linear-gradient(90deg,#6246dc,#9a7bff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { font-size:19px; line-height:1.5; color:var(--muted); margin:0; }
+  .sub b { color:var(--ink); font-weight:700; }
+  .shot { position:absolute; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 30px 70px #1b173c33, 0 0 0 1px #1b173c14; }
+  .shot .bar { height:26px; background:#f3f1f9; display:flex; align-items:center; gap:7px; padding:0 12px; border-bottom:1px solid #e9e6f2; }
+  .shot .bar b { width:9px; height:9px; border-radius:50%; background:#e2dfec; }
+  .shot .bar span { margin-left:10px; font-size:11px; color:#9b99aa; background:#fff; border-radius:5px; padding:2px 10px; }
+  .shot img { display:block; width:100%; }
+  .chip { position:absolute; display:flex; align-items:center; gap:9px; background:#fff; border-radius:12px; padding:11px 16px; font:700 16px Manrope; box-shadow:0 14px 34px #1b173c22; white-space:nowrap; z-index:5; }
+  .chip em { font-style:normal; width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:#f0ebff; color:var(--purple); font-size:15px; }
+  .cta { display:inline-flex; align-items:center; gap:10px; background:linear-gradient(135deg,#7a5cf0,#5a3fd6); color:#fff; border-radius:13px; padding:14px 22px; font:800 19px Manrope; box-shadow:0 12px 28px #6246dc55; white-space:nowrap; }
+  .url { font:700 19px Manrope; color:var(--purple); white-space:nowrap; }
+  .shot.s3 { background:#000; }
+  .tag { position:absolute; z-index:4; left:12px; top:12px; padding:5px 10px; border-radius:8px; background:#ffffffe6; color:var(--purple); font:800 12px Manrope; letter-spacing:.6px; }
+
+  /* 1200 × 627 LinkedIn */
+  .wide { width:1200px; height:627px; padding:46px 56px; }
+  .wide .left { position:relative; z-index:2; width:540px; }
+  .wide .pill { margin-top:28px; }
+  .wide h1 { font-size:60px; margin-top:18px; }
+  .wide .sub { margin-top:16px; max-width:500px; }
+  .wide .actions { margin-top:26px; display:flex; align-items:center; gap:22px; }
+  .wide .s1 { left:612px; top:40px; width:560px; transform:rotate(1.5deg); }
+  .wide .s2 { left:600px; top:318px; width:330px; transform:rotate(-3deg); z-index:2; }
+  .wide .s3 { left:872px; top:300px; width:300px; transform:rotate(3deg); z-index:3; }
+  .wide .c1 { left:590px; top:256px; } .wide .c2 { left:925px; top:548px; } .wide .c3 { left:630px; top:548px; }
+
+  /* 1080 × 1350 Instagram */
+  .post { width:1080px; height:1350px; padding:70px 72px; }
+  .post .top { position:relative; z-index:2; }
+  .post .row { display:flex; align-items:center; justify-content:space-between; }
+  .post h1 { font-size:88px; letter-spacing:-4px; margin-top:44px; }
+  .post .sub { font-size:25px; margin-top:22px; max-width:820px; }
+  .post .s1 { left:72px; top:520px; width:610px; transform:rotate(-2deg); }
+  .post .s2 { left:590px; top:500px; width:420px; transform:rotate(3deg); z-index:2; }
+  .post .s3 { left:400px; top:810px; width:610px; transform:rotate(-1.5deg); z-index:3; }
+  .post .c1 { left:56px; top:880px; font-size:21px; padding:14px 20px; } .post .c1 em { width:34px; height:34px; font-size:18px; }
+  .post .c2 { left:660px; top:1120px; font-size:21px; padding:14px 20px; } .post .c2 em { width:34px; height:34px; font-size:18px; }
+  .post .c3 { left:56px; top:975px; font-size:21px; padding:14px 20px; } .post .c3 em { width:34px; height:34px; font-size:18px; }
+  .post .bottom { position:absolute; left:72px; right:72px; bottom:64px; display:flex; align-items:center; justify-content:space-between; z-index:6; }
+  .post .cta { font-size:26px; padding:20px 30px; border-radius:16px; }
+  .post .url { font-size:27px; }
+  .post .tag { font-size:14px; }
+</style>
+</head>
+<body>
+<script>
+  const size = new URLSearchParams(location.search).get("size") || "post";
+  // The Decko AI logo mark (monogram "d" with a spark), as in src/components/brand/DeckoLogo.tsx.
+  const logo = `<svg class="logo" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c72ff"/><stop offset="1" stop-color="#5a3fd6"/></linearGradient></defs>
+    <rect width="64" height="64" rx="16" fill="url(#lg)"/><circle cx="28" cy="38" r="10.5" fill="none" stroke="#fff" stroke-width="7"/>
+    <rect x="35" y="13" width="7" height="36" rx="3.5" fill="#fff"/><path d="M20 11C21.08 15.92 21.08 15.92 26 17C21.08 18.08 21.08 18.08 20 23C18.92 18.08 18.92 18.08 14 17C18.92 15.92 18.92 15.92 20 11Z" fill="#fff"/></svg>`;
+  const brand = `<div class="brand">${logo}<span>decko<small> AI</small></span></div>`;
+  const pill = `<div class="pill"><i></i>VERSION 3.0 IS LIVE</div>`;
+  const headline = `<h1>From idea to a<br><span>finished deck.</span></h1>`;
+  const sub = `<p class="sub">An <b>AI Copilot</b> that edits with you, <b>charts and diagrams</b>, <b>research with sources</b>, <b>PowerPoint redesign</b> and a whole new look, now with <b>dark mode</b>.</p>`;
+  const s1 = `<div class="shot s1"><div class="bar"><b></b><b></b><b></b><span>decko-ai.vercel.app/editor</span></div><span class="tag" style="top:38px">AI COPILOT</span><img src="shots/editor-copilot.jpg" alt=""></div>`;
+  const s2 = `<div class="shot s2"><span class="tag">PRESENTER VIEW</span><img src="shots/presenter.jpg" alt=""></div>`;
+  const s3 = `<div class="shot s3"><span class="tag">NEW DARK MODE</span><img src="shots/home-dark.jpg" alt=""></div>`;
+  const chips = `<div class="chip c1"><em>▥</em>Charts &amp; diagrams</div><div class="chip c2"><em>⇪</em>PowerPoint redesign</div><div class="chip c3"><em>❝</em>Research with sources</div>`;
+  const actions = `<div class="cta">Try it free →</div><div class="url">decko-ai.vercel.app</div>`;
+  document.body.innerHTML = size === "wide"
+    ? `<div class="canvas wide"><div class="left">${brand}${pill}${headline}${sub}<div class="actions">${actions}</div></div>${s1}${s2}${s3}${chips}</div>`
+    : `<div class="canvas post">
+         <div class="top"><div class="row">${brand}${pill}</div>${headline}${sub}</div>
+         ${s1}${s2}${s3}${chips}
+         <div class="bottom">${actions}</div>
+       </div>`;
+</script>
+</body>
+</html>

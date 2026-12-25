@@ -457,7 +457,7 @@ test("first visit: sample decks play with their 3D world, no dead menu items, re
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "See what Decko makes" })).toBeVisible();
   await expect(page.getByText("Soon", { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/Version 2\.0/)).toBeVisible();
+  await expect(page.getByText(/Version 3\.0/)).toBeVisible();
   await page.getByRole("tab", { name: /Pitch deck/ }).click();
   await expect(page.getByRole("heading", { name: /Brightleaf/ })).toBeVisible();
   await page.getByRole("link", { name: /Play with motion/ }).click();

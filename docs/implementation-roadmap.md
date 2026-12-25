@@ -405,6 +405,10 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Present:** cleaner control bar that stays above the slide, plus a progress line.
 - The v3 redesign is complete. Next: v3 release image and video (Instagram, LinkedIn) in `version-released/v3`, then v4 (AI quality).
 
+### v3.0 "Complete" released (2026-12-25, branch `chore/v3-release`)
+- Version 3.0.0 (footer and Settings show "Version 3.0"). Release folder `version-released/v3`: release notes, Instagram post and Reel, LinkedIn post, captions, and the sources that make them (real app screens and footage of Decko's own sample deck).
+- After merging: tag `v3.0`. Next: v4, making the AI's content clearly better (fewer blocked prompts, stronger writing, code slides).
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).
