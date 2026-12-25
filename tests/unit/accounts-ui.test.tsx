@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDemoDeck } from "@/slide-engine/fixtures/demo-deck";
 import { createFakeDb, fakeClient, type FakeDb } from "../helpers/fake-supabase";
@@ -181,8 +181,11 @@ describe("Library", () => {
     render(<Library localDeck={null} />);
     expect(await screen.findByText("Solar for schools")).toBeInTheDocument();
     expect(screen.getByText(/7 slides · edited/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Present Solar for schools" })).toHaveAttribute("href", `/present?id=${A}`);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Solar for schools" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Solar for schools" }));
+    const menu = screen.getByRole("menu", { name: "Solar for schools" });
+    expect(within(menu).getByRole("menuitem", { name: "Present" })).toHaveAttribute("href", `/present?id=${A}`);
+    expect(within(menu).getByRole("menuitem", { name: "Open in editor" })).toHaveAttribute("href", `/editor?id=${A}`);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Solar for schools")).not.toBeInTheDocument());
     expect(fetchSpy).toHaveBeenCalledWith(`/api/presentations/${A}`, expect.objectContaining({ method: "DELETE" }));
   });
@@ -191,6 +194,51 @@ describe("Library", () => {
     mockFetch(() => ({ status: 200, body: { presentations: [] } }));
     render(<Library localDeck={createDemoDeck()} />);
     expect(await screen.findByRole("button", { name: "Save to my account" })).toBeInTheDocument();
+  });
+
+  it("My presentations: search, sort, favourites, list view and duplicate", async () => {
+    localStorage.clear();
+    const deck = createDemoDeck();
+    const day = (n: number) => new Date(Date.parse("2026-12-20T12:00:00Z") - n * 86_400_000).toISOString();
+    const B = "22222222-2222-4222-8222-222222222222";
+    const C = "33333333-3333-4333-8333-333333333333";
+    const list = [
+      { id: A, title: "Solar for schools", themeId: deck.themeId, slideCount: 7, updatedAt: day(2), cover: deck.slides[0] },
+      { id: B, title: "Bees and honey", themeId: deck.themeId, slideCount: 12, updatedAt: day(1), cover: deck.slides[0] },
+      { id: C, title: "Annual report", themeId: deck.themeId, slideCount: 5, updatedAt: day(3), cover: deck.slides[0] }
+    ];
+    const fetchSpy = mockFetch((u, init) =>
+      init?.method === "POST" ? { status: 201, body: { id: "44444444-4444-4444-8444-444444444444", revision: 1 } }
+        : u.endsWith(`/api/presentations/${B}`) ? { status: 200, body: { document: { ...deck, title: "Bees and honey" }, revision: 3, updatedAt: day(1) } }
+          : { status: 200, body: { presentations: list } });
+    render(<Library full localDeck={null} />);
+    const titles = async () => (await screen.findAllByRole("link", { name: /^Open / })).map((a) => a.getAttribute("aria-label"));
+    expect(await titles()).toEqual(["Open Bees and honey", "Open Solar for schools", "Open Annual report"]);
+
+    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "name" } });
+    expect(await titles()).toEqual(["Open Annual report", "Open Bees and honey", "Open Solar for schools"]);
+    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "slides" } });
+    expect(await titles()).toEqual(["Open Bees and honey", "Open Solar for schools", "Open Annual report"]);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search presentations" }), { target: { value: "sol" } });
+    expect(await titles()).toEqual(["Open Solar for schools"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search presentations" }), { target: { value: "" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Favourite Annual report" }));
+    expect(screen.getByRole("button", { name: "Favourite Annual report" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /^Favourites/ }));
+    expect(await titles()).toEqual(["Open Annual report"]);
+    fireEvent.click(screen.getByRole("button", { name: /^All presentations/ }));
+
+    fireEvent.click(screen.getByRole("radio", { name: "List view" }));
+    expect(localStorage.getItem("decko:library-view:v1")).toBe("list");
+    expect(screen.getByRole("list", { name: "Presentations" })).toHaveClass("lib-list");
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Bees and honey" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith("/api/presentations", expect.objectContaining({ method: "POST" })));
+    const post = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST")!;
+    expect(JSON.parse((post[1] as RequestInit).body as string).document.title).toBe("Copy of Bees and honey");
   });
 
   it("formats relative times", () => {

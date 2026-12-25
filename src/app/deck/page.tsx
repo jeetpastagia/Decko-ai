@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, PencilLine, Plus } from "lucide-react";
+import { AppShell } from "@/components/shell/AppShell";
 import { DeckPreview } from "@/components/slides/DeckPreview";
 import { saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
 
@@ -15,10 +16,10 @@ export default function DeckPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--ed-app)]">
-      <div className="mx-auto max-w-[1080px] px-5 py-8">
+    <AppShell active="library" crumb="Latest deck">
+      <div>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ed-muted)] no-underline hover:text-[var(--ed-accent)]"><ArrowLeft size={14} /> Home</Link>
+          <Link href="/presentations" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ed-muted)] no-underline hover:text-[var(--ed-accent)]"><ArrowLeft size={14} /> My presentations</Link>
           <div className="flex gap-2">
             {deck && <Link href="/editor" className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ed-accent)] no-underline"><PencilLine size={14} /> Edit deck</Link>}
             <Link href="/create" className="generate-button whitespace-nowrap no-underline"><Plus size={15} /> New<span className="max-[420px]:hidden">&nbsp;presentation</span></Link>
@@ -39,6 +40,6 @@ export default function DeckPage() {
           </>
         )}
       </div>
-    </main>
+    </AppShell>
   );
 }

@@ -18,7 +18,7 @@ function FlatStage({ deck, theme, index, step, tier, label, endContent }: WorldS
 const WorldStage = lazy(() => import("./WorldStage").catch(() => ({ default: FlatStage })));
 
 const IDLE_MS = 2500;
-const controlBtn = "grid h-9 w-9 place-items-center rounded-full border-0 bg-white/10 text-white hover:bg-white/25";
+const controlBtn = "grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent text-white/85 transition-colors hover:bg-white/15 hover:text-white";
 
 /** Opens the speaker's window (notes, next slide, timer). */
 export function openSpeakerView(cloudId?: string) {
@@ -131,6 +131,10 @@ export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck:
         )}
       </div>
 
+      <div aria-hidden className={`fixed inset-x-0 bottom-0 z-20 h-[3px] bg-white/10 transition-opacity ${idle || state.black ? "opacity-0" : "opacity-100"}`}>
+        <div className="h-full bg-[#8b6cff] transition-[width] duration-300" style={{ width: `${(Math.min(state.index + 1, total) / total) * 100}%` }} />
+      </div>
+
       {state.black && <div aria-label="Screen paused (press B to resume)" role="status" className="fixed inset-0 bg-black" />}
 
       <p role="status" aria-live="polite" className="sr-only">{ended ? "End of presentation" : `Slide ${state.index + 1} of ${total}`}</p>
@@ -148,7 +152,7 @@ export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck:
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`fixed bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/70 px-3 py-2 text-white transition-opacity ${idle ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-[#111111d9] px-2 py-1.5 text-white shadow-[0_18px_40px_-12px_#000] backdrop-blur-md transition-opacity ${idle ? "pointer-events-none opacity-0" : "opacity-100"}`}
         role="toolbar"
         aria-label="Presentation controls"
       >
@@ -158,7 +162,7 @@ export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck:
           {builds > 0 && <span className="ml-1.5 text-white/55" aria-label={`Build ${state.step} of ${builds}`}>· {state.step}/{builds}</span>}
         </span>
         <button type="button" className={controlBtn} aria-label="Next slide" onClick={() => dispatch({ type: "next" })}><ChevronRight size={18} /></button>
-        <span className="mx-1 h-5 w-px bg-white/25" />
+        <span className="mx-1 h-5 w-px bg-white/15" />
         {speakerView && <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(cloudId)}><NotebookText size={16} /></button>}
         <button type="button" className={controlBtn} aria-label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
         <button type="button" className={controlBtn} aria-label="Exit presentation (Esc)" onClick={exit}><X size={16} /></button>

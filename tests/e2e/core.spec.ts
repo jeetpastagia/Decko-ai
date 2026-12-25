@@ -718,3 +718,25 @@ test("dark theme: pick it from the profile menu, it stays on every page and afte
   expect(await theme()).toBe("light");
   expect(errors).toEqual([]);
 });
+
+test("My presentations: open from the menu, the browser deck is there; presenter view has notes, next slide and timer", async ({ page, context }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "My presentations" }).click();
+  await expect(page).toHaveURL(/\/presentations$/);
+  await expect(page.getByRole("heading", { level: 1, name: "My presentations" })).toBeVisible();
+  const list = page.getByRole("list", { name: "Presentations" });
+  await expect(list.getByRole("link", { name: /^Present / })).toHaveAttribute("href", "/present");
+
+  const speaker = await context.newPage();
+  await speaker.goto("/present/notes");
+  await expect(speaker.getByRole("heading", { name: "Presenter view" })).toBeVisible();
+  await expect(speaker.getByText("Next slide", { exact: true })).toBeVisible();
+  await expect(speaker.getByLabel("Speaker notes", { exact: true })).toBeVisible();
+  await expect(speaker.getByRole("timer")).toBeVisible();
+  await expect(speaker.getByText(/^1 of \d+$/)).toBeVisible();
+  await speaker.getByRole("button", { name: /^Next/ }).click();
+  await expect(speaker.getByText(/^2 of \d+$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
