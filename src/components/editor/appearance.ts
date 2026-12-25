@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { APPEARANCE_KEY } from "@/features/settings/boot";
 
 /**
- * Editor appearance (v3 Sprint 12, owner review page 4): Light / Dark / System
- * changes the workspace only. Slides keep their own theme colours.
+ * Appearance: Light / Dark / System. Started in the editor (v3 Sprint 12) and covers
+ * the whole site since the v3 redesign (ADR-039): <html data-ed-theme="dark"> switches
+ * every --ed-* colour. Slides always keep their own theme colours.
  */
 export type Appearance = "light" | "dark" | "system";
-export const APPEARANCE_KEY = "decko:appearance:v1";
+
+export { APPEARANCE_KEY };
 const EVENT = "decko-appearance";
 
 function read(): Appearance {
@@ -45,7 +48,6 @@ export function useAppearance(): { appearance: Appearance; resolved: "light" | "
     const root = document.documentElement;
     if (resolved === "dark") root.dataset.edTheme = "dark";
     else delete root.dataset.edTheme;
-    return () => { delete root.dataset.edTheme; };
   }, [resolved]);
 
   const setAppearance = useCallback((a: Appearance) => {
@@ -55,3 +57,4 @@ export function useAppearance(): { appearance: Appearance; resolved: "light" | "
 
   return { appearance, resolved, setAppearance };
 }
+

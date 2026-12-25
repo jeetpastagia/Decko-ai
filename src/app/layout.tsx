@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Caveat, DM_Sans, Inter, JetBrains_Mono, Lora, Manrope, Merriweather, Montserrat, Playfair_Display, Poppins, Source_Serif_4, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { ThemeSync } from "@/components/shell/ThemeSync";
+import { SETTINGS_BOOT_SCRIPT } from "@/features/settings/boot";
 
 // Self-hosted at build time by next/font (no runtime request to Google).
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
@@ -27,8 +29,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={fontVariables}>
-      <body>{children}</body>
+    // The boot script may set data-ed-theme before React loads, hence suppressHydrationWarning.
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} /></head>
+      <body><ThemeSync />{children}</body>
     </html>
   );
 }

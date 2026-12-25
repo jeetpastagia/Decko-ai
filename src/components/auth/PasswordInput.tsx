@@ -21,12 +21,12 @@ export function PasswordInput({ label, hint, ...input }: Props) {
           aria-label={shown ? "Hide password" : "Show password"}
           aria-pressed={shown}
           aria-controls={id}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg border-0 bg-transparent p-0 text-[#8a88a0] hover:text-[#6246dc] focus-visible:text-[#6246dc] focus-visible:outline-2 focus-visible:outline-[#8c72ff]"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg border-0 bg-transparent p-0 text-[var(--ed-faint)] hover:text-[var(--ed-accent)] focus-visible:text-[var(--ed-accent)] focus-visible:outline-2 focus-visible:outline-[var(--ed-focus)]"
         >
           {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
         </button>
       </div>
-      {hint && <span className="mt-1 block text-[11px] text-[#8a88a0]">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] text-[var(--ed-faint)]">{hint}</span>}
     </div>
   );
 }

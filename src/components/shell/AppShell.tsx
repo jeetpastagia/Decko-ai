@@ -3,14 +3,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CircleHelp, Clock3, FilePlus2, FileUp, LayoutDashboard, LayoutTemplate, LogIn, Menu, Palette, Plus, Settings2, X } from "lucide-react";
+import { CircleHelp, Clock3, FilePlus2, FileUp, LayoutDashboard, LayoutTemplate, LogIn, Menu, Palette, Plus, Settings2, UserRound, X } from "lucide-react";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
 
-/** Help & feedback: public issue tracker (no email address is published). */
-export const FEEDBACK_URL = "https://github.com/jeetpastagia/Decko-ai/issues/new/choose";
+import { FEEDBACK_URL } from "./links";
+import { ProfileMenu } from "./ProfileMenu";
 
-type Page = "home" | "templates" | "brand" | "redesign" | "create" | "account";
+export { FEEDBACK_URL };
+
+type Page = "home" | "templates" | "brand" | "redesign" | "create" | "account" | "settings";
 
 /**
  * The app's frame: the left menu (a drawer on phones) and the top bar.
@@ -51,7 +53,8 @@ export function AppShell({ active, crumb, actions, search, children }: { active:
           {item("templates", "/templates", <LayoutTemplate size={17} />, "Templates")}
           {item("redesign", "/redesign", <FileUp size={17} />, "Redesign a PowerPoint")}
           {item("brand", "/brand", <Palette size={17} />, "Brand kit")}
-          {auth.status === "signed-in" && item("account", "/account", <Settings2 size={17} />, "Account & usage")}
+          {auth.status === "signed-in" && item("account", "/account", <UserRound size={17} />, "Account & usage")}
+          {item("settings", "/settings", <Settings2 size={17} />, "Settings")}
         </nav>
         <div className="sidebar-bottom">
           <a className="nav-item no-underline" href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer"><CircleHelp size={17} />Help &amp; feedback</a>
@@ -81,13 +84,10 @@ export function AppShell({ active, crumb, actions, search, children }: { active:
           {search ? <><span className="sr-only">{crumb}</span><div className="search-slot">{search}</div></> : <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>{crumb}</b></div>}
           <div className="top-actions">
             {actions}
-            {auth.status === "signed-out" ? (
-              <Link href="/login" className="generate-button topbar-signin no-underline" style={{ padding: "7px 14px" }}><LogIn size={15} /> Sign in</Link>
-            ) : (
-              auth.status === "signed-in"
-                ? <Link href="/account" className="top-avatar no-underline" aria-label="Your account" title="Your account">{initial}</Link>
-                : <div className="top-avatar" aria-hidden>{initial}</div>
+            {auth.status === "signed-out" && (
+              <Link href="/login" className="generate-button topbar-signin no-underline" style={{ padding: "7px 14px", width: "auto" }}><LogIn size={15} /> Sign in</Link>
             )}
+            <ProfileMenu />
           </div>
         </header>
         <div className="page-content">{children}</div>

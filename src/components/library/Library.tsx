@@ -24,7 +24,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
 
 function Thumbnail({ summary }: { summary: CloudSummary }) {
   const parsed = Slide.safeParse(summary.cover);
-  if (!parsed.success) return <div className="aspect-video bg-[#ece9f5]" />;
+  if (!parsed.success) return <div className="aspect-video bg-[var(--ed-subtle)]" />;
   return <div className="pointer-events-none" aria-hidden><SlideRenderer slide={parsed.data} theme={getTheme(summary.themeId)} /></div>;
 }
 
@@ -83,19 +83,19 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
       </div>
 
       {localDeck && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[#cfc6f5] bg-[#faf9ff] px-4 py-3 text-[12px] text-[#3b3950]">
-          <CloudUpload size={16} className="text-[#6246dc]" />
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-4 py-3 text-[12px] text-[var(--ed-ink2)]">
+          <CloudUpload size={16} className="text-[var(--ed-accent)]" />
           <span className="min-w-0 flex-1">&quot;{localDeck.title}&quot; is only saved in this browser.</span>
-          <button type="button" disabled={importing} onClick={() => void importLocal()} className="rounded-md border-0 bg-[#6246dc] px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-60">
+          <button type="button" disabled={importing} onClick={() => void importLocal()} className="rounded-md border-0 bg-[var(--ed-accent)] px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-60">
             {importing ? "Saving…" : "Save to my account"}
           </button>
         </div>
       )}
 
-      {error && <p role="alert" className="mb-3 rounded-lg bg-[#fff5f7] px-3 py-2 text-[12px] text-[#8a1f35]">{error} <button type="button" onClick={load} className="ml-1 border-0 bg-transparent p-0 font-semibold underline">Retry</button></p>}
+      {error && <p role="alert" className="mb-3 rounded-lg bg-[var(--ed-bad-bg)] px-3 py-2 text-[12px] text-[var(--ed-bad-ink)]">{error} <button type="button" onClick={load} className="ml-1 border-0 bg-transparent p-0 font-semibold underline">Retry</button></p>}
 
       {items === null ? (
-        <p role="status" className="flex items-center gap-2 text-[12px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Loading your presentations…</p>
+        <p role="status" className="flex items-center gap-2 text-[12px] text-[var(--ed-muted)]"><Loader2 size={14} className="animate-spin" /> Loading your presentations…</p>
       ) : items.length === 0 && !error ? (
         <Link href="/create" className="new-project-card lift no-underline">
           <span className="new-project-icon"><Plus size={18} /></span>
@@ -105,18 +105,18 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-4" aria-label="Presentations">
           {items.map((item) => (
-            <li key={item.id} className="lift group overflow-hidden rounded-xl border border-[#e9e6f2] bg-white">
+            <li key={item.id} className="lift group overflow-hidden rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)]">
               <Link href={`/editor?id=${item.id}`} className="block no-underline" aria-label={`Open ${item.title}`}>
-                <div className="zoom-media border-b border-[#f0eef6]"><Thumbnail summary={item} /></div>
+                <div className="zoom-media border-b border-[var(--ed-line-soft)]"><Thumbnail summary={item} /></div>
               </Link>
               <div className="flex items-center gap-2 px-3.5 py-2.5">
                 <Link href={`/editor?id=${item.id}`} className="min-w-0 flex-1 no-underline">
-                  <b className="block truncate text-[12px] text-[#25233a]">{item.title}</b>
-                  <small className="block text-[10px] text-[#9b99aa]">{item.slideCount} slides · edited {timeAgo(item.updatedAt)}</small>
+                  <b className="block truncate text-[12px] text-[var(--ed-ink)]">{item.title}</b>
+                  <small className="block text-[10px] text-[var(--ed-faint)]">{item.slideCount} slides · edited {timeAgo(item.updatedAt)}</small>
                 </Link>
-                <a href={`/present?id=${item.id}`} aria-label={`Present ${item.title}`} title="Present" className="grid h-7 w-7 place-items-center rounded-md text-[#6e6c80] hover:bg-[#f4f1ff] hover:text-[#6246dc]"><Play size={14} /></a>
+                <a href={`/present?id=${item.id}`} aria-label={`Present ${item.title}`} title="Present" className="grid h-7 w-7 place-items-center rounded-md text-[var(--ed-muted)] hover:bg-[var(--ed-accent-soft)] hover:text-[var(--ed-accent)]"><Play size={14} /></a>
                 <button type="button" aria-label={`Delete ${item.title}`} title="Delete" disabled={busyId === item.id} onClick={() => void remove(item)}
-                  className="grid h-7 w-7 place-items-center rounded-md border-0 bg-transparent text-[#6e6c80] hover:bg-[#fff5f7] hover:text-[#c0263e] disabled:opacity-40">
+                  className="grid h-7 w-7 place-items-center rounded-md border-0 bg-transparent text-[var(--ed-muted)] hover:bg-[var(--ed-bad-bg)] hover:text-[var(--ed-bad)] disabled:opacity-40">
                   {busyId === item.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 </button>
               </div>

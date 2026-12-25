@@ -30,13 +30,13 @@ export function DeckPreview({ deck, badge, onThemeChange }: DeckPreviewProps) {
   const go = (delta: number) => setActive((i) => Math.min(total - 1, Math.max(0, i + delta)));
 
   return (
-    <section aria-labelledby="deck-preview-heading" className="rounded-2xl border border-[#e9e6f2] bg-white p-5 shadow-sm">
+    <section aria-labelledby="deck-preview-heading" className="rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-surface)] p-5 shadow-sm">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="deck-preview-heading" className="m-0 font-[family-name:var(--font-manrope)] text-[15px] font-bold tracking-tight">
-            {deck.title}{badge && <span className="ml-2 rounded bg-[#f0eff5] px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-wider text-[#6e6c80]">{badge}</span>}
+            {deck.title}{badge && <span className="ml-2 rounded bg-[var(--ed-subtle)] px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-wider text-[var(--ed-muted)]">{badge}</span>}
           </h2>
-          <p className="m-0 mt-1 text-[11px] text-[#6e6c80]">{total} slides · switch themes any time.</p>
+          <p className="m-0 mt-1 text-[11px] text-[var(--ed-muted)]">{total} slides · switch themes any time.</p>
         </div>
         <fieldset className="flex flex-wrap gap-1.5 border-0 p-0" aria-label="Theme">
           {themes.map((t) => (
@@ -47,7 +47,7 @@ export function DeckPreview({ deck, badge, onThemeChange }: DeckPreviewProps) {
               aria-label={`${t.name} theme`}
               aria-pressed={t.id === themeId}
               onClick={() => setThemeId(t.id)}
-              className={`h-7 w-7 rounded-full border-2 p-0 ${t.id === themeId ? "border-[#6246dc]" : "border-transparent"}`}
+              className={`h-7 w-7 rounded-full border-2 p-0 ${t.id === themeId ? "border-[var(--ed-accent)]" : "border-transparent"}`}
               style={{ background: `linear-gradient(135deg, ${t.colors.background} 50%, ${t.colors.accent} 50%)`, boxShadow: "inset 0 0 0 1px #0002" }}
             />
           ))}
@@ -63,7 +63,7 @@ export function DeckPreview({ deck, badge, onThemeChange }: DeckPreviewProps) {
                 onClick={() => setActive(i)}
                 aria-current={i === active ? "true" : undefined}
                 aria-label={`Show slide ${i + 1}`}
-                className={`block w-[120px] rounded-md border-2 bg-transparent p-0 md:w-full ${i === active ? "border-[#6246dc]" : "border-transparent hover:border-[#d8ceff]"}`}
+                className={`block w-[120px] rounded-md border-2 bg-transparent p-0 md:w-full ${i === active ? "border-[var(--ed-accent)]" : "border-transparent hover:border-[var(--ed-accent-line)]"}`}
               >
                 <div className="pointer-events-none overflow-hidden rounded" aria-hidden>
                   <SlideRenderer slide={s} theme={theme} label={`Slide ${i + 1} thumbnail`} />
@@ -77,16 +77,16 @@ export function DeckPreview({ deck, badge, onThemeChange }: DeckPreviewProps) {
           <div className="overflow-hidden rounded-lg shadow-[0_8px_30px_#1b173c26]">
             <SlideRenderer slide={slide} theme={theme} label={`Slide ${active + 1} of ${total}`} />
           </div>
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[#6e6c80]">
+          <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--ed-muted)]">
             <span>{theme.name} · {slide.layoutId}</span>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => go(-1)} disabled={active === 0} aria-label="Previous slide" className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white disabled:opacity-40"><ChevronLeft size={15} /></button>
+              <button type="button" onClick={() => go(-1)} disabled={active === 0} aria-label="Previous slide" className="grid h-7 w-7 place-items-center rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] disabled:opacity-40"><ChevronLeft size={15} /></button>
               <span aria-live="polite">{active + 1} / {total}</span>
-              <button type="button" onClick={() => go(1)} disabled={active === total - 1} aria-label="Next slide" className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white disabled:opacity-40"><ChevronRight size={15} /></button>
+              <button type="button" onClick={() => go(1)} disabled={active === total - 1} aria-label="Next slide" className="grid h-7 w-7 place-items-center rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] disabled:opacity-40"><ChevronRight size={15} /></button>
             </div>
           </div>
           {slide.speakerNotes && (
-            <p className="mt-2 rounded-md bg-[#faf9fe] p-2.5 text-[11px] text-[#55536a]"><b>Speaker notes:</b> {slide.speakerNotes}</p>
+            <p className="mt-2 rounded-md bg-[var(--ed-subtle)] p-2.5 text-[11px] text-[var(--ed-ink2)]"><b>Speaker notes:</b> {slide.speakerNotes}</p>
           )}
         </div>
       </div>
