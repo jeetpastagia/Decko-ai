@@ -27,7 +27,7 @@ const product: [string, string][] = [
 
 const workspace: [string, string][] = [
   ["Home", "/"],
-  ["Latest deck", "/deck"],
+  ["My presentations", "/presentations"],
   ["Settings", "/settings"]
 ];
 

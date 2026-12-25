@@ -327,6 +327,14 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Account:** now inside the app menu, with profile, AI use today and delete account panels.
 **Consequences:** UI only, no data or API changes. The choice is per browser (localStorage), not per account. Library, Present and the presenter view follow in part 3.
 
+## ADR-040 — v3 screen redesign, part 3: My presentations, presenter view, present controls (2026-12-25)
+**Context:** the last screens of the v3 redesign: the library (UI PDF p5) and the presenter view (p10). Layout only; Decko keeps its name, logo, colours and motion; no mock content; nothing that isn't built.
+**Decision:**
+- **My presentations (`/presentations`)** in the side menu, profile menu and footer for everyone. Signed in: search by title, All / Favourites, sort (recently edited, oldest, name, most slides), grid or list, and a "⋯" menu per deck (open in editor, present, duplicate, delete). Duplicate loads the deck and saves a copy titled "Copy of …". Favourites and the grid/list choice are kept in this browser (`decko:favourites:v1`, `decko:library-view:v1`), not in the account — no database change. Without an account the page shows the deck saved in this browser and invites sign-in. The PDF's folders are not built, so they are not shown. Home now shows the 4 most recent decks with "View all".
+- **Presenter view (the speaker window, `/present/notes`):** always dark, neutral black: a top bar with back, "Presenter view", deck title and clock, a progress line, the current slide large with a clickable strip of all slides under it, the next slide (or next build) and resizable speaker notes on the right, and a bottom bar with the timer (pause/reset), Previous · "N of M" · Next, Black screen, Full screen and Exit (closes the pop-up, or goes back to the editor). The PDF's app menu is not shown inside the speaker window.
+- **Present (audience):** the control bar is a neutral glass pill above the slide (it could sit under the slide before) and a thin progress line runs along the bottom; both hide with the cursor.
+**Consequences:** UI only, no API or data changes. This completes the v3 redesign; next are the v3 release posts.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

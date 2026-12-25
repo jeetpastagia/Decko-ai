@@ -399,6 +399,12 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Site footer** under every app screen: Product and Workspace links, Help & feedback, and the maker's contact details (name, LinkedIn, Instagram, email — the ones the owner chose). Replaces the one-line footer on Home.
 - Phones: the sample-deck tabs fade at the right edge to show they scroll.
 
+### v3 redesign (part 3) — My presentations, presenter view, present controls (2026-12-25, branch `feat/v3-redesign-library-present`, ADR-040)
+- **My presentations** page: search, favourites, sort, grid/list, and open / present / duplicate / delete from each deck's menu. Without an account: the deck saved in this browser. Home shows the 4 latest with "View all".
+- **Presenter view:** current slide, a strip of all slides to jump to, next slide, speaker notes, timer, Previous/Next, black screen, full screen, exit.
+- **Present:** cleaner control bar that stays above the slide, plus a progress line.
+- The v3 redesign is complete. Next: v3 release image and video (Instagram, LinkedIn) in `version-released/v3`, then v4 (AI quality).
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).

@@ -25,7 +25,7 @@ export function PresentRoute({ id, sample, template }: { id?: string; sample?: S
 }
 
 export function SpeakerRoute({ id }: { id?: string }) {
-  return <DeckGate id={id} dark>{(deck) => <SpeakerView key={deck.id} deck={deck} />}</DeckGate>;
+  return <DeckGate id={id} dark>{(deck) => <SpeakerView key={deck.id} deck={deck} exitHref={id ? `/editor?id=${encodeURIComponent(id)}` : "/editor"} />}</DeckGate>;
 }
 
 export function PrintRoute({ id, autoPrint }: { id?: string; autoPrint: boolean }) {

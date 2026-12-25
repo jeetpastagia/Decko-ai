@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CircleHelp, Clock3, FilePlus2, FileUp, LayoutDashboard, LayoutTemplate, LogIn, Menu, Palette, Plus, Settings2, UserRound, X } from "lucide-react";
+import { CircleHelp, Clock3, FileUp, LayoutDashboard, LayoutTemplate, LogIn, Menu, Palette, Plus, Settings2, UserRound, X } from "lucide-react";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
 
@@ -13,7 +13,7 @@ import { SiteFooter } from "./SiteFooter";
 
 export { FEEDBACK_URL };
 
-type Page = "home" | "templates" | "brand" | "redesign" | "create" | "account" | "settings";
+type Page = "home" | "library" | "templates" | "brand" | "redesign" | "create" | "account" | "settings";
 
 /**
  * The app's frame: the left menu (a drawer on phones) and the top bar.
@@ -48,9 +48,7 @@ export function AppShell({ active, crumb, actions, search, children }: { active:
         <Link href="/create" className={`new-deck-button no-underline${active === "create" ? " is-active" : ""}`} {...(active === "create" ? { "aria-current": "page" as const } : {})}><Plus size={17} /> New presentation</Link>
         <nav aria-label="Pages" className="nav-list">
           {item("home", "/", <LayoutDashboard size={17} />, "Home")}
-          {auth.status === "signed-in"
-            ? <Link className="nav-item no-underline" href="/#library-heading"><Clock3 size={17} />My presentations</Link>
-            : <Link className="nav-item no-underline" href="/deck"><FilePlus2 size={17} />Latest deck</Link>}
+          {item("library", "/presentations", <Clock3 size={17} />, "My presentations")}
           {item("templates", "/templates", <LayoutTemplate size={17} />, "Templates")}
           {item("redesign", "/redesign", <FileUp size={17} />, "Redesign a PowerPoint")}
           {item("brand", "/brand", <Palette size={17} />, "Brand kit")}

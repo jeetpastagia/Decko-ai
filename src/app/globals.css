@@ -332,6 +332,70 @@
 
   /* Sideways-scrolling rows on small screens fade at the right edge so it's clear there is more. */
   @media (max-width: 1100px) { .samples-tabs { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), #0000 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 36px), #0000 100%); padding-right: 28px; } }
+
+  /* My presentations (v3 redesign part 3). */
+  .lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .lib-search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--ed-line); border-radius: 10px; background: var(--ed-surface); color: var(--ed-faint); transition: border-color .18s, box-shadow .18s; }
+  .lib-search:focus-within { border-color: var(--ed-accent); box-shadow: 0 0 0 3px var(--ed-accent-soft); }
+  .lib-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ed-ink); font-size: 13px; }
+  .lib-search input::placeholder { color: var(--ed-faint); }
+  .lib-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lib-chips button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 1px solid var(--ed-line); border-radius: 10px; background: var(--ed-surface); color: var(--ed-ink2); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .18s, border-color .18s, color .18s; }
+  .lib-chips button:hover { border-color: var(--ed-accent-line); color: var(--ed-ink); }
+  .lib-chips button[aria-pressed="true"] { background: var(--ed-accent-soft); border-color: var(--ed-accent-line); color: var(--ed-accent-ink); }
+  .lib-select { height: 40px; padding: 0 12px; border: 1px solid var(--ed-line); border-radius: 10px; background: var(--ed-surface); color: var(--ed-ink2); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .lib-select:hover { border-color: var(--ed-accent-line); }
+  .lib-views { display: flex; padding: 3px; gap: 2px; height: 40px; border: 1px solid var(--ed-line); border-radius: 10px; background: var(--ed-surface); }
+  .lib-views button { display: grid; place-items: center; width: 34px; border: 0; border-radius: 7px; background: transparent; color: var(--ed-muted); transition: background .18s, color .18s; }
+  .lib-views button:hover { color: var(--ed-ink); }
+  .lib-views button[aria-checked="true"] { background: var(--ed-accent-soft); color: var(--ed-accent); }
+  .lib-icon-button { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--ed-muted); text-decoration: none; transition: background .18s, color .18s; }
+  .lib-icon-button:hover { background: var(--ed-hover); color: var(--ed-ink); }
+  .lib-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; width: 190px; padding: 5px; border: 1px solid var(--ed-line); border-radius: 12px; background: var(--ed-surface); box-shadow: 0 18px 40px -12px var(--ed-shadow), 0 2px 6px #0000000d; animation: profile-in .14s ease-out; }
+  .lib-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--ed-line); border-radius: 14px; background: var(--ed-surface); }
+  .lib-row { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-top: 1px solid var(--ed-line-soft); transition: background .18s; }
+  .lib-row:first-child { border-top: 0; border-radius: 14px 14px 0 0; }
+  .lib-row:last-child { border-radius: 0 0 14px 14px; }
+  .lib-row:hover { background: var(--ed-hover); }
+  .lib-row-thumb { width: 112px; flex: none; overflow: hidden; border-radius: 7px; border: 1px solid var(--ed-line-soft); }
+  @media (max-width: 520px) { .lib-row-thumb { width: 84px; } .lib-chips { order: 3; width: 100%; } .lib-chips button { flex: 1; justify-content: center; } }
+  @media (prefers-reduced-motion: reduce) { .lib-menu { animation: none; } }
+  html[data-ui-motion="reduced"] .lib-menu { animation: none; }
+
+  /* Presenter view (speaker window, v3 redesign part 3): always dark, neutral black. */
+  .pv-root { display: flex; flex-direction: column; height: 100vh; background: #0a0a0a; color: #fff; }
+  .pv-top { display: flex; align-items: center; gap: 12px; height: 58px; flex: none; padding: 0 22px; border-bottom: 1px solid #1f1f1f; background: #0f0f0f; }
+  .pv-back { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: #d6d6d6; transition: background .18s, color .18s; }
+  .pv-back:hover { background: #1f1f1f; color: #fff; }
+  .pv-progress { height: 3px; flex: none; background: #161616; }
+  .pv-progress span { display: block; height: 100%; background: linear-gradient(90deg, #7357ed, #a48dff); transition: width .35s ease; }
+  .pv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px; overflow: auto; }
+  @media (min-width: 1000px) { .pv-body { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); overflow: hidden; } }
+  .pv-current { overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 2px #7357ed, 0 30px 60px -30px #000; }
+  .pv-next { overflow: hidden; border-radius: 10px; border: 1px solid #262626; opacity: .92; }
+  .pv-empty { margin: 0; padding: 18px; border: 1px dashed #2a2a2a; border-radius: 10px; color: #8a8a8a; font-size: 13px; }
+  .pv-notes { flex: 1; min-height: 140px; overflow-y: auto; padding: 16px 18px; border: 1px solid #222; border-radius: 12px; background: #121212; line-height: 1.6; white-space: pre-wrap; color: #ececec; }
+  .pv-tag { margin-left: 8px; padding: 2px 7px; border-radius: 5px; background: #ffffff1a; color: #e6e6e6; letter-spacing: .6px; }
+  .pv-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding: 12px 22px 16px; border-top: 1px solid #1f1f1f; background: #0f0f0f; }
+  .pv-timer, .pv-nav, .pv-tools { display: flex; align-items: center; gap: 8px; }
+  .pv-timer { padding: 6px 8px 6px 12px; border: 1px solid #262626; border-radius: 11px; background: #151515; }
+  .pv-button { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border: 1px solid #2a2a2a; border-radius: 10px; background: #161616; color: #ececec; font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .18s, border-color .18s, transform .18s; }
+  .pv-button:hover:not(:disabled) { background: #222; border-color: #3a3a3a; }
+  .pv-button:active:not(:disabled) { transform: translateY(1px); }
+  .pv-button:disabled { opacity: .35; cursor: default; }
+  .pv-button[aria-pressed="true"] { background: #e0455f; border-color: #e0455f; color: #fff; }
+  .pv-primary { background: #7357ed; border-color: #7357ed; color: #fff; }
+  .pv-primary:hover:not(:disabled) { background: #8b6cff; border-color: #8b6cff; }
+  .pv-mini { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #2a2a2a; border-radius: 8px; background: #1a1a1a; color: #d6d6d6; transition: background .18s; }
+  .pv-mini:hover { background: #262626; color: #fff; }
+  .pv-strip { display: flex; gap: 10px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+  .pv-strip button { position: relative; display: block; width: 132px; padding: 0; border: 1px solid #262626; border-radius: 8px; overflow: hidden; background: #111; opacity: .7; transition: opacity .18s, border-color .18s, transform .18s; }
+  .pv-strip button:hover { opacity: 1; border-color: #3d3d3d; transform: translateY(-2px); }
+  .pv-strip button[aria-current="true"] { opacity: 1; border-color: #8b6cff; box-shadow: 0 0 0 1px #8b6cff; }
+  .pv-strip small { position: absolute; left: 6px; bottom: 5px; padding: 1px 6px; border-radius: 5px; background: #000000b3; color: #fff; font-size: 10px; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .pv-strip button:hover { transform: none; } }
+  html[data-ui-motion="reduced"] .pv-strip button:hover { transform: none; }
+  @media (max-width: 760px) { .pv-bottom { justify-content: center; } .pv-tools .pv-button { padding: 0 11px; } .pv-top { padding: 0 14px; } .pv-body { padding: 14px; } }
   /* Site footer (under every app screen). */
   .site-footer { max-width: 1120px; margin: 40px auto 0; padding: 36px 42px 28px; border-top: 1px solid var(--ed-line); color: var(--ed-muted); font-size: 13px; }
   .site-footer-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; }
