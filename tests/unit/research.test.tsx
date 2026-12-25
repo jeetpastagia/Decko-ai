@@ -113,9 +113,17 @@ describe("researched outline and deck", () => {
     expect(outline.sources).toBeUndefined();
   });
 
-  it("passes a rate limit on to the user", async () => {
+  it("makes the outline without research when the search quota is used up", async () => {
     const provider: DeckoAIProvider = { ...createMockProvider(), research: async () => { throw new AIError("AI_RATE_LIMITED", "busy", true, 30); } };
-    await expect(generateOutline(provider, researched, 2000)).rejects.toMatchObject({ code: "AI_RATE_LIMITED" });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const outline = await generateOutline(provider, researched, 2000);
+    expect(outline.researchUnavailable).toBe(true);
+    expect(outline.slides.length).toBeGreaterThan(0);
+  });
+
+  it("stops on a blocked topic", async () => {
+    const provider: DeckoAIProvider = { ...createMockProvider(), research: async () => { throw new AIError("AI_BLOCKED", "no", false); } };
+    await expect(generateOutline(provider, researched, 2000)).rejects.toMatchObject({ code: "AI_BLOCKED" });
   });
 
   it("cites sources per slide and ends with a clickable Sources slide before the thank-you slide", async () => {

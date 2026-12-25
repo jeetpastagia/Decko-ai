@@ -104,14 +104,18 @@ async function callValidated<T>(provider: DeckoAIProvider, request: Omit<Structu
   return parsed.data;
 }
 
-/** Web research for the outline; a failed search never blocks the deck (rate limits do). */
+/**
+ * Web research for the outline. A failed search never blocks the deck: Google Search has its
+ * own, smaller free quota than plain generation, so a search limit falls back to no research.
+ * Only a blocked topic stops here (the outline would be blocked too).
+ */
 async function researchFor(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number) {
   if (!request.research) return { found: undefined, unavailable: false };
   try {
     const found = await researchTopic(provider, request, Math.min(timeoutMs, 60_000));
     return { found, unavailable: !found };
   } catch (error) {
-    if (error instanceof AIError && (error.code === "AI_RATE_LIMITED" || error.code === "AI_BLOCKED")) throw error;
+    if (error instanceof AIError && error.code === "AI_BLOCKED") throw error;
     console.warn(`[ai] task=research failed code=${error instanceof AIError ? error.code : "unknown"}`);
     return { found: undefined, unavailable: true };
   }
