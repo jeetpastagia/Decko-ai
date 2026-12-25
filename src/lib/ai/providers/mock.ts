@@ -58,6 +58,7 @@ function defaultResponder(input: StructuredRequest): unknown {
   }
   if (input.task === "copilot") return mockCopilot(input.user as MockCopilotInput);
   if (input.task === "critique") return mockCritique(input.user as MockCopilotInput);
+  if (input.task === "redesign") return mockRedesign(input.user as MockRedesignInput);
   if (input.task === "slide_regenerate") {
     const r = input.user as { current: { title: string; bullets?: string[] }; instruction?: string };
     return {
@@ -153,4 +154,21 @@ function mockCritique(c: Pick<MockCopilotInput, "slides">): unknown {
   ];
   if (numbered >= 0) findings.push({ slide: numbered + 1, category: "claim", severity: "medium", problem: `Slide ${numbered + 1} states figures without a source (mock review).`, suggestion: "Add where the numbers come from in the notes or as a source." });
   return { score: 68, summary: "Mock review: a clear start, but some slides are dense and the ending is weak.", strengths: ["Clear topic from the first slide", "Consistent design"], findings };
+}
+
+type MockRedesignInput = { redesignSlides: { isFirstSlide: boolean; title: string; blocks: { text: string }[]; hasChart: boolean; hasTable: boolean; hasPicture: boolean }[] };
+
+/** Redesign (v3 Sprint 16 part 1): the slide's own words, layouts from the hints; at most 6 bullets (the rest is left for code to move into notes). */
+function mockRedesign(r: MockRedesignInput): unknown {
+  return {
+    slides: r.redesignSlides.map((s) => {
+      const lines = s.blocks.flatMap((b) => b.text.split("\n")).map((l) => l.replace(/^–\s*/, "").trim()).filter(Boolean);
+      const title = s.title || lines[0] || "Slide";
+      if (s.isFirstSlide) return { layoutId: "title", content: { title, subtitle: lines[0] }, speakerNotes: "" };
+      if (s.hasChart) return { layoutId: "chart", content: { title }, speakerNotes: "" };
+      if (s.hasTable) return { layoutId: "table", content: { title }, speakerNotes: "" };
+      if (s.hasPicture) return { layoutId: "photo", content: { title, bullets: lines.slice(0, 4), imageQuery: "team at work" }, speakerNotes: "" };
+      return { layoutId: "bullets", content: { title, bullets: lines.slice(0, 6) }, speakerNotes: "" };
+    })
+  };
 }

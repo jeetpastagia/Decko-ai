@@ -365,6 +365,13 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - No new quota kind or migration: a review counts as one AI slide edit.
 - **Check:** 446 unit tests, 24 Playwright tests (new: review → filter → Fix with Copilot, and the editor fills the window in every tab), screenshots in light and dark.
 
+### v3 Sprint 16 (part 1) — AI Redesign (2026-12-27, branch `feat/s16-ai-redesign`, ADR-036)
+- **Redesign a PowerPoint** (new menu item, `/redesign`; review PDF page 8): drop a .pptx, see what Decko found (slides, charts, tables, pictures, notes), pick a theme, motion style, 3D world, audience and "keep my words" or "tighten the wording", and get a Decko deck with new layouts, motion and 3D. Same slides in the same order.
+- **Nothing is lost:** charts and tables keep the file's exact numbers (editable), speaker notes are kept word for word, and anything that didn't fit on a slide goes into its notes. A short report says what was kept. Pictures are kept as your own photos when signed in.
+- **Fix:** turning a slide into a 3D scene with the Copilot keeps its subtitle and label (seen on the live site).
+- No new quota kind or migration: a redesign counts as one AI deck.
+- Next (part 2): research with clickable citations, source slides and unverified-claim flags.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

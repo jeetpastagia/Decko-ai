@@ -3,14 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CircleHelp, Clock3, FilePlus2, LayoutDashboard, LayoutTemplate, LogIn, Menu, Palette, Settings2, WandSparkles, X } from "lucide-react";
+import { CircleHelp, Clock3, FilePlus2, FileUp, LayoutDashboard, LayoutTemplate, LogIn, Menu, Palette, Settings2, WandSparkles, X } from "lucide-react";
 import { signOut, useAuth } from "@/features/auth/useAuth";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
 
 /** Help & feedback: public issue tracker (no email address is published). */
 export const FEEDBACK_URL = "https://github.com/jeetpastagia/Decko-ai/issues/new/choose";
 
-type Page = "home" | "templates" | "brand";
+type Page = "home" | "templates" | "brand" | "redesign";
 
 /**
  * The app's frame: the left menu (a drawer on phones) and the top bar.
@@ -49,6 +49,7 @@ export function AppShell({ active, crumb, actions, children }: { active: Page; c
           : <Link className="nav-item no-underline" href="/deck"><FilePlus2 size={17} />Latest deck</Link>}
         <div className="nav-label nav-label-spaced">CREATE</div>
         <Link className="nav-item no-underline" href="/create"><WandSparkles size={17} />AI presentation</Link>
+        {item("redesign", "/redesign", <FileUp size={17} />, "Redesign a PowerPoint")}
         {item("templates", "/templates", <LayoutTemplate size={17} />, "Templates")}
         {item("brand", "/brand", <Palette size={17} />, "Brand kit")}
         <div className="sidebar-bottom">

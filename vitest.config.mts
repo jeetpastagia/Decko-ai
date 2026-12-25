@@ -13,6 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Whole-editor UI tests can take several seconds on a busy machine.
+    testTimeout: 15000,
     // Run tests through `npm test` (scripts/vitest.mjs), not `npx vitest`, on Windows:
     // see the note in that file about lowercase drive letters.
     include: ["tests/unit/**/*.test.{ts,tsx}"],

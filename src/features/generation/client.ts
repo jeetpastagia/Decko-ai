@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { AIMotionPlan, MotionPlanRequest } from "@/features/motion/ai-plan";
 import type { CopilotPlan, CopilotRequest } from "@/features/copilot/plan";
 import type { Critique, CritiqueRequest } from "@/features/critic/review";
+import type { RedesignReport, RedesignRequest } from "@/features/redesign/schema";
 import type { Attachment } from "@/features/attachments/schema";
 import type { GenerationRequest, Outline, RegenerateSlideRequest as RegenerateSlideRequestSchema } from "./schemas";
 
@@ -52,3 +53,7 @@ export const requestCopilot = (body: CopilotRequest, signal?: AbortSignal) =>
 /** AI Presentation Critic (v3 Sprint 15 part 2): a review of the deck. */
 export const requestCritique = (body: CritiqueRequest, signal?: AbortSignal) =>
   post<{ critique: Critique }>("/api/generations/critique", body, signal).then((r) => r.critique);
+
+/** AI Redesign (v3 Sprint 16 part 1): an imported PowerPoint's content → a redesigned deck. */
+export const requestRedesign = (body: RedesignRequest, signal?: AbortSignal) =>
+  post<{ deck: PresentationDocument; report: RedesignReport }>("/api/generations/redesign", body, signal);
