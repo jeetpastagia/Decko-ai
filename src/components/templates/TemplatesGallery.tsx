@@ -65,7 +65,7 @@ function TemplateCard({ template, onUse }: { template: Template; onUse: () => vo
   const deck = useMemo(() => templateDeck(template), [template]);
   const theme = deckTheme(deck);
   return (
-    <li className="rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-surface)] p-2.5 shadow-sm">
+    <li className="lift rounded-2xl border border-[var(--ed-line)] bg-[var(--ed-surface)] p-2.5 shadow-sm">
       <div className="grid grid-cols-[minmax(0,1fr)_28%] gap-2" aria-hidden>
         <div className="pointer-events-none self-center overflow-hidden rounded-lg ring-1 ring-[var(--ed-line)]"><SlideRenderer slide={deck.slides[0]} theme={theme} label={`${template.name} cover`} /></div>
         <div className="pointer-events-none flex flex-col justify-between gap-1.5">

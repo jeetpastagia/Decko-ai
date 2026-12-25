@@ -97,17 +97,17 @@ export function Library({ localDeck }: { localDeck: PresentationDocument | null 
       {items === null ? (
         <p role="status" className="flex items-center gap-2 text-[12px] text-[#6e6c80]"><Loader2 size={14} className="animate-spin" /> Loading your presentations…</p>
       ) : items.length === 0 && !error ? (
-        <Link href="/create" className="new-project-card no-underline">
+        <Link href="/create" className="new-project-card lift no-underline">
           <span className="new-project-icon"><Plus size={18} /></span>
           <b>No presentations yet</b>
           <span>Create your first one with AI</span>
         </Link>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3" aria-label="Presentations">
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-4" aria-label="Presentations">
           {items.map((item) => (
-            <li key={item.id} className="group overflow-hidden rounded-xl border border-[#e9e6f2] bg-white transition-shadow hover:shadow-[0_6px_24px_#1b173c1a]">
+            <li key={item.id} className="lift group overflow-hidden rounded-xl border border-[#e9e6f2] bg-white">
               <Link href={`/editor?id=${item.id}`} className="block no-underline" aria-label={`Open ${item.title}`}>
-                <div className="overflow-hidden border-b border-[#f0eef6]"><Thumbnail summary={item} /></div>
+                <div className="zoom-media border-b border-[#f0eef6]"><Thumbnail summary={item} /></div>
               </Link>
               <div className="flex items-center gap-2 px-3.5 py-2.5">
                 <Link href={`/editor?id=${item.id}`} className="min-w-0 flex-1 no-underline">

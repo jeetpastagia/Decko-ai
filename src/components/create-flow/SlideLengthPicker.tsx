@@ -24,7 +24,7 @@ export function SlideLengthPicker({ value, onChange }: { value: Value; onChange:
           const selected = value.lengthMode === id;
           return (
             <button key={id} type="button" role="radio" aria-checked={selected} onClick={() => onChange({ lengthMode: id })}
-              className={`flex items-start gap-2 rounded-xl border-2 bg-white p-2.5 text-left ${selected ? "border-[#6a4ee6] bg-[#faf8ff]" : "border-[#eae9f1] hover:border-[#d8ceff]"}`}>
+              className={`choice flex items-start gap-2 rounded-xl border-2 bg-white p-2.5 text-left ${selected ? "border-[#6a4ee6] bg-[#faf8ff]" : "border-[#eae9f1]"}`}>
               <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${selected ? "bg-[#6a4ee6] text-white" : "bg-[#f1eefb] text-[#6246dc]"}`}><Icon size={14} /></span>
               <span className="min-w-0">
                 <span className="block text-[12px] font-bold text-[#25233a]">{label}</span>

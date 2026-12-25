@@ -132,3 +132,105 @@
   .decko-world-end { animation: decko-world-end 700ms ease-out both; text-shadow: 0 2px 24px rgb(0 0 0 / 0.25); }
 }
 @keyframes decko-world-end { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/*
+ * v3 redesign (UI PDF p3–p4): new menu, Home and Create, and professional hover
+ * effects used across the site. Motion is transform/opacity/colour only and is
+ * switched off for people who ask for reduced motion.
+ */
+@layer components {
+  /* Smooth colour changes on every button and link. */
+  :where(button, a, summary, [role="tab"]) { transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .2s ease, opacity .16s ease; }
+
+  /* Cards: lift a little with a soft violet shadow. */
+  .lift { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease, border-color .18s ease, background-color .18s ease; will-change: transform; }
+  .lift:hover { transform: translateY(-3px); box-shadow: 0 14px 32px -12px #3b2a9440, 0 2px 6px #1b173c0d; border-color: #d3c8ff; }
+  .lift:active { transform: translateY(-1px); box-shadow: 0 6px 16px -8px #3b2a9440; }
+  .lift:focus-visible { outline: 3px solid #b7a8ff; outline-offset: 2px; }
+  /* Slide pictures inside a card zoom in slightly. */
+  .zoom-media { overflow: hidden; }
+  .zoom-media > * { transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  .lift:hover .zoom-media > *, .zoom-media:hover > * { transform: scale(1.035); }
+  /* An arrow in a card slides forward. */
+  .nudge { transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+  .lift:hover .nudge, a:hover > .nudge, button:hover > .nudge { transform: translateX(3px); }
+  /* Text links: an underline grows in from the left. */
+  .link-grow { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .25s ease, color .16s ease; text-decoration: none; }
+  .link-grow:hover, .link-grow:focus-visible { background-size: 100% 1px; }
+
+  /* Primary buttons: brighter, a stronger glow, a tiny press. */
+  .generate-button { position: relative; overflow: hidden; transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, filter .2s ease; }
+  .generate-button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, #ffffff40 50%, transparent 70%); transform: translateX(-120%); transition: transform .6s ease; pointer-events: none; }
+  .generate-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 24px -6px #6a4ee670; filter: saturate(1.08) brightness(1.04); }
+  .generate-button:hover:not(:disabled)::after { transform: translateX(120%); }
+  .generate-button:active:not(:disabled) { transform: translateY(0); box-shadow: 0 4px 10px -4px #6a4ee670; }
+  .generate-button:disabled { opacity: .65; cursor: not-allowed; }
+
+  /* Quiet buttons (outline): tint on hover. */
+  .soft-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; color: #3b3950; border-radius: 10px; padding: 8px 13px; font-size: 12px; font-weight: 600; transition: border-color .16s, color .16s, background-color .16s, transform .18s cubic-bezier(.2,.8,.2,1); }
+  .soft-button:hover:not(:disabled) { border-color: #cfc4ff; color: #6246dc; background: #faf8ff; transform: translateY(-1px); }
+  .soft-button:active:not(:disabled) { transform: none; }
+  .soft-button:disabled { opacity: .55; cursor: not-allowed; }
+
+  /* Menu: "New presentation" on top, items slide their icon on hover. */
+  .new-deck-button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; margin: 0 2px 18px; border-radius: 11px; background: linear-gradient(120deg,#8264f2,#6246dc); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 6px 16px -6px #6a4ee680; transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, filter .2s ease; }
+  .new-deck-button:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -8px #6a4ee690; filter: brightness(1.05); }
+  .new-deck-button:active { transform: none; }
+  .new-deck-button.is-active { box-shadow: 0 0 0 3px #e4dcff, 0 6px 16px -6px #6a4ee680; }
+  .nav-list { display: flex; flex-direction: column; }
+  .nav-item { position: relative; font-size: 13px; }
+  .nav-item svg { transition: transform .2s cubic-bezier(.2,.8,.2,1); flex-shrink: 0; }
+  .nav-item:hover svg { transform: translateX(2px); }
+  .nav-item.active::before { content: ""; position: absolute; left: -16px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: #7357ed; }
+
+  /* Option cards (radio-like choices) and theme chips. */
+  .choice { transition: border-color .16s, background-color .16s, transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+  .choice:hover { border-color: #d3c8ff; transform: translateY(-1px); box-shadow: 0 6px 16px -10px #3b2a9450; }
+
+  /* Home hero (UI PDF p3): centred headline, prompt card, "or", templates. */
+  /* The hero glow may spread past the edges; never let it make the page scroll sideways. */
+  .main-area { overflow-x: clip; }
+  .home-hero { position: relative; text-align: center; padding: 10px 0 4px; }
+  .home-hero::before { content: ""; position: absolute; inset: -38px -42px auto; height: 260px; background: radial-gradient(60% 70% at 50% 0%, #efe9ff 0%, #f8f8fc00 70%); pointer-events: none; z-index: -1; }
+  .home-hero h1 { font: 800 clamp(28px, 3.4vw, 40px) var(--font-manrope), sans-serif; letter-spacing: -1.4px; margin: 10px 0 6px; color: var(--text); }
+  .home-hero h1 span { background: linear-gradient(120deg, #8c72ff, #5a3fd6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .home-hero > p { margin: 0 0 22px; color: #6e6c80; font-size: 14px; }
+  .home-prompt { max-width: 760px; margin: 0 auto; text-align: left; background: #fff; border: 1px solid #e6e2f3; border-radius: 18px; padding: 14px 14px 12px; box-shadow: 0 18px 40px -24px #3b2a9440, 0 2px 8px #1b173c08; transition: border-color .2s, box-shadow .25s; }
+  .home-prompt:focus-within { border-color: #c9bbff; box-shadow: 0 0 0 4px #efe9ff, 0 18px 40px -24px #3b2a9450; }
+  .home-prompt textarea { display: block; width: 100%; resize: none; border: 0; background: transparent; padding: 6px 6px 10px; color: #2a2640; font-size: 15px; line-height: 1.55; min-height: 84px; outline: none; }
+  .home-prompt textarea::placeholder { color: #a9a6ba; }
+  .home-prompt .prompt-bottom { padding-top: 8px; border-top: 1px solid #f1eff7; }
+  .home-prompt .generate-button { width: auto; font-size: 13px; padding: 10px 16px; border-radius: 10px; }
+  .home-hero .plan-note { margin-top: 14px; }
+  .or-divider { display: flex; align-items: center; gap: 14px; max-width: 300px; margin: 18px auto 12px; color: #a3a1b3; font-size: 12px; }
+  .or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: #e6e3ef; }
+  .category-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 26px 0 8px; }
+  .category-card { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 14px 15px; min-width: 0; color: inherit; }
+  .category-card b { display: block; font-size: 14px; color: #25233a; }
+  .category-card small { display: block; font-size: 12px; color: #77758a; margin-top: 2px; }
+  .category-card .quick-icon { height: 40px; width: 40px; border-radius: 11px; }
+  .home-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 34px 0 14px; }
+  .home-section-head h2 { margin: 0; font: 700 17px var(--font-manrope), sans-serif; letter-spacing: -.3px; color: #25233a; }
+  .home-section-head p { margin: 3px 0 0; font-size: 12px; color: #8a88a0; }
+  .sample-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; font-size: 12px; color: #6e6c80; }
+  .sample-row a { display: inline-flex; align-items: center; gap: 8px; color: #6246dc; font-weight: 700; }
+  .sample-row .play-chip { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #efeaff; transition: transform .2s cubic-bezier(.2,.8,.2,1), background-color .16s; }
+  .sample-row a:hover .play-chip { transform: scale(1.08); background: #e4dcff; }
+  @media (max-width: 820px) { .category-grid { grid-template-columns: 1fr; gap: 10px; } }
+
+  /* Create (UI PDF p4): steps, two columns, panels. */
+  .stepper { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #8a88a0; }
+  .stepper li { display: flex; align-items: center; gap: 8px; }
+  .stepper .dot { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #d9d5e6; background: #fff; font-size: 12px; font-weight: 700; color: #6e6c80; }
+  .stepper [aria-current="step"] { color: #25233a; font-weight: 700; }
+  .stepper [aria-current="step"] .dot, .stepper .done .dot { border-color: #6246dc; background: #6246dc; color: #fff; }
+  .stepper .line { width: 64px; height: 2px; border-radius: 2px; background: #e4e1ee; }
+  .stepper .line.done { background: #6246dc; }
+  .topbar > .search-slot { width: min(460px, 48%); }
+  .panel { background: #fff; border: 1px solid #e9e6f2; border-radius: 18px; box-shadow: 0 10px 30px -22px #3b2a9440; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lift, .lift:hover, .choice, .choice:hover, .generate-button, .generate-button:hover, .new-deck-button, .new-deck-button:hover, .soft-button, .soft-button:hover, .zoom-media > *, .nudge, .nav-item svg { transition: none !important; transform: none !important; }
+    .generate-button::after { display: none; }
+  }
+}

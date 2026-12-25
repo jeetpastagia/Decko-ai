@@ -32,9 +32,9 @@ export function OutlineEditor({ outline, onChange }: { outline: Outline; onChang
       </label>
       <ol className="m-0 list-none space-y-2.5 p-0" aria-label="Outline slides">
         {slides.map((slide, i) => (
-          <li key={i} className="rounded-xl border border-[#ebe8f3] bg-[#fcfbfe] p-3">
+          <li key={i} className="rounded-xl border border-[#ebe8f3] bg-white p-3 transition-[border-color,box-shadow] duration-200 hover:border-[#d8ceff] hover:shadow-[0_8px_22px_-14px_#3b2a9450] focus-within:border-[#c9bbff]">
             <div className="flex items-start gap-2">
-              <span className="mt-2 w-6 shrink-0 text-center text-[12px] font-bold text-[#8c72ff]">{i + 1}</span>
+              <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#f1eefb] text-[12px] font-bold text-[#6246dc]">{i + 1}</span>
               <div className="min-w-0 flex-1 space-y-2">
                 <input aria-label={`Slide ${i + 1} title`} className={`${input} font-semibold`} value={slide.title} maxLength={120} onChange={(e) => update(i, { title: e.target.value })} />
                 <textarea
@@ -46,15 +46,15 @@ export function OutlineEditor({ outline, onChange }: { outline: Outline; onChang
                 />
               </div>
               <div className="flex shrink-0 flex-col gap-1">
-                <button type="button" aria-label={`Move slide ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white disabled:opacity-30"><ArrowUp size={14} /></button>
-                <button type="button" aria-label={`Move slide ${i + 1} down`} disabled={i === slides.length - 1} onClick={() => move(i, 1)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white disabled:opacity-30"><ArrowDown size={14} /></button>
-                <button type="button" aria-label={`Delete slide ${i + 1}`} disabled={slides.length <= MIN_SLIDES} onClick={() => remove(i)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white text-[#b4324a] disabled:opacity-30"><Trash2 size={14} /></button>
+                <button type="button" aria-label={`Move slide ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white text-[#6e6c80] hover:border-[#cfc4ff] hover:bg-[#faf8ff] hover:text-[#6246dc] disabled:opacity-30 disabled:hover:bg-white"><ArrowUp size={14} /></button>
+                <button type="button" aria-label={`Move slide ${i + 1} down`} disabled={i === slides.length - 1} onClick={() => move(i, 1)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white text-[#6e6c80] hover:border-[#cfc4ff] hover:bg-[#faf8ff] hover:text-[#6246dc] disabled:opacity-30 disabled:hover:bg-white"><ArrowDown size={14} /></button>
+                <button type="button" aria-label={`Delete slide ${i + 1}`} disabled={slides.length <= MIN_SLIDES} onClick={() => remove(i)} className="grid h-7 w-7 place-items-center rounded-md border border-[#eae9f1] bg-white text-[#b4324a] hover:border-[#f3c1cc] hover:bg-[#fff5f7] disabled:opacity-30"><Trash2 size={14} /></button>
               </div>
             </div>
           </li>
         ))}
       </ol>
-      <button type="button" onClick={add} disabled={slides.length >= MAX_OUTLINE_SLIDES} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfc6f5] bg-transparent px-3 py-2 text-[12px] font-semibold text-[#6246dc] disabled:opacity-40">
+      <button type="button" onClick={add} disabled={slides.length >= MAX_OUTLINE_SLIDES} className="flex items-center gap-1.5 rounded-lg border border-dashed border-[#cfc6f5] bg-transparent px-3 py-2 text-[12px] font-semibold text-[#6246dc] hover:border-[#8c72ff] hover:bg-[#faf8ff] disabled:opacity-40">
         <Plus size={14} /> Add slide <span className="font-normal text-[#8a88a0]">({slides.length}/{MAX_OUTLINE_SLIDES})</span>
       </button>
     </div>
