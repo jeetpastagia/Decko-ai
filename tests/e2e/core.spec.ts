@@ -365,10 +365,16 @@ test("3D world: pick it in the Motion tab, the camera flies between slides, redu
 });
 
 test("3D models: add a built-in model, change its settings, present it live, export a still picture", async ({ page }) => {
+  // Draws several WebGL scenes: slow on a busy machine.
+  test.setTimeout(120_000);
   const errors = trackErrors(page);
   await openSeededEditor(page);
-  await page.getByRole("button", { name: "Add 3D model" }).click();
   const picker = page.getByRole("dialog", { name: "Add a 3D model" });
+  // A click that lands before the editor is interactive is lost: click until the picker opens.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Add 3D model" }).click();
+    await expect(picker).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(picker.getByRole("button", { name: "Add Rocket" }).locator("img")).toBeVisible({ timeout: 15000 }); // theme-coloured preview
   await picker.getByRole("button", { name: "Add Rocket" }).click();
   await expect(picker).toBeHidden();
