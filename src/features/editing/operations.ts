@@ -9,7 +9,7 @@ import { buildSlide, carryVisuals, slidePhoto, slideToContent, type LayoutId, ty
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
 import { ChartElement as ChartElementSchema, DiagramElement as DiagramElementSchema, ModelElement as ModelElementSchema, Photo, TableElement as TableElementSchema, UploadedPhoto } from "@/slide-engine/schema";
-import { Brand as BrandSchema } from "@/slide-engine/schema";
+import { Brand as BrandSchema, Slide as SlideSchema } from "@/slide-engine/schema";
 import type { AmbientKind, Brand, ChartElement, ColorToken, DiagramElement, TableElement, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
@@ -50,6 +50,10 @@ export type Operation =
   | { type: "change_layout"; slideId: string; layoutId: LayoutId }
   | { type: "replace_slide"; slideId: string; slide: Slide }
   | { type: "update_notes"; slideId: string; speakerNotes: string }
+  // AI Copilot (v3 Sprint 15)
+  | { type: "insert_built_slide"; /** null = at the start. */ afterSlideId: string | null; slide: Slide }
+  | { type: "set_locale"; locale: string }
+  | { type: "batch"; ops: Operation[] }
   // Motion (v2)
   | { type: "set_motion_style"; style: MotionStyle }
   | { type: "plan_motion"; style: MotionStyle }
@@ -359,6 +363,26 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
 
     case "update_notes":
       return withSlide(doc, op.slideId, (slide) => ({ ...slide, speakerNotes: op.speakerNotes.slice(0, 10000) }));
+
+    case "insert_built_slide": {
+      // A slide the AI wrote (v3 Sprint 15). Validated like a saved deck; keeps its id unless taken.
+      if (doc.slides.length >= MAX_SLIDES) throw new OperationError(`A deck can have at most ${MAX_SLIDES} slides`);
+      const parsed = SlideSchema.safeParse(op.slide);
+      if (!parsed.success) throw new OperationError("That slide can't be added");
+      const taken = new Set(doc.slides.map((s) => s.id));
+      const slide: Slide = { ...parsed.data, id: taken.has(parsed.data.id) ? newId("sl") : parsed.data.id, elements: parsed.data.elements.map(normalizeElement) };
+      const at = op.afterSlideId === null ? 0 : findSlideIndex(doc, op.afterSlideId) + 1;
+      const slides = [...doc.slides];
+      slides.splice(at, 0, doc.motion?.plannedBy === "director" || doc.motion?.plannedBy === "ai" ? directSlide(slide, deckStyle(doc)) : slide);
+      return { ...doc, slides };
+    }
+
+    case "set_locale":
+      return op.locale.trim().length >= 2 ? { ...doc, locale: op.locale.trim().slice(0, 35) } : doc;
+
+    case "batch":
+      // Several changes as one undo step (AI Copilot). All or nothing.
+      return op.ops.reduce(applyInner, doc);
 
     case "set_motion_style":
       return { ...doc, motion: { ...doc.motion, style: op.style } };

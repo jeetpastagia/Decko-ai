@@ -575,3 +575,32 @@ test("brand kit: set it up, new decks get it, the PowerPoint has it", async ({ p
   expect(Object.keys(zip.files).some((f) => /^ppt\/media\//.test(f))).toBe(true); // the logo
   expect(errors).toEqual([]);
 });
+
+test("AI Copilot: translate the deck with a preview, undo it, turn a slide into a 3D scene", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  const slideCount = await page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide \d+$/ }).count();
+  await page.getByRole("button", { name: "AI assist" }).click();
+
+  // Whole deck: translate. Nothing changes until Apply.
+  await page.getByLabel("Translate the deck").selectOption("Hindi");
+  await expect(page.getByLabel("What should change?")).toHaveValue("Translate the whole deck into Hindi");
+  await page.getByRole("button", { name: "Ask Copilot" }).click();
+  const preview = page.getByRole("region", { name: "Suggested changes" });
+  await expect(preview.getByRole("checkbox")).toHaveCount(slideCount);
+  await expect(page.locator("[data-canvas]").getByText(/हिंदी/)).toHaveCount(0);
+  await preview.getByRole("button", { name: `Apply ${slideCount} changes` }).click();
+  await expect(page.locator("[data-canvas]").getByText(/हिंदी/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator("[data-canvas]").getByText(/हिंदी/)).toHaveCount(0);
+
+  // This slide: a 3D scene.
+  await page.getByRole("radio", { name: "Slide 1" }).click();
+  await page.getByRole("button", { name: "Turn this slide into a 3D scene" }).click();
+  await page.getByRole("button", { name: "Ask Copilot" }).click();
+  await expect(preview.getByText("Slide 1: 3D model")).toBeVisible();
+  await preview.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(page.locator("[data-canvas] [role=img][aria-label*='globe'] canvas")).toBeAttached({ timeout: 15000 });
+  await expect(page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide \d+$/ })).toHaveCount(slideCount);
+  expect(errors).toEqual([]);
+});
