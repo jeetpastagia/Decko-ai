@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, Download, ImageIcon, Loader2, Minus, Pencil, Play, Redo2, Share2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation, type PhotoChoice } from "@/features/editing/operations";
-import { checkDeck, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
+import { checkDeck, insideSlide, matchingFont, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
 import { deckTheme, themes } from "@/slide-engine/themes";
 import { newId } from "@/slide-engine/ids";
 import type { ModelSource, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
@@ -14,6 +14,7 @@ import { ShareExportDialog, type DialogTab } from "./ShareExportDialog";
 import { useDeckPersistence, type SaveTarget } from "./useDeckPersistence";
 import { VersionsDialog } from "./VersionsDialog";
 import { HealthPanel } from "./HealthPanel";
+import { CriticPanel, type CritiqueState } from "./CriticPanel";
 import { MotionPanel } from "./MotionPanel";
 import { OverflowProbe } from "./OverflowProbe";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -80,6 +81,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
+  // AI Critic review: kept here so it survives switching tabs.
+  const [review, setReview] = useState<CritiqueState | null>(null);
   const clipboardRef = useRef<SlideElement | null>(null);
 
   const index = Math.min(activeIndex, doc.slides.length - 1);
@@ -112,6 +115,12 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
       dispatch({ type: "update_text_style", slideId: target.id, elementId: el.id, style: { fontSize } });
     } else if (issue.fix === "delete_element") {
       dispatch({ type: "delete_element", slideId: target.id, elementId: el.id });
+    } else if (issue.fix === "move_inside") {
+      const to = insideSlide(el);
+      dispatch({ type: "move_element", slideId: target.id, elementId: el.id, x: to.x, y: to.y });
+    } else if (issue.fix === "match_font" && el.type === "text") {
+      const style = matchingFont(doc, theme, el as TextElement);
+      if (style) dispatch({ type: "update_text_style", slideId: target.id, elementId: el.id, style });
     }
     setActiveIndex(issue.slideIndex);
   }
@@ -231,7 +240,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const toolButton = "grid h-8 w-8 place-items-center rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] text-[var(--ed-ink2)] hover:border-[var(--ed-accent-line)] hover:text-[var(--ed-accent)] disabled:opacity-35";
 
   return (
-    <div className="ed-root flex h-screen flex-col bg-[var(--ed-app)] text-[var(--ed-ink)]">
+    <div className="ed-root flex h-screen flex-col overflow-hidden bg-[var(--ed-app)] text-[var(--ed-ink)]">
       {/* Top bar (owner review pages 4–5): brand, deck name, history, insert, theme | AI, Present, Export */}
       <header className="flex flex-wrap items-center gap-2 border-b border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2">
         <Link href="/" aria-label="Back to home" title="Leave the editor (your work is saved)"
@@ -319,7 +328,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           <SlideRail slides={doc.slides} activeIndex={index} theme={theme} onActivate={activate} dispatch={dispatch} flags={slideFlags} />
         </div>
 
-        <main className="min-h-0 overflow-y-auto p-4 md:p-6">
+        <main className="relative min-h-0 overflow-y-auto p-4 md:p-6">
           <div className="mx-auto max-w-[960px]">
             {/* Toolbar card (owner review page 5): quick inserts and the deck theme. Everything is also in Insert ▾. */}
             <div className="mb-3 hidden flex-nowrap items-center justify-center gap-1 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 shadow-sm md:flex">
@@ -372,11 +381,22 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
               </button>
             ))}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
+          <div className="relative min-h-0 flex-1 overflow-y-auto" role="tabpanel">
             {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} selection={selectedEls} onSelect={setSelectedId} dispatch={dispatch} brand={doc.brand} />}
             {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
             {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} initialScope={aiDraft.scope} doc={doc} slideIndex={index} selectedId={selectedId} theme={theme} dispatch={dispatch} onUndo={() => send({ type: "undo" })} onSelect={setSelectedId} />}
-            {sideTab === "check" && <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}
+            {sideTab === "check" && (
+              <>
+                <CriticPanel doc={doc} review={review} onReview={setReview}
+                  onGo={(id) => { const i = doc.slides.findIndex((s) => s.id === id); if (i >= 0) activate(i); }}
+                  onFix={(instruction, id) => {
+                    const i = id ? doc.slides.findIndex((s) => s.id === id) : -1;
+                    if (i >= 0) activate(i);
+                    openAi(instruction, i >= 0 ? "slide" : "deck");
+                  }} />
+                <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />
+              </>
+            )}
           </div>
         </div>
       </div>

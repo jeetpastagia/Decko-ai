@@ -3,6 +3,7 @@ import type { PresentationDocument, Slide } from "@/slide-engine/schema";
 import type { z } from "zod";
 import type { AIMotionPlan, MotionPlanRequest } from "@/features/motion/ai-plan";
 import type { CopilotPlan, CopilotRequest } from "@/features/copilot/plan";
+import type { Critique, CritiqueRequest } from "@/features/critic/review";
 import type { Attachment } from "@/features/attachments/schema";
 import type { GenerationRequest, Outline, RegenerateSlideRequest as RegenerateSlideRequestSchema } from "./schemas";
 
@@ -47,3 +48,7 @@ export const requestMotionPlan = (body: MotionPlanRequest, signal?: AbortSignal)
 
 export const requestCopilot = (body: CopilotRequest, signal?: AbortSignal) =>
   post<{ plan: CopilotPlan }>("/api/generations/copilot", body, signal).then((r) => r.plan);
+
+/** AI Presentation Critic (v3 Sprint 15 part 2): a review of the deck. */
+export const requestCritique = (body: CritiqueRequest, signal?: AbortSignal) =>
+  post<{ critique: Critique }>("/api/generations/critique", body, signal).then((r) => r.critique);

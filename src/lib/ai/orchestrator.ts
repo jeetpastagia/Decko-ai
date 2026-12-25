@@ -15,9 +15,10 @@ import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { copilotSystemPrompt, motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
 import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
 import { modelCatalog } from "@/features/models/catalog";
+import { AICritique, cleanCritique, Critique, type CritiqueRequest } from "@/features/critic/review";
 import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
 import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
 
@@ -336,5 +337,13 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
   }));
   const parsed = CopilotPlan.safeParse({ ...plan, changes: changes.filter(Boolean) });
   if (!parsed.success) throw new AIError("AI_BAD_RESPONSE", "The AI's suggestions couldn't be used. Please try again.", true);
+  return parsed.data;
+}
+
+/** AI Presentation Critic (v3 Sprint 15 part 2, ADR-035): a review of the deck; nothing in it changes. */
+export async function critiqueDeck(provider: DeckoAIProvider, input: CritiqueRequest, timeoutMs: number): Promise<Critique> {
+  const raw = await callValidated(provider, { task: "critique", system: criticSystemPrompt, user: input, timeoutMs }, AICritique);
+  const parsed = Critique.safeParse(cleanCritique(input, raw));
+  if (!parsed.success) throw new AIError("AI_BAD_RESPONSE", "The AI's review couldn't be used. Please try again.", true);
   return parsed.data;
 }

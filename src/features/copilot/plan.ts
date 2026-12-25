@@ -30,6 +30,27 @@ const textRoles = ["title", "subtitle", "body", "list", "label", "caption"] as c
 
 const Ref = z.string().regex(/^t\d{1,2}$/);
 
+/** The deck's topic, audience, tone and language (from the create form). Shared with the Critic. */
+export const DeckContext = z.object({
+  topic: z.string().trim().max(1000).default(""),
+  audience: z.string().trim().max(100).default("General audience"),
+  tone: z.string().trim().max(60).default("Clear and professional"),
+  language: z.string().trim().min(2).max(40).default("English")
+});
+
+/** One slide described in plain text for the AI (refs, never ids). Shared with the Critic. */
+export const DeckSlide = z.object({
+  layout: z.string().max(30),
+  notes: z.string().max(2000).default(""),
+  texts: z.array(z.object({ ref: Ref, role: z.enum(textRoles), text: z.string().max(1200) })).max(MAX_COPILOT_TEXTS),
+  /** Non-text things on the slide, described in words (photos, charts, 3D models). */
+  visuals: z.array(z.string().max(200)).max(10).default([]),
+  /** The slide's chart, diagram or table data, so a rewrite can keep it. */
+  data: z.object({ chart: SlideContent.shape.chart, diagram: SlideContent.shape.diagram, table: SlideContent.shape.table }).optional(),
+  /** How many sources the slide cites (the Critic checks claims against this). */
+  sources: z.number().int().min(0).max(50).default(0)
+});
+
 /** Body of POST /api/generations/copilot. */
 export const CopilotRequest = z
   .object({
@@ -39,27 +60,9 @@ export const CopilotRequest = z
     currentSlide: z.number().int().min(1),
     /** Text box selected on the current slide (scope "selection"). */
     selection: Ref.optional(),
-    context: z.object({
-      topic: z.string().trim().max(1000).default(""),
-      audience: z.string().trim().max(100).default("General audience"),
-      tone: z.string().trim().max(60).default("Clear and professional"),
-      language: z.string().trim().min(2).max(40).default("English")
-    }),
+    context: DeckContext,
     deckTitle: z.string().trim().max(200).default(""),
-    slides: z
-      .array(
-        z.object({
-          layout: z.string().max(30),
-          notes: z.string().max(2000).default(""),
-          texts: z.array(z.object({ ref: Ref, role: z.enum(textRoles), text: z.string().max(1200) })).max(MAX_COPILOT_TEXTS),
-          /** Non-text things on the slide, described in words (photos, charts, 3D models). */
-          visuals: z.array(z.string().max(200)).max(10).default([]),
-          /** The slide's chart, diagram or table data, so a rewrite can keep it. */
-          data: z.object({ chart: SlideContent.shape.chart, diagram: SlideContent.shape.diagram, table: SlideContent.shape.table }).optional()
-        })
-      )
-      .min(1)
-      .max(MAX_COPILOT_SLIDES)
+    slides: z.array(DeckSlide).min(1).max(MAX_COPILOT_SLIDES)
   })
   .refine((r) => r.currentSlide <= r.slides.length, { message: "currentSlide must point into slides", path: ["currentSlide"] })
   .refine((r) => r.scope !== "selection" || Boolean(r.selection), { message: "selection is needed for this scope", path: ["selection"] });
@@ -266,7 +269,7 @@ export function copilotInput(doc: PresentationDocument, instruction: string, opt
     } catch {
       data = undefined; // unusual slide: describe it without data
     }
-    return { layout: slide.layoutId ?? "custom", notes: slide.speakerNotes.slice(0, 2000), texts, visuals, ...(data ? { data } : {}) };
+    return { layout: slide.layoutId ?? "custom", notes: slide.speakerNotes.slice(0, 2000), texts, visuals, ...(data ? { data } : {}), sources: Math.min(50, slide.sources.length) };
   });
   const scope = options.scope === "selection" && !selection ? "slide" : options.scope;
   const c = options.context;

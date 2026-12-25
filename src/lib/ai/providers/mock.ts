@@ -57,6 +57,7 @@ function defaultResponder(input: StructuredRequest): unknown {
     };
   }
   if (input.task === "copilot") return mockCopilot(input.user as MockCopilotInput);
+  if (input.task === "critique") return mockCritique(input.user as MockCopilotInput);
   if (input.task === "slide_regenerate") {
     const r = input.user as { current: { title: string; bullets?: string[] }; instruction?: string };
     return {
@@ -138,4 +139,18 @@ function mockCopilot(c: MockCopilotInput): unknown {
     summary: "Made the slide shorter and more professional (mock provider).",
     changes: [{ action: "edit", slide: n, why: "Cut the text by half.", texts: s.texts.map((t) => ({ ref: t.ref, text: t.role === "title" ? `${t.text} (edited)` : half(t.text) })) }]
   };
+}
+
+/** Critic (v3 Sprint 15 part 2): a fixed-shape review built from the deck, marked as mock. */
+function mockCritique(c: Pick<MockCopilotInput, "slides">): unknown {
+  const words = (s: MockCopilotInput["slides"][number]) => s.texts.reduce((n, t) => n + t.text.split(/\s+/).filter(Boolean).length, 0);
+  const wordiest = c.slides.reduce((best, s, i) => (words(s) > words(c.slides[best]) ? i : best), 0);
+  const numbered = c.slides.findIndex((s) => s.texts.some((t) => /\d/.test(t.text)) && !(s as { sources?: number }).sources);
+  const findings: unknown[] = [
+    { slide: wordiest + 1, category: "dense", severity: "high", problem: `Slide ${wordiest + 1} has the most text in the deck (mock review).`, suggestion: "Keep 3–4 short points and move the detail into the speaker notes.", fix: "Cut this slide to 4 short bullets and move the details into the speaker notes" },
+    { slide: 0, category: "story", severity: "medium", problem: "The deck doesn't end with a clear next step (mock review).", suggestion: "Close with what you want the audience to do.", fix: "Suggest the next slides that end the deck with a clear call to action" },
+    { slide: 1, category: "clarity", severity: "low", problem: "The title could say the main point (mock review).", suggestion: "Rewrite the title as one clear claim.", fix: "Rewrite the title so it states the main point" }
+  ];
+  if (numbered >= 0) findings.push({ slide: numbered + 1, category: "claim", severity: "medium", problem: `Slide ${numbered + 1} states figures without a source (mock review).`, suggestion: "Add where the numbers come from in the notes or as a source." });
+  return { score: 68, summary: "Mock review: a clear start, but some slides are dense and the ending is weak.", strengths: ["Clear topic from the first slide", "Consistent design"], findings };
 }

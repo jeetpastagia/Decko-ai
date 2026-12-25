@@ -274,6 +274,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Preview, then one undo step:** the browser resolves each ticked change against the deck as it is now (a slide deleted meanwhile is skipped), shows before → after thumbnails, and applies everything as a single `batch` operation (new ops: `batch`, `insert_built_slide`, `set_locale`). Deletions run last so slide numbers in the plan stay valid.
 - One request = one AI slide edit in the daily allowance (`kind: "slide"`), no migration. Route `/api/generations/copilot`, 120 s limit for whole-deck translations.
 
+## ADR-035 — AI Presentation Critic and the extended quality checker (v3 Sprint 15 part 2, 2026-12-26)
+**Context:** review PDF page 8 asks for an "AI Presentation Critic" (weak storytelling, dense slides, unsupported claims, missing information, with specific edits) and a "Quality checker" (overflow, overlap, inconsistent fonts, poor contrast, low-resolution assets).
+**Decision:**
+- **Critic = advice only.** `POST /api/generations/critique` gets the same plain-text deck description as the Copilot (refs, never ids; plus each slide's source count and an optional goal) and returns a score, summary, up to 3 strengths and up to 20 findings (`slide` 0 = whole deck, category story/dense/claim/missing/clarity, severity, problem, suggestion, optional `fix`). `cleanCritique` drops findings about slides that don't exist, de-duplicates, maps loose categories, clips text and sorts worst first. Nothing in the deck changes.
+- **Fixes go through the Copilot.** A finding's `fix` is a Copilot instruction; "Fix with Copilot" opens the AI tab with it (scope = that slide, or the whole deck), so every edit is previewed and undoable as one step (ADR-034). No second editing path. Fixes needing facts only the user has (real numbers, sources) are left out by the prompt.
+- The review is kept in the editor (survives tab switches), remembers slide ids so findings follow moved slides, and says when the deck has been edited since.
+- Same quota as the Copilot (one AI slide edit), no migration.
+- **Quality checker stays rule-based and instant** (no AI): overlap of things to read or look at (text uses an estimate of where its letters are, not its box; full-slide photos and groups don't count), rotated elements poking off the slide (with a "move onto the slide" fix; unrotated boxes are already kept on the slide by `normalizeElement`), more than 3 font families (one warning) and titles in an odd font (tip with "use the same font"), own photos shown more than 1.5× their pixels on a Full HD screen (stock photos are fetched at the right size), empty photo frames, missing alt text, and contrast on stock photos using their average colour (own photos: unknown, not guessed).
+**Consequences:** Critic quality depends on the model and wasn't tested with real Gemini in CI (tests use the mock provider). Overlap is approximate for text (letter-width estimate); it's tuned to give no warnings on the built-in templates and generated decks.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.
