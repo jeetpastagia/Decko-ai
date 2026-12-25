@@ -9,6 +9,7 @@ import { DeckoLogo } from "@/components/brand/DeckoLogo";
 
 import { FEEDBACK_URL } from "./links";
 import { ProfileMenu } from "./ProfileMenu";
+import { SiteFooter } from "./SiteFooter";
 
 export { FEEDBACK_URL };
 
@@ -91,6 +92,7 @@ export function AppShell({ active, crumb, actions, search, children }: { active:
           </div>
         </header>
         <div className="page-content">{children}</div>
+        <SiteFooter />
       </section>
     </main>
   );

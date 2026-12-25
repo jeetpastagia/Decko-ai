@@ -64,3 +64,18 @@ describe("boot script", () => {
     expect(root.dataset.uiMotion).toBe("reduced");
   });
 });
+
+describe("Site footer", () => {
+  it("shows the product links and only the contact details the owner chose", async () => {
+    const { SiteFooter } = await import("@/components/shell/SiteFooter");
+    render(<SiteFooter />);
+    const footer = screen.getByRole("contentinfo", { name: "Site footer" });
+    expect(within(footer).getByRole("link", { name: "Templates" })).toHaveAttribute("href", "/templates");
+    expect(within(footer).getByRole("link", { name: "jeetpastagia@gmail.com" })).toHaveAttribute("href", "mailto:jeetpastagia@gmail.com");
+    expect(within(footer).getByRole("link", { name: "Instagram · @built_by_jeet" })).toHaveAttribute("href", "https://www.instagram.com/built_by_jeet/");
+    expect(within(footer).getByRole("link", { name: "Jeet Pastagia" })).toHaveAttribute("target", "_blank");
+    for (const a of within(footer).getAllByRole("link")) {
+      if (a.getAttribute("target") === "_blank") expect(a).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  });
+});

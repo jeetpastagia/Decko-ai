@@ -11,7 +11,6 @@ import { useAuth } from "@/features/auth/useAuth";
 import { AppShell } from "@/components/shell/AppShell";
 import { Library } from "@/components/library/Library";
 import { SearchBox } from "@/components/search/SearchBox";
-import { DeckoLogo } from "@/components/brand/DeckoLogo";
 import { UserCount } from "@/components/stats/UserCount";
 import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
 import { setPendingAttachments } from "@/features/attachments/handoff";
@@ -19,7 +18,6 @@ import { saveTopicDraft } from "@/features/generation/topic-draft";
 import { FREE_DECKS_PER_DAY, GUEST_DECKS_PER_DAY } from "@/features/usage/limits";
 
 /** "2.0.0" → "2.0"; patch releases show in full ("2.0.1"). */
-const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "2.0";
 
 
 /** Sample decks for first-time visitors (owner review, item 03), each playable with its motion and 3D world. */
@@ -124,7 +122,6 @@ export default function Home() {
             <span>See how Decko turns one idea into a deck with motion and 3D.</span>
           </div>
 
-          <footer className="footer"><span className="inline-flex items-center gap-1.5"><DeckoLogo size={14} /> DECKO AI</span><span>Ideas, beautifully presented.</span><span>Version {appVersion}</span></footer>
     </AppShell>
   );
 }
