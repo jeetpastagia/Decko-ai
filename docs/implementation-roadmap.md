@@ -394,6 +394,11 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Login / sign-up** as a split screen with 3D sample slides; **Account** inside the app menu.
 - Next: part 3 — Library, Present and the presenter view; then a site footer; then the v3 release posts.
 
+### v3 redesign — login dark look + site footer (2026-12-25, branch `feat/v3-login-dark-footer`)
+- **Login / sign-up in dark:** a black stage with soft coloured light behind the slides, a faint dot grid, a gradient headline and three feature chips. The floating slides now sit in a fixed 16:10 stage, so they never run off the screen at any window size.
+- **Site footer** under every app screen: Product and Workspace links, Help & feedback, and the maker's contact details (name, LinkedIn, Instagram, email — the ones the owner chose). Replaces the one-line footer on Home.
+- Phones: the sample-deck tabs fade at the right edge to show they scroll.
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).

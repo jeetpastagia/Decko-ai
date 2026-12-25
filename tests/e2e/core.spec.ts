@@ -520,7 +520,7 @@ test("charts, tables and diagrams: insert, paste data, present with motion, expo
 test("templates: open from the menu, preview with motion, fill one in yourself", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Templates" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Templates" }).click();
   await expect(page).toHaveURL(/\/templates$/);
   await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Education" }).click();
@@ -545,7 +545,7 @@ test("templates: open from the menu, preview with motion, fill one in yourself",
 test("brand kit: set it up, new decks get it, the PowerPoint has it", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Brand kit" }).click();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Brand kit" }).click();
   await expect(page.getByRole("heading", { name: "Brand kit", level: 1 })).toBeVisible();
   // A tiny PNG logo, made in the page.
   const logo = await page.evaluate(async () => {
