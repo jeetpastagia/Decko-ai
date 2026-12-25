@@ -1,4 +1,5 @@
-import type { DeckoAIProvider, StructuredRequest } from "../types";
+import type { DeckoAIProvider, ResearchRequest, StructuredRequest } from "../types";
+import type { GroundedAnswer } from "@/features/research/sources";
 
 /**
  * Deterministic fake provider for tests and offline development
@@ -12,6 +13,9 @@ export function createMockProvider(
     getCapabilities: () => ({ structuredOutput: true, vision: false, toolCalling: false }),
     async generateStructured(input) {
       return { data: respond(input), provider: "mock", model: "mock-1" };
+    },
+    async research(input) {
+      return mockResearch(input);
     }
   };
 }
@@ -21,6 +25,7 @@ function defaultResponder(input: StructuredRequest): unknown {
     topic?: string;
     slideCountRange?: { min: number; max: number };
     endWithThankYouSlide?: boolean;
+    sources?: { n: number }[];
     writeSlides?: { slideNumber: number; isFirstSlide: boolean; isLastSlide: boolean; isThankYouSlide?: boolean; title: string; keyPoints: string[] }[];
   };
   if (input.task === "outline") {
@@ -88,7 +93,9 @@ function defaultResponder(input: StructuredRequest): unknown {
         stat: "42%", // only kept when "42" is in the topic/outline
         attribution: "Mock provider"
       },
-      speakerNotes: `Sample notes for "${slide.title}".`
+      speakerNotes: `Sample notes for "${slide.title}".`,
+      // A researched deck: each content slide cites one sample source.
+      ...(user.sources?.length ? { sources: [user.sources[(slide.slideNumber - 1) % user.sources.length].n] } : {})
     }))
   };
 }
@@ -170,5 +177,28 @@ function mockRedesign(r: MockRedesignInput): unknown {
       if (s.hasPicture) return { layoutId: "photo", content: { title, bullets: lines.slice(0, 4), imageQuery: "team at work" }, speakerNotes: "" };
       return { layoutId: "bullets", content: { title, bullets: lines.slice(0, 6) }, speakerNotes: "" };
     })
+  };
+}
+
+/**
+ * Sample web research (AI_PROVIDER=mock): two fixed pages on example.org, so tests
+ * and offline runs never touch the web. The topic text never appears in the links.
+ */
+function mockResearch(input: ResearchRequest): GroundedAnswer {
+  const topic = /Topic for a presentation: (.*)/.exec(input.prompt)?.[1]?.trim() || "the topic";
+  const first = `Sample finding one about ${topic.slice(0, 80)} (mock provider).`;
+  const second = "Sample finding two, from a second sample source.";
+  return {
+    text: `${first}\n${second}`,
+    chunks: [
+      { uri: "https://example.org/research/overview", title: "Sample overview — example.org" },
+      { uri: "https://example.org/research/report", title: "Sample report" }
+    ],
+    supports: [
+      { text: first, chunks: [0] },
+      { text: second, chunks: [1] }
+    ],
+    queries: [`${topic.slice(0, 80)} facts`],
+    suggestionsHtml: '<div style="font:13px sans-serif;color:#5f6368">Google Search suggestions (mock): <a href="https://www.google.com/search?q=sample" style="color:#1a73e8">sample search</a></div>'
   };
 }

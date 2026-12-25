@@ -65,7 +65,7 @@ export function PrintDeck({ deck, autoPrint, backHref = "/editor" }: { deck: Pre
       <div className="print-pages mx-auto flex max-w-[1000px] flex-col gap-6 bg-[#f4f3f9] p-6">
         {deck.slides.map((slide, i) => (
           <div key={slide.id} className="print-page rounded-md shadow-[0_4px_18px_#1b173c1f]">
-            <SlideRenderer slide={slide} theme={theme} label={`Slide ${i + 1} of ${deck.slides.length}`} />
+            <SlideRenderer links slide={slide} theme={theme} label={`Slide ${i + 1} of ${deck.slides.length}`} />
           </div>
         ))}
       </div>

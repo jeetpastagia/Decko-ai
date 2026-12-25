@@ -12,6 +12,7 @@ import { BrandPanel } from "./BrandPanel";
 import type { Brand } from "@/slide-engine/schema";
 import { ChartProperties, DiagramProperties, TableProperties } from "./VisualProperties";
 import { ModelPicker } from "./ModelPicker";
+import { SourcesSection } from "./SourcesSection";
 import { modelName } from "@/features/models/catalog";
 import type { Theme } from "@/slide-engine/themes";
 import { fontIds, fonts, type FontId } from "@/slide-engine/fonts";
@@ -145,6 +146,25 @@ function ToggleButton({ label, pressed, onClick, children }: { label: string; pr
   );
 }
 
+/** Link a text box to a web page; it opens when clicked while presenting and in PowerPoint. */
+function LinkField({ el, slideId, dispatch }: { el: TextElement; slideId: string; dispatch: (op: Operation) => void }) {
+  const [value, setValue] = useState(el.href ?? "");
+  const save = () => {
+    const href = value.trim();
+    if (href === (el.href ?? "")) return;
+    dispatch({ type: "set_text_link", slideId, elementId: el.id, href: href || null });
+  };
+  const bad = value.trim() !== "" && !/^https?:\/\/\S+$/i.test(value.trim());
+  return (
+    <label className="block">
+      <span className={labelCls}>LINK</span>
+      <input className={field} type="url" inputMode="url" placeholder="https://… (opens when presenting)" value={value} maxLength={2000} aria-invalid={bad || undefined}
+        onChange={(e) => setValue(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />
+      {bad && <span className="mt-1 block text-[10.5px] text-[var(--ed-bad)]">Links must start with http:// or https://</span>}
+    </label>
+  );
+}
+
 function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; slideId: string; theme: Theme; dispatch: (op: Operation) => void }) {
   const style = (patch: Partial<TextStyle>) => dispatch({ type: "update_text_style", slideId, elementId: el.id, style: patch });
   const fontValue = el.style.customFont ? `font:${el.style.customFont}` : el.style.fontFamilyToken;
@@ -161,6 +181,7 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
         <textarea className={`${field} min-h-[80px] resize-y`} value={el.content} maxLength={5000}
           onChange={(e) => dispatch({ type: "update_text", slideId, elementId: el.id, content: e.target.value })} />
       </label>
+      <LinkField key={el.id} el={el} slideId={slideId} dispatch={dispatch} />
       <label className="block">
         <span className={labelCls}>FONT</span>
         <select className={field} value={fontValue} onChange={(e) => onFont(e.target.value)}
@@ -447,6 +468,9 @@ export function PropertiesPanel(props: Props) {
         <>
           <Section title="Slide layout">
             <LayoutPicker slide={slide} theme={theme} dispatch={dispatch} />
+          </Section>
+          <Section title={`Sources${slide.sources.length ? ` (${slide.sources.length})` : ""}`}>
+            <SourcesSection key={slide.id} slide={slide} dispatch={dispatch} />
           </Section>
           <Section title="Brand">
             <BrandPanel brand={props.brand} dispatch={dispatch} />

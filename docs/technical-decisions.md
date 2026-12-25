@@ -294,6 +294,19 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - The user picks theme, motion style and 3D world; the Brand Kit applies as for every new deck. Counts as one AI deck; no migration. Up to 40 slides.
 **Consequences:** layout quality depends on the model (tested with the mock provider). Only the first table/chart per slide is a real element; others are kept as notes text. Shapes, SmartArt and drawings (EMF/WMF/SVG) aren't converted.
 
+## ADR-037 — Research with sources: web search, citations, a Sources slide (v3 Sprint 16 part 2, 2026-12-28)
+**Context:** review PDF page 8 asks for research with clickable citations, source slides, flags on unverified claims, and a clear line between the user's documents and the web. Until now every deck fact came from the model's memory (or the user's files) with no way to check it.
+**Decision:**
+- **Opt-in "Research the web and cite sources"** on the Create page (`GenerationRequest.research`, default off). The outline step first runs one grounded search: Gemini with the `google_search` tool, as a separate plain-text call because search can't be combined with a JSON response schema. The provider contract gets an optional `research()` method; the mock returns two fixed example.org pages.
+- **Sources are numbered by code** (`lib/ai/research.ts`): grounding chunks become web sources 1…12 in order of use (one number per page); grounding supports put `[n]` markers into the findings. Attached files are added as "Your file" sources after the web pages. The outline keeps `sources` and `research` (findings, queries) and carries them to the slide writer, which returns source numbers per slide; code maps them to `SourceReference`s (unknown numbers dropped, never on the cover or closing slide) and appends "Sources" slides (8 per slide, each line a linked text box) before the thank-you slide.
+- **Links are safe:** Gemini's source links are redirects on `vertexaisearch.cloud.google.com`; the server reads only that host's `Location` header (`redirect: "manual"`, 4 s timeout) and never fetches the pages themselves (no SSRF). Only http/https links are accepted everywhere (`TextElement.href`, `SourceReference.url`).
+- **Google's terms:** the "Search suggestions" HTML is shown on the outline step, inside a sandboxed iframe (no scripts, no same-origin), and is not sent back or stored in the deck.
+- **A failed search never blocks the deck:** the outline is made without research and says so (`researchUnavailable`); rate limits and blocked requests still go to the user.
+- **Links:** text boxes can link to a page (`set_text_link`, Design panel "Link"); links open while presenting, in the speaker view, in printed PDFs and as PowerPoint hyperlinks, never in the editor (where clicks select). Each slide has an editable Sources list (`set_sources`).
+- **Unverified claims:** the instant quality check flags a percentage, currency amount, "million/billion…", "3×" or a superlative ("world's largest") on a slide with no sources, and charts without a source or note: a warning in a deck that cites sources, a tip otherwise. Plain years don't count. Cover, closing and Sources slides are skipped.
+- Research is part of the outline request (same quota); no migration.
+**Consequences:** Google Search grounding has its own free-tier limits and billing in the Gemini API and wasn't tested with the real API in CI (tests use the mock provider). Source titles are what Google returns (often just the site name). The Sources slide title is in English.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

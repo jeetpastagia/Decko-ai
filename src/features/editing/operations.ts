@@ -9,7 +9,8 @@ import { buildSlide, carryVisuals, slidePhoto, slideToContent, type LayoutId, ty
 import { newId } from "@/slide-engine/ids";
 import { normalizeElement } from "@/slide-engine/schema/normalize";
 import { ChartElement as ChartElementSchema, DiagramElement as DiagramElementSchema, ModelElement as ModelElementSchema, Photo, TableElement as TableElementSchema, UploadedPhoto } from "@/slide-engine/schema";
-import { Brand as BrandSchema, Slide as SlideSchema } from "@/slide-engine/schema";
+import { Brand as BrandSchema, Slide as SlideSchema, SourceReference as SourceSchema, TextElement as TextElementSchema } from "@/slide-engine/schema";
+import type { SourceReference } from "@/slide-engine/schema";
 import type { AmbientKind, Brand, ChartElement, ColorToken, DiagramElement, TableElement, ElementBuild, ImageElement, ModelElement, ModelSource, MotionStyle, PresentationDocument, ShapeElement, Slide, SlideElement, SlideTransition, TextElement, TextStyle, WorldKind, WorldSpeed } from "@/slide-engine/schema";
 import { directMotion, directSlide } from "@/features/motion/director";
 import { deckStyle } from "@/features/motion/engine";
@@ -50,6 +51,10 @@ export type Operation =
   | { type: "change_layout"; slideId: string; layoutId: LayoutId }
   | { type: "replace_slide"; slideId: string; slide: Slide }
   | { type: "update_notes"; slideId: string; speakerNotes: string }
+  /** The slide's sources (v3 Sprint 16 part 2). */
+  | { type: "set_sources"; slideId: string; sources: SourceReference[] }
+  /** Link a text box to a web page (http/https), or remove its link with null. */
+  | { type: "set_text_link"; slideId: string; elementId: string; href: string | null }
   // AI Copilot (v3 Sprint 15)
   | { type: "insert_built_slide"; /** null = at the start. */ afterSlideId: string | null; slide: Slide }
   | { type: "set_locale"; locale: string }
@@ -363,6 +368,21 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
 
     case "update_notes":
       return withSlide(doc, op.slideId, (slide) => ({ ...slide, speakerNotes: op.speakerNotes.slice(0, 10000) }));
+
+    case "set_sources": {
+      const sources = SourceSchema.array().max(50).safeParse(op.sources);
+      if (!sources.success) throw new OperationError("Invalid sources");
+      return withSlide(doc, op.slideId, (slide) => ({ ...slide, sources: sources.data }));
+    }
+
+    case "set_text_link":
+      return withElement(doc, op.slideId, op.elementId, (el) => {
+        const { href: _old, ...text } = asText(el); // eslint-disable-line @typescript-eslint/no-unused-vars
+        if (op.href === null) return text;
+        const href = TextElementSchema.shape.href.safeParse(op.href.trim());
+        if (!href.success || !href.data) throw new OperationError("Links must start with http:// or https://");
+        return { ...text, href: href.data };
+      });
 
     case "insert_built_slide": {
       // A slide the AI wrote (v3 Sprint 15). Validated like a saved deck; keeps its id unless taken.

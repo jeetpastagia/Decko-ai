@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Globe2, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
@@ -13,6 +13,7 @@ import { useAiUsage } from "@/components/account/UsageMeter";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
+import { ResearchSources } from "./ResearchSources";
 import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
 import { clearPendingAttachments, peekPendingAttachments } from "@/features/attachments/handoff";
 import { startGuest } from "@/features/auth/guest";
@@ -64,7 +65,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     durationMinutes: 10,
     themeId: defaultThemeId,
     thankYouSlide: true,
-    detail: "detailed"
+    detail: "detailed",
+    research: false
   });
   // Files attached on the home page arrive here; more can be added below the topic.
   const tray = useAttachments(peekPendingAttachments);
@@ -262,6 +264,16 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
               </fieldset>
             </div>
             <fieldset className="m-0 border-0 p-0">
+              <legend className={label}>SOURCES</legend>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[#eae9f1] bg-white p-2.5">
+                <input type="checkbox" checked={form.research} onChange={(e) => set("research", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#6a4ee6]" />
+                <span>
+                  <span className="flex items-center gap-1.5 text-[12px] font-bold text-[#25233a]"><Globe2 size={13} className="text-[#6246dc]" aria-hidden /> Research the web and cite sources</span>
+                  <span className="block text-[10.5px] text-[#6e6c80]">Finds current facts with Google Search. Slides cite them, and the deck ends with clickable sources{tray.items.length ? " (your files are listed too)" : ""}.</span>
+                </span>
+              </label>
+            </fieldset>
+            <fieldset className="m-0 border-0 p-0">
               <legend className={label}>THEME</legend>
               <div className="flex flex-wrap gap-2">
                 {themes.map((t) => (
@@ -274,7 +286,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
               </div>
             </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="m-0 flex items-center gap-1.5 text-[11px] text-[#6e6c80]"><ShieldCheck size={14} /> Your topic{tray.items.length ? ", attached files" : ""} and outline are sent to Google Gemini to generate content.</p>
+              <p className="m-0 flex items-center gap-1.5 text-[11px] text-[#6e6c80]"><ShieldCheck size={14} /> Your topic{tray.items.length ? ", attached files" : ""} and outline are sent to Google Gemini to generate content{form.research ? ", and the topic is searched with Google Search" : ""}.</p>
               <button type="submit" disabled={busy !== null || tray.busy} className="generate-button">{busy === "outline" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate outline <ArrowRight size={15} /></button>
             </div>
           </form>
@@ -282,6 +294,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
 
         {step === "outline" && outline && (
           <div className="space-y-4">
+            <ResearchSources outline={outline} />
             <OutlineEditor outline={outline} onChange={setOutline} />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0eef6] pt-4">
               <div className="flex gap-2">
@@ -296,7 +309,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         {busy && (
           <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#f6f3ff] px-4 py-3 text-[12px] text-[#4b3aa8]">
             <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" />
-              {busy === "outline" ? "Planning your story…" : "Writing and designing your slides…"} {elapsed}s
+              {busy === "outline" ? (form.research ? "Researching the web and planning your story…" : "Planning your story…") : "Writing and designing your slides…"} {elapsed}s
               {elapsed > 25 && <span className="text-[#6e6c80]"> — the AI is busy, still working</span>}
             </span>
             <button type="button" onClick={cancel} className="rounded-md border border-[#d8ceff] bg-white px-2.5 py-1 text-[11px] font-semibold">Cancel</button>

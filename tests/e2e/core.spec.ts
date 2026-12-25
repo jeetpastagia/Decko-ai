@@ -666,3 +666,31 @@ test("AI Redesign: upload a PowerPoint, keep its content, open the new design in
   await expect(page.getByLabel(/Speaker notes/i)).toHaveValue(/Original presenter notes\.[\s\S]*Finding 8/);
   expect(errors).toEqual([]);
 });
+
+test("Research: search the web, see the sources, cite them on slides, click them when presenting", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/create");
+  await page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i }).fill("Solar energy for schools");
+  await page.getByRole("checkbox", { name: /Research the web/ }).check();
+  await expect(page.getByText(/searched with Google Search/)).toBeVisible();
+  await page.getByRole("button", { name: /Generate outline/ }).click();
+
+  const found = page.getByRole("region", { name: "Sources" });
+  await expect(found.getByRole("link", { name: /Sample overview/ })).toHaveAttribute("href", "https://example.org/research/overview");
+  await expect(page.getByTitle("Google Search suggestions")).toBeVisible();
+
+  await page.getByRole("button", { name: /Generate \d+ slides/ }).click();
+  await expect(page).toHaveURL(/\/editor$/);
+  const rail = page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide \d+$/ });
+  const total = await rail.count();
+  await rail.nth(1).click();
+  const panel = page.getByRole("complementary", { name: "Properties" });
+  await expect(panel.getByRole("list", { name: "Sources on this slide" }).getByRole("link")).toHaveCount(1);
+
+  // The Sources slide sits just before the thank-you slide; its links open while presenting.
+  await page.goto(`/present?slide=${total - 1}`);
+  const slide = page.getByRole("group", { name: `Slide ${total - 1} of ${total}` });
+  await expect(slide.getByRole("link", { name: /Sample report/ })).toHaveAttribute("href", "https://example.org/research/report");
+  // The suggestions frame is sandboxed without scripts on purpose; the browser notes that it blocked one.
+  expect(errors.filter((e) => !e.includes("about:srcdoc"))).toEqual([]);
+});

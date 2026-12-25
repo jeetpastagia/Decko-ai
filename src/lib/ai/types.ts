@@ -28,10 +28,15 @@ export type StructuredResult = {
   usage?: { inputTokens?: number; outputTokens?: number };
 };
 
+/** A web-search question (v3 Sprint 16 part 2): plain-text answer grounded in search results. */
+export type ResearchRequest = { task: string; system: string; prompt: string; timeoutMs: number };
+
 export interface DeckoAIProvider {
   id: string;
   getCapabilities(): ModelCapabilities;
   generateStructured(input: StructuredRequest): Promise<StructuredResult>;
+  /** Web research with sources. Optional: providers without web search leave it out. */
+  research?(input: ResearchRequest): Promise<import("@/features/research/sources").GroundedAnswer>;
 }
 
 /** Safe, user-presentable error codes. Never include provider details or secrets. */

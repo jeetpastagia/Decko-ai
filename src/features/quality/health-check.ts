@@ -12,7 +12,9 @@ export type IssueSeverity = "error" | "warning" | "tip";
 export type IssueKind =
   | "overflow" | "contrast" | "tiny_text" | "too_many_words" | "too_many_bullets" | "empty_text" | "missing_notes" | "duplicate_title"
   // v3 Sprint 15 part 2: the extended quality checker.
-  | "overlap" | "off_slide" | "too_many_fonts" | "odd_font" | "low_resolution" | "empty_photo" | "missing_alt";
+  | "overlap" | "off_slide" | "too_many_fonts" | "odd_font" | "low_resolution" | "empty_photo" | "missing_alt"
+  // v3 Sprint 16 part 2: a figure or strong claim with no source on the slide.
+  | "unsourced_claim";
 export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font";
 
 export type Issue = {
@@ -130,9 +132,32 @@ const isBackdrop = (e: SlideElement) => (e.type === "image" || e.type === "model
 const kindName = (e: SlideElement) =>
   e.type === "text" ? (e.role === "title" ? "the title" : "a text box") : e.type === "image" ? "a photo" : e.type === "model" ? "a 3D model" : `a ${e.type}`;
 
+/** Figures and strong claims an audience may ask "says who?" about. Plain years don't count. */
+const CLAIM_PATTERNS = [
+  /\d(?:[\d,.]*\d)?\s?%/,
+  /[$€£₹¥]\s?\d/,
+  /\d(?:[\d,.]*\d)?\s?(?:million|billion|trillion|crore|lakh|thousand)\b/i,
+  /\b\d+(?:\.\d+)?\s?[x×](?!\w)/,
+  /\b(?:largest|biggest|fastest|highest|lowest|most popular|fastest-growing|world'?s (?:first|largest|biggest|leading)|record-breaking|number one)\b/i
+];
+
+/** The first figure or strong claim in `text`, if any (e.g. "68%"). */
+export function findClaim(text: string): string | null {
+  for (const pattern of CLAIM_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return match[0].trim();
+  }
+  return null;
+}
+
+/** Slides that never need a source: the cover, closings and the Sources slide itself. */
+const NO_SOURCE_LAYOUTS = new Set(["title", "closing", "sources"]);
+
 export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: OverflowMap = new Map()): Issue[] {
   const issues: Issue[] = [];
   const titleSeen = new Map<string, number>();
+  // In a deck that cites sources, a missing one matters more.
+  const deckHasSources = doc.slides.some((s) => s.sources.length > 0);
 
   doc.slides.forEach((slide, slideIndex) => {
     const add = (issue: Omit<Issue, "id" | "slideId" | "slideIndex">) =>
@@ -207,6 +232,18 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
     }
 
     if (!slide.speakerNotes.trim()) add({ kind: "missing_notes", severity: "tip", message: "No speaker notes yet." });
+
+    if (!slide.sources.length && slideIndex > 0 && !NO_SOURCE_LAYOUTS.has(slide.layoutId)) {
+      const claim = texts.map((t) => ({ t, found: findClaim(t.content) })).find((c) => c.found);
+      const chart = slide.elements.find((e) => e.type === "chart" && !e.dataNote?.trim());
+      if (claim) {
+        add({ kind: "unsourced_claim", severity: deckHasSources ? "warning" : "tip", elementId: claim.t.id,
+          message: `"${claim.found}" has no source on this slide. Check it, then add where it comes from under Sources.` });
+      } else if (chart) {
+        add({ kind: "unsourced_claim", severity: deckHasSources ? "warning" : "tip", elementId: chart.id,
+          message: "This chart doesn't say where its numbers come from. Add a source, or a note under the chart." });
+      }
+    }
 
     const title = texts.find((t) => t.role === "title")?.content.trim().toLowerCase();
     if (title) {

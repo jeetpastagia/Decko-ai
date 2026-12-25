@@ -1,13 +1,21 @@
 import "server-only";
-import { AIError, type DeckoAIProvider, type StructuredRequest, type StructuredResult } from "../types";
+import { AIError, type DeckoAIProvider, type ResearchRequest, type StructuredRequest, type StructuredResult } from "../types";
+import type { GroundedAnswer } from "@/features/research/sources";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_ATTEMPTS = 3;
 
 type GeminiOptions = { apiKey: string; model: string; thinkingLevel?: string };
 
+type GroundingMetadata = {
+  webSearchQueries?: string[];
+  searchEntryPoint?: { renderedContent?: string };
+  groundingChunks?: { web?: { uri?: string; title?: string } }[];
+  groundingSupports?: { segment?: { text?: string }; groundingChunkIndices?: number[] }[];
+};
+
 type GeminiResponse = {
-  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string; groundingMetadata?: GroundingMetadata }[];
   promptFeedback?: { blockReason?: string };
   modelVersion?: string;
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
@@ -30,21 +38,8 @@ function attachmentParts(input: StructuredRequest) {
  * The key is sent in a header, never in the URL, so it cannot leak into logs.
  */
 export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOptions): DeckoAIProvider {
-  async function callOnce(input: StructuredRequest, deadline: number): Promise<StructuredResult> {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
-
-    const body = {
-      systemInstruction: { parts: [{ text: input.system }] },
-      contents: [{ role: "user", parts: [{ text: JSON.stringify(input.user) }, ...attachmentParts(input)] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseJsonSchema: input.schema,
-        temperature: 0.7,
-        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {})
-      }
-    };
-
+  /** One request to Gemini; maps HTTP problems to safe errors. */
+  async function post(body: unknown, remaining: number): Promise<GeminiResponse> {
     let response: Response;
     try {
       response = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
@@ -74,6 +69,26 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
       throw new AIError("AI_UNAVAILABLE", "The AI service had a temporary problem.", response.status >= 500);
     }
 
+    return json;
+  }
+
+  async function callOnce(input: StructuredRequest, deadline: number): Promise<StructuredResult> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
+
+    const body = {
+      systemInstruction: { parts: [{ text: input.system }] },
+      contents: [{ role: "user", parts: [{ text: JSON.stringify(input.user) }, ...attachmentParts(input)] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseJsonSchema: input.schema,
+        temperature: 0.7,
+        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {})
+      }
+    };
+
+    const json = await post(body, remaining);
+
     if (json.promptFeedback?.blockReason) {
       throw new AIError("AI_BLOCKED", "The AI declined this request. Try rephrasing the topic.", false);
     }
@@ -100,9 +115,49 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
     };
   }
 
+  /** Grounding with Google Search: a plain-text answer (search can't be combined with a JSON schema on every model). */
+  async function researchOnce(input: ResearchRequest, deadline: number): Promise<GroundedAnswer> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
+    const json = await post({
+      systemInstruction: { parts: [{ text: input.system }] },
+      contents: [{ role: "user", parts: [{ text: input.prompt }] }],
+      tools: [{ google_search: {} }],
+      generationConfig: { temperature: 0.3, ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}) }
+    }, remaining);
+    if (json.promptFeedback?.blockReason) throw new AIError("AI_BLOCKED", "The AI declined this request. Try rephrasing the topic.", false);
+    const candidate = json.candidates?.[0];
+    const text = candidate?.content?.parts?.map((part) => part.text ?? "").join("").trim() ?? "";
+    if (!text) throw new AIError("AI_BAD_RESPONSE", "The web research came back empty.", true);
+    const meta = candidate?.groundingMetadata ?? {};
+    return {
+      text,
+      chunks: (meta.groundingChunks ?? []).map((c) => ({ uri: c.web?.uri ?? "", title: c.web?.title ?? "" })),
+      supports: (meta.groundingSupports ?? []).map((g) => ({ text: g.segment?.text ?? "", chunks: g.groundingChunkIndices ?? [] })),
+      queries: meta.webSearchQueries ?? [],
+      ...(meta.searchEntryPoint?.renderedContent ? { suggestionsHtml: meta.searchEntryPoint.renderedContent } : {})
+    };
+  }
+
+  async function withRetries<T>(timeoutMs: number, once: (deadline: number) => Promise<T>): Promise<T> {
+    const deadline = Date.now() + timeoutMs;
+    let lastError: AIError | undefined;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        return await once(deadline);
+      } catch (error) {
+        lastError = error instanceof AIError ? error : new AIError("AI_UNAVAILABLE", "Unexpected AI error.", false);
+        if (!lastError.retryable || lastError.code === "AI_RATE_LIMITED" || attempt === MAX_ATTEMPTS) break;
+        await sleep(800 * 2 ** (attempt - 1));
+      }
+    }
+    throw lastError!;
+  }
+
   return {
     id: "gemini",
     getCapabilities: () => ({ structuredOutput: true, vision: true, toolCalling: true }),
+    research: (input) => withRetries(input.timeoutMs, (deadline) => researchOnce(input, deadline)),
     async generateStructured(input) {
       const deadline = Date.now() + input.timeoutMs;
       let lastError: AIError | undefined;
