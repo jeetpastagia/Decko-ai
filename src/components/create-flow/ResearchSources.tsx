@@ -16,7 +16,7 @@ export function ResearchSources({ outline }: { outline: Outline }) {
     return (
       <p role="status" className="m-0 flex items-start gap-2 rounded-xl border border-[#f1e2b8] bg-[#fffaf0] px-3 py-2.5 text-[12px] text-[#7a5a12]">
         <Info size={15} className="mt-0.5 shrink-0" aria-hidden />
-        <span>Web research wasn&apos;t available just now, so this outline uses the AI&apos;s own knowledge. Check facts and figures before you present, or try &quot;New outline&quot; later.</span>
+        <span>Web research wasn&apos;t available just now (Google Search may be busy or its free daily limit used up), so this outline uses the AI&apos;s own knowledge. Check facts and figures before you present, or try &quot;New outline&quot; later.</span>
       </p>
     );
   }

@@ -378,7 +378,7 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Editor:** a Sources list per slide (open, remove, add a source) and a Link field for any text box.
 - **Unverified claims:** the Check tab flags figures and strong claims ("68%", "₹5 lakh", "world's largest") and charts on slides with no source.
 - If the web search isn't available, the deck is still made and the outline says so. No new quota kind or migration: research is part of the outline.
-- **Check:** 481 unit tests, 26 Playwright tests (new: research → sources → cited slides → clickable Sources slide while presenting), screenshots.
+- **Check:** 482 unit tests, 26 Playwright tests (new: research → sources → cited slides → clickable Sources slide while presenting), screenshots.
 
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
