@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { backgroundBehind, checkDeck, LIMITS, shrunkFontSize, worstBySlide } from "@/features/quality/health-check";
+import { backgroundBehind, checkDeck, inkBox, insideSlide, LIMITS, matchingFont, rotatedBounds, shrunkFontSize, upscaleOf, worstBySlide } from "@/features/quality/health-check";
+import { templateDeck, templates } from "@/features/templates/catalog";
+import { deckTheme } from "@/slide-engine/themes";
+import type { ImageElement } from "@/slide-engine/schema";
 import { createDemoDeck } from "@/slide-engine/fixtures/demo-deck";
 import { getTheme } from "@/slide-engine/themes";
 import { newShapeElement, newTextElement } from "@/features/editing/operations";
@@ -63,6 +66,79 @@ describe("checkDeck", () => {
     slide.elements.push(card, label);
     expect(backgroundBehind(slide, label, theme)).toBe(theme.colors.accent);
     expect(checkDeck(deck, theme).some((i) => i.elementId === "lbl" && i.kind === "contrast")).toBe(false);
+  });
+
+  it("finds no overlap, off-slide, font or photo warnings in the templates", () => {
+    for (const t of templates) {
+      const deck = templateDeck(t);
+      const found = checkDeck(deck, deckTheme(deck)).filter((i) => ["overlap", "off_slide", "too_many_fonts", "low_resolution", "contrast"].includes(i.kind));
+      expect(found, `${t.id}: ${found.map((f) => f.message).join("; ")}`).toEqual([]);
+    }
+  });
+
+  it("flags text covering a chart or another text, but not text on a full-slide photo or a short label in a wide box", () => {
+    const deck = deckWithNotes();
+    const theme = getTheme(deck.themeId);
+    const s = deck.slides[2];
+    const base = newTextElement().style;
+    s.elements = [
+      newTextElement({ id: "a", x: 10, y: 10, width: 40, height: 20, content: "A long line of words that fills the box", style: { ...base, fontSize: 30 } }),
+      newTextElement({ id: "b", x: 12, y: 12, width: 40, height: 20, content: "Another long line of words on top", style: { ...base, fontSize: 30 } }),
+      newTextElement({ id: "short", x: 55, y: 60, width: 44, height: 6, content: "01 / INTRO", style: { ...base, fontSize: 14 } }),
+      { id: "pic", type: "image", x: 80, y: 50, width: 20, height: 50, assetId: "p", altText: "x", fit: "cover", photo: { provider: "unsplash", id: "p1", url: "https://images.unsplash.com/p", author: "A", authorUrl: "https://unsplash.com/@a" } } as ImageElement
+    ];
+    const kinds = checkDeck(deck, theme).filter((i) => i.slideIndex === 2 && i.kind === "overlap").map((i) => i.elementId);
+    expect(kinds).toEqual(["b"]);
+    // The label's letters sit at the left of its box, nowhere near the photo.
+    expect(inkBox(s.elements[2] as TextElement).width).toBeLessThan(10);
+    // A photo filling the slide is a backdrop.
+    s.elements = [{ ...(s.elements[3] as ImageElement), x: 0, y: 0, width: 100, height: 100 }, s.elements[0]];
+    expect(checkDeck(deck, theme).some((i) => i.slideIndex === 2 && i.kind === "overlap")).toBe(false);
+  });
+
+  it("flags rotated elements poking off the slide and moves them back", () => {
+    const box = { x: 75, y: 30, width: 25, height: 40, rotation: 30 };
+    const b = rotatedBounds(box);
+    expect(b.x + b.width).toBeGreaterThan(101);
+    const to = insideSlide(box);
+    const after = rotatedBounds({ ...box, ...to });
+    expect(after.x + after.width).toBeCloseTo(100, 5);
+    const deck = deckWithNotes();
+    deck.slides[2].elements.push({ ...newShapeElement("rectangle"), id: "tilt", ...box });
+    expect(checkDeck(deck, getTheme(deck.themeId)).find((i) => i.elementId === "tilt")).toMatchObject({ kind: "off_slide", fix: "move_inside" });
+  });
+
+  it("flags blurry uploads, empty frames and missing alt text; checks contrast on stock photos", () => {
+    const deck = deckWithNotes();
+    const theme = getTheme(deck.themeId);
+    const small: ImageElement = { id: "small", type: "image", x: 0, y: 0, width: 50, height: 50, assetId: "u", altText: "", fit: "cover", upload: { path: "00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000001_400x300.jpg", width: 400, height: 300 } };
+    expect(upscaleOf(small)).toBeCloseTo(2.4, 1);
+    expect(upscaleOf({ ...small, upload: { ...small.upload!, width: 4000, height: 3000 } })).toBeLessThan(1);
+    const frame: ImageElement = { id: "frame", type: "image", x: 60, y: 0, width: 30, height: 30, assetId: "pending", altText: "x", fit: "cover" };
+    const photo: ImageElement = { id: "photo", type: "image", x: 0, y: 60, width: 40, height: 40, assetId: "p", altText: "Sea", fit: "cover", photo: { provider: "unsplash", id: "p1", url: "https://images.unsplash.com/p", author: "A", authorUrl: "https://unsplash.com/@a", color: "#ffffff" } };
+    const onPhoto = newTextElement({ id: "onphoto", x: 5, y: 70, width: 20, height: 10, content: "Hi", style: { ...newTextElement().style, customColor: "#eeeeee" } });
+    deck.slides[2].elements = [small, frame, photo, onPhoto];
+    const found = checkDeck(deck, theme).filter((i) => i.slideIndex === 2).map((i) => `${i.kind}:${i.elementId}`);
+    expect(found).toEqual(expect.arrayContaining(["low_resolution:small", "missing_alt:small", "empty_photo:frame", "contrast:onphoto"]));
+    // Text on your own photo: colour unknown, so no contrast guess.
+    const onUpload = { ...onPhoto, id: "onupload", y: 10 };
+    expect(backgroundBehind({ ...deck.slides[2], elements: [small, onUpload] }, onUpload, theme)).toBeNull();
+  });
+
+  it("warns about too many fonts and offers to match an odd title", () => {
+    const deck = deckWithNotes();
+    const theme = getTheme(deck.themeId);
+    const titles = deck.slides.flatMap((s) => s.elements.filter((e): e is TextElement => e.type === "text" && e.role === "title"));
+    expect(titles.length).toBeGreaterThanOrEqual(3);
+    titles[1].style.customFont = "caveat";
+    const odd = checkDeck(deck, theme).find((i) => i.kind === "odd_font");
+    expect(odd).toMatchObject({ elementId: titles[1].id, fix: "match_font" });
+    expect(matchingFont(deck, theme, titles[1])).toEqual({ customFont: undefined });
+    const body = deck.slides.flatMap((s) => s.elements.filter((e): e is TextElement => e.type === "text" && e.role !== "title"));
+    body[0].style.customFont = "playfair";
+    body[1].style.customFont = "jetbrains-mono";
+    body[2].style.customFont = "lora";
+    expect(checkDeck(deck, theme).filter((i) => i.kind === "too_many_fonts")).toHaveLength(1);
   });
 
   it("summarises the worst severity per slide", () => {

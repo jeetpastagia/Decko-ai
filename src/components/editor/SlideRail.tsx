@@ -56,7 +56,7 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
 
   return (
     <nav aria-label="Slides" className="flex h-full flex-col">
-      <ol ref={listRef} className="m-0 flex-1 list-none space-y-2 overflow-y-auto p-0 pr-1">
+      <ol ref={listRef} className="relative m-0 flex-1 list-none space-y-2 overflow-y-auto p-0 pr-1">
         {slides.map((slide, i) => (
           <li
             key={slide.id}

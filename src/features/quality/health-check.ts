@@ -3,13 +3,17 @@
  * fix before presenting or exporting. Pure function: the editor measures text
  * overflow in the browser and passes the result in.
  */
-import type { PresentationDocument, ShapeElement, Slide, TextElement } from "@/slide-engine/schema";
+import type { ImageElement, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
+import { fonts, type FontId } from "@/slide-engine/fonts";
 
 export type IssueSeverity = "error" | "warning" | "tip";
-export type IssueKind = "overflow" | "contrast" | "tiny_text" | "too_many_words" | "too_many_bullets" | "empty_text" | "missing_notes" | "duplicate_title";
-export type IssueFix = "shrink_text" | "delete_element";
+export type IssueKind =
+  | "overflow" | "contrast" | "tiny_text" | "too_many_words" | "too_many_bullets" | "empty_text" | "missing_notes" | "duplicate_title"
+  // v3 Sprint 15 part 2: the extended quality checker.
+  | "overlap" | "off_slide" | "too_many_fonts" | "odd_font" | "low_resolution" | "empty_photo" | "missing_alt";
+export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font";
 
 export type Issue = {
   id: string;
@@ -29,8 +33,17 @@ export const LIMITS = {
   /** Smallest comfortable font size, in 1/1000 of slide width (≈ 18px on a 1280px slide). */
   minFontSize: 14,
   maxWordsPerSlide: 90,
-  maxListItems: 6
+  maxListItems: 6,
+  /** Different font families in one deck before it looks inconsistent. */
+  maxFonts: 3,
+  /** A photo shown more than this many times bigger than its pixels looks blurry. */
+  maxUpscale: 1.5,
+  /** Share of the smaller element's area two elements may overlap. */
+  maxOverlap: 0.2
 } as const;
+
+/** The slide size Decko checks image sharpness against (Full HD projector or screen). */
+export const CHECK_SIZE = { width: 1920, height: 1080 } as const;
 
 const severityRank: Record<IssueSeverity, number> = { error: 0, warning: 1, tip: 2 };
 
@@ -40,18 +53,82 @@ function contains(outer: { x: number; y: number; width: number; height: number }
   return outer.x <= inner.x + 0.5 && outer.y <= inner.y + 0.5 && outer.x + outer.width >= inner.x + inner.width - 0.5 && outer.y + outer.height >= inner.y + inner.height - 0.5;
 }
 
-/** The colour behind a text element: the top-most filled shape under it, else the slide background. */
-export function backgroundBehind(slide: Slide, el: TextElement, theme: Theme): string {
+type Box = { x: number; y: number; width: number; height: number };
+const area = (b: Box) => Math.max(0, b.width) * Math.max(0, b.height);
+function intersection(a: Box, b: Box): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * The colour behind a text element: the top-most filled shape or photo under it,
+ * else the slide background. A stock photo counts as its average colour; your own
+ * photo has no known colour, so the answer is null (contrast can't be checked).
+ */
+export function backgroundBehind(slide: Slide, el: TextElement, theme: Theme): string | null {
   const index = slide.elements.indexOf(el);
   const z = (i: number) => slide.elements[i].zIndex ?? i;
   const below = slide.elements
     .map((e, i) => ({ e, i }))
-    .filter(({ e, i }) => e.type === "shape" && i !== index && z(i) < z(index) && e.shape !== "line" && e.shape !== "arrow" && contains(e, el))
+    .filter(({ e, i }) => i !== index && z(i) < z(index) && contains(e, el) &&
+      ((e.type === "shape" && e.shape !== "line" && e.shape !== "arrow") || (e.type === "image" && Boolean(e.photo || e.upload))))
     .sort((a, b) => z(b.i) - z(a.i));
-  const shape = below[0]?.e as ShapeElement | undefined;
+  const top = below[0]?.e;
+  if (top?.type === "image") return top.upload ? null : (top.photo?.color ?? null);
+  const shape = top as ShapeElement | undefined;
   if (shape) return shape.customFill ?? theme.colors[shape.fillToken ?? "accent"];
   return theme.colors.background;
 }
+
+/** The font a text box is drawn in (its own pick, else the theme's or brand's heading/body font), by name. */
+export function fontOf(el: TextElement, theme: Theme): string {
+  return el.style.customFont ? fonts[el.style.customFont].label : labelOf(theme.fonts[el.style.fontFamilyToken]);
+}
+const labelOf = (font: { css: string; pptx: string }) => Object.values(fonts).find((f) => f.css === font.css)?.label ?? font.pptx;
+const fontIdOf = (label: string) => (Object.keys(fonts) as FontId[]).find((id) => fonts[id].label === label);
+
+/** How many times larger than its pixels your own photo is shown on a Full HD screen (1 = sharp). */
+export function upscaleOf(el: ImageElement): number | null {
+  if (!el.upload) return null;
+  const cropW = (el.crop?.width ?? 100) / 100;
+  const cropH = (el.crop?.height ?? 100) / 100;
+  const srcW = el.upload.width * cropW;
+  const srcH = el.upload.height * cropH;
+  const boxW = (el.width / 100) * CHECK_SIZE.width;
+  const boxH = (el.height / 100) * CHECK_SIZE.height;
+  const scale = el.fit === "cover" ? Math.max(boxW / srcW, boxH / srcH) : Math.min(boxW / srcW, boxH / srcH);
+  return Number.isFinite(scale) ? scale : null;
+}
+
+/**
+ * Roughly where a text box's letters are (its box is often bigger than the text):
+ * the longest line's width and the wrapped line count, placed by its alignment.
+ * Font size is in 1/1000 of slide width; an average letter is about half as wide as tall.
+ */
+export function inkBox(el: TextElement): Box {
+  const size = el.style.fontSize / 10; // % of slide width
+  const charW = size * 0.5;
+  const lineH = size * (el.style.lineHeight ?? 1.2) * (16 / 9); // % of slide height
+  const lines = el.content.split("\n").filter((l) => l.trim());
+  const longest = Math.max(...lines.map((l) => l.trim().length), 0) * charW + (el.style.listStyle && el.style.listStyle !== "none" ? size : 0);
+  const width = Math.min(el.width, longest);
+  const rows = lines.reduce((n, l) => n + Math.max(1, Math.ceil((l.trim().length * charW) / Math.max(1, el.width))), 0);
+  const height = Math.min(el.height, rows * lineH);
+  const x = el.style.align === "left" ? el.x : el.style.align === "right" ? el.x + el.width - width : el.x + (el.width - width) / 2;
+  const y = el.style.verticalAlign === "top" ? el.y : el.style.verticalAlign === "bottom" ? el.y + el.height - height : el.y + (el.height - height) / 2;
+  return { x, y, width, height };
+}
+
+/** Things a viewer reads or looks at (decoration shapes and lines don't count for overlap). */
+function isContent(e: SlideElement): boolean {
+  if (e.type === "text") return Boolean(e.content.trim());
+  return e.type === "image" || e.type === "chart" || e.type === "diagram" || e.type === "table" || e.type === "model";
+}
+/** A photo or 3D scene filling (almost) the whole slide is a backdrop: text on it is intended. */
+const isBackdrop = (e: SlideElement) => (e.type === "image" || e.type === "model") && area(e) >= 6000;
+const kindName = (e: SlideElement) =>
+  e.type === "text" ? (e.role === "title" ? "the title" : "a text box") : e.type === "image" ? "a photo" : e.type === "model" ? "a 3D model" : `a ${e.type}`;
 
 export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: OverflowMap = new Map()): Issue[] {
   const issues: Issue[] = [];
@@ -75,7 +152,8 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
       const textColor = el.style.customColor ?? theme.colors[el.style.colorToken];
       const large = el.style.fontSize >= 32 || (el.style.fontSize >= 24 && el.style.fontWeight >= 700);
       const ratioNeeded = large ? 3 : 4.5;
-      const contrast = contrastRatio(textColor, backgroundBehind(slide, el, theme));
+      const behind = backgroundBehind(slide, el, theme);
+      const contrast = behind ? contrastRatio(textColor, behind) : Infinity;
       if (contrast < ratioNeeded) {
         add({ kind: "contrast", severity: "warning", elementId: el.id, message: `${label} is hard to read (contrast ${contrast.toFixed(1)}:1, aim for ${ratioNeeded}:1).` });
       }
@@ -87,6 +165,39 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
         if (items > LIMITS.maxListItems) {
           add({ kind: "too_many_bullets", severity: "warning", elementId: el.id, message: `${items} list items — try ${LIMITS.maxListItems} or fewer, or split across two slides.` });
         }
+      }
+    }
+
+    for (const el of slide.elements) {
+      const b = rotatedBounds(el);
+      if (b.x < -1 || b.y < -1 || b.x + b.width > 101 || b.y + b.height > 101) {
+        const fits = b.width <= 100 && b.height <= 100 && !el.locked;
+        add({ kind: "off_slide", severity: "warning", elementId: el.id, message: `${capital(kindName(el))} runs off the edge of the slide and will be cut off.`, ...(fits ? { fix: "move_inside" as const } : {}) });
+      }
+      if (el.type !== "image") continue;
+      if (!el.photo && !el.upload) {
+        add({ kind: "empty_photo", severity: "tip", elementId: el.id, message: "Empty photo frame — add a photo or remove it.", fix: "delete_element" });
+        continue;
+      }
+      const scale = upscaleOf(el);
+      if (scale !== null && scale > LIMITS.maxUpscale && el.upload) {
+        add({ kind: "low_resolution", severity: "warning", elementId: el.id, message: `This photo is only ${el.upload.width}×${el.upload.height} pixels, so it will look blurry this big. Use a larger photo or make it smaller.` });
+      }
+      if (!el.altText.trim()) add({ kind: "missing_alt", severity: "tip", elementId: el.id, message: "Photo has no description (alt text) for screen readers." });
+    }
+
+    // Overlap: two things to read or look at covering each other (not a backdrop, not one group).
+    const content = slide.elements.map((e, i) => ({ e, z: e.zIndex ?? i, box: e.type === "text" ? inkBox(e) : e })).filter(({ e }) => isContent(e) && !isBackdrop(e));
+    const flagged = new Set<string>();
+    for (let a = 0; a < content.length; a++) {
+      for (let b = a + 1; b < content.length; b++) {
+        const [lo, hi] = content[a].z <= content[b].z ? [content[a], content[b]] : [content[b], content[a]];
+        const low = lo.e, high = hi.e;
+        if (low.groupId && low.groupId === high.groupId) continue;
+        const shared = intersection(lo.box, hi.box);
+        if (shared < 1 || shared < LIMITS.maxOverlap * Math.min(area(lo.box), area(hi.box)) || flagged.has(high.id)) continue;
+        flagged.add(high.id);
+        add({ kind: "overlap", severity: "warning", elementId: high.id, message: `${capital(kindName(high))} overlaps ${kindName(low)} — move one so both can be seen.` });
       }
     }
 
@@ -105,7 +216,85 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
     }
   });
 
+  issues.push(...checkFonts(doc, theme));
   return issues.sort((a, b) => a.slideIndex - b.slideIndex || severityRank[a.severity] - severityRank[b.severity]);
+}
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Inconsistent fonts: more than LIMITS.maxFonts families in the deck (one warning,
+ * on the slide where the extra font first appears), and titles that use a different
+ * font from most other titles (a tip with a one-click "match" fix).
+ */
+function checkFonts(doc: PresentationDocument, theme: Theme): Issue[] {
+  const issues: Issue[] = [];
+  const seen: string[] = [];
+  let warned = false;
+  const titles: { el: TextElement; slide: Slide; slideIndex: number; font: string }[] = [];
+  doc.slides.forEach((slide, slideIndex) => {
+    for (const el of slide.elements) {
+      if (el.type !== "text" || !el.content.trim()) continue;
+      const font = fontOf(el, theme);
+      if (!seen.includes(font)) {
+        seen.push(font);
+        if (seen.length > LIMITS.maxFonts && !warned) {
+          warned = true;
+          issues.push({ id: `too_many_fonts:${slide.id}:${el.id}`, kind: "too_many_fonts", severity: "warning", slideId: slide.id, slideIndex, elementId: el.id,
+            message: `Your deck uses ${seen.length}+ fonts (${seen.join(", ")}…). Two or three look more consistent.` });
+        }
+      }
+      if (el.role === "title") titles.push({ el, slide, slideIndex, font });
+    }
+  });
+  if (titles.length >= 3) {
+    const counts = new Map<string, number>();
+    for (const t of titles) counts.set(t.font, (counts.get(t.font) ?? 0) + 1);
+    const [main, mainCount] = [...counts].sort((a, b) => b[1] - a[1])[0];
+    if (mainCount > titles.length / 2) {
+      for (const t of titles) {
+        if (t.font === main) continue;
+        issues.push({ id: `odd_font:${t.slide.id}:${t.el.id}`, kind: "odd_font", severity: "tip", slideId: t.slide.id, slideIndex: t.slideIndex, elementId: t.el.id,
+          message: `This title is in ${t.font}; your other titles use ${main}.`, fix: "match_font" });
+      }
+    }
+  }
+  return issues;
+}
+
+/** The style change that makes a title use the font most titles use (for the "match_font" fix). */
+export function matchingFont(doc: PresentationDocument, theme: Theme, el: TextElement): { customFont?: FontId } | null {
+  const fontsUsed = doc.slides.flatMap((s) => s.elements.filter((e): e is TextElement => e.type === "text" && e.role === "title" && Boolean(e.content.trim())).map((e) => fontOf(e, theme)));
+  const counts = new Map<string, number>();
+  for (const f of fontsUsed) counts.set(f, (counts.get(f) ?? 0) + 1);
+  const main = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!main || main === fontOf(el, theme)) return null;
+  // The theme's own font for this box: drop the custom pick. Otherwise pick that font.
+  if (labelOf(theme.fonts[el.style.fontFamilyToken]) === main) return { customFont: undefined };
+  const id = fontIdOf(main);
+  return id ? { customFont: id } : null;
+}
+
+/**
+ * The box an element really covers once rotated, in % of the slide. The layout
+ * keeps unrotated boxes on the slide; a turned one can still poke out at the corners.
+ */
+export function rotatedBounds(el: Box & { rotation?: number }): Box {
+  const turn = ((el.rotation ?? 0) * Math.PI) / 180;
+  if (!turn) return { x: el.x, y: el.y, width: el.width, height: el.height };
+  // Work in a 16:9 space so angles are true on screen.
+  const w = el.width * 16, h = el.height * 9;
+  const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+  const width = (w * cos + h * sin) / 16, height = (w * sin + h * cos) / 9;
+  return { x: el.x + el.width / 2 - width / 2, y: el.y + el.height / 2 - height / 2, width, height };
+}
+
+/** Where an element goes so all of it, rotation included, is on the slide (the "move_inside" fix). */
+export function insideSlide(el: Box & { rotation?: number }): { x: number; y: number } {
+  const b = rotatedBounds(el);
+  const dx = b.x < 0 ? -b.x : b.x + b.width > 100 ? 100 - (b.x + b.width) : 0;
+  const dy = b.y < 0 ? -b.y : b.y + b.height > 100 ? 100 - (b.y + b.height) : 0;
+  return { x: el.x + dx, y: el.y + dy };
 }
 
 /** Worst severity per slide, for dots on the slide rail. */

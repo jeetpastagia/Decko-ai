@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertOctagon, AlertTriangle, CheckCircle2, Lightbulb } from "lucide-react";
-import type { Issue, IssueSeverity } from "@/features/quality/health-check";
+import type { Issue, IssueFix, IssueSeverity } from "@/features/quality/health-check";
 
 const icons: Record<IssueSeverity, React.ReactNode> = {
   error: <AlertOctagon size={14} className="text-[var(--ed-bad)]" aria-label="Problem" />,
@@ -10,7 +10,7 @@ const icons: Record<IssueSeverity, React.ReactNode> = {
   tip: <Lightbulb size={14} className="text-[var(--ed-accent)]" aria-label="Tip" />
 };
 
-const fixLabels = { shrink_text: "Shrink text to fit", delete_element: "Remove box" } as const;
+const fixLabels: Record<IssueFix, string> = { shrink_text: "Shrink text to fit", delete_element: "Remove box", move_inside: "Move onto the slide", match_font: "Use the same font" };
 
 type Props = {
   issues: Issue[];
@@ -61,7 +61,7 @@ export function HealthPanel({ issues, activeSlideId, onGo, onFix }: Props) {
           ))}
         </ul>
       )}
-      <p className="mt-4 text-[10px] leading-relaxed text-[var(--ed-faint)]">Checks: text that doesn&apos;t fit, readability (contrast, tiny text), crowded slides, empty boxes, missing notes and repeated titles.</p>
+      <p className="mt-4 text-[10px] leading-relaxed text-[var(--ed-faint)]">Checks: text that doesn&apos;t fit, things that overlap or run off the slide, readability (contrast, also on photos, and tiny text), mixed fonts, blurry photos, crowded slides, empty boxes and frames, missing notes, alt text and repeated titles.</p>
     </div>
   );
 }

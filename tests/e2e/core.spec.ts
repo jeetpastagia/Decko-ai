@@ -604,3 +604,26 @@ test("AI Copilot: translate the deck with a preview, undo it, turn a slide into 
   await expect(page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide \d+$/ })).toHaveCount(slideCount);
   expect(errors).toEqual([]);
 });
+
+test("AI Critic: review the deck, open a fix in the Copilot; the editor fills the window in every tab", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSeededEditor(page);
+  // No white gap under the editor: the page never grows taller than the window.
+  for (const tab of ["Design", "Motion", "AI", "Check"]) {
+    await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), tab).toBeLessThanOrEqual(0);
+  }
+
+  await page.getByLabel("What is this deck for? (optional)").fill("Win a seed round");
+  await page.getByRole("button", { name: "Review my deck" }).click();
+  const list = page.getByRole("list", { name: "Suggestions" });
+  await expect(page.getByLabel("Score 68 out of 100")).toBeVisible();
+  await expect(list.getByRole("listitem").first()).toBeVisible();
+  const dense = list.getByRole("listitem").filter({ hasText: "TOO DENSE" });
+  await dense.getByRole("button", { name: "Fix with Copilot" }).click();
+  await expect(page.getByLabel("What should change?")).toHaveValue(/Cut this slide to 4 short bullets/);
+  await page.getByRole("button", { name: "Ask Copilot" }).click();
+  await expect(page.getByRole("region", { name: "Suggested changes" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

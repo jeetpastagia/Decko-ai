@@ -357,6 +357,13 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Check:** 432 unit tests, 23 Playwright tests (new: translate with a preview, undo, a 3D scene on one slide), screenshots in light and dark.
 - Next (part 2): the AI Presentation Critic and a stronger quality checker (overlap, contrast, inconsistent fonts, low-resolution images).
 
+### v3 Sprint 15 (part 2) — AI Presentation Critic + quality checker (2026-12-26, branch `feat/s15-ai-critic`, ADR-035)
+- **AI Presentation Critic** at the top of the Check tab (review PDF page 8): "Review my deck" (optional: what the deck is for) gives a score out of 100, a one-line summary, what works, and specific findings: weak storytelling, too-dense slides, unsupported claims, missing information and unclear wording. Filter by kind, "Go to slide", and "Fix with Copilot" opens the Copilot with a ready instruction so the edit is previewed first. Nothing changes on its own. Says when the deck was edited since the review.
+- **Quality checker** (instant, no AI) now also finds overlapping items, rotated items cut off at the slide edge (one-click fix), too many fonts and titles in an odd font (one-click "use the same font"), blurry own photos, empty photo frames, photos with no alt text, and hard-to-read text on stock photos.
+- **Fix:** the editor no longer leaves a white strip under it (hidden screen-reader labels in the Design panel made the page taller than the window).
+- No new quota kind or migration: a review counts as one AI slide edit.
+- **Check:** 445 unit tests, 24 Playwright tests (new: review → filter → Fix with Copilot, and the editor fills the window in every tab), screenshots in light and dark.
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
