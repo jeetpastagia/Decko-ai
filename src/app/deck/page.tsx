@@ -15,27 +15,27 @@ export default function DeckPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f8f8fc]">
+    <main className="min-h-screen bg-[var(--ed-app)]">
       <div className="mx-auto max-w-[1080px] px-5 py-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6e6c80] no-underline hover:text-[#6246dc]"><ArrowLeft size={14} /> Home</Link>
+          <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ed-muted)] no-underline hover:text-[var(--ed-accent)]"><ArrowLeft size={14} /> Home</Link>
           <div className="flex gap-2">
-            {deck && <Link href="/editor" className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d8ceff] bg-white px-3 py-2 text-[12px] font-semibold text-[#6246dc] no-underline"><PencilLine size={14} /> Edit deck</Link>}
+            {deck && <Link href="/editor" className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ed-accent)] no-underline"><PencilLine size={14} /> Edit deck</Link>}
             <Link href="/create" className="generate-button whitespace-nowrap no-underline"><Plus size={15} /> New<span className="max-[420px]:hidden">&nbsp;presentation</span></Link>
           </div>
         </div>
-        {deck === undefined && <p role="status" className="text-[13px] text-[#6e6c80]">Loading your deck…</p>}
+        {deck === undefined && <p role="status" className="text-[13px] text-[var(--ed-muted)]">Loading your deck…</p>}
         {deck === null && (
-          <section className="rounded-2xl border border-dashed border-[#d8d3ea] bg-white p-10 text-center">
+          <section className="rounded-2xl border border-dashed border-[var(--ed-line)] bg-[var(--ed-surface)] p-10 text-center">
             <h1 className="m-0 font-[family-name:var(--font-manrope)] text-[20px] font-extrabold">No deck yet</h1>
-            <p className="text-[13px] text-[#6e6c80]">Create your first AI presentation and it will appear here.</p>
+            <p className="text-[13px] text-[var(--ed-muted)]">Create your first AI presentation and it will appear here.</p>
             <Link href="/create" className="generate-button mx-auto mt-2 inline-flex no-underline">Create with AI</Link>
           </section>
         )}
         {deck && (
           <>
             <DeckPreview deck={deck} badge="AI GENERATED" onThemeChange={changeTheme} />
-            <p className="mt-3 text-[11px] text-[#6e6c80]">This is the latest deck saved in this browser. Open it in the editor to export, present, or save it to your account. AI-generated content may contain mistakes — review facts before presenting.</p>
+            <p className="mt-3 text-[11px] text-[var(--ed-muted)]">This is the latest deck saved in this browser. Open it in the editor to export, present, or save it to your account. AI-generated content may contain mistakes — review facts before presenting.</p>
           </>
         )}
       </div>

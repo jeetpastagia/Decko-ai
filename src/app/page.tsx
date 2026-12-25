@@ -72,7 +72,7 @@ export default function Home() {
   return (
     <AppShell active="home" crumb="Home" search={<SearchBox source={auth.status === "signed-in" ? { kind: "cloud" } : { kind: "local", deck: savedDeck }} />}>
           {deletedNotice && (
-            <p role="status" className="mb-4 rounded-xl border border-[#e9e6f2] bg-white px-4 py-3 text-[13px] text-[#4a4860]">
+            <p role="status" className="mb-4 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] px-4 py-3 text-[13px] text-[var(--ed-ink2)]">
               Your account and all its presentations have been deleted. Thanks for trying Decko.
             </p>
           )}
@@ -103,16 +103,16 @@ export default function Home() {
           </section>
 
           <section className="category-grid" aria-label="Quick starts">
-            <button className="category-card lift" onClick={() => openCreate("Create a professional business pitch deck")}><span className="quick-icon purple"><Presentation size={19} /></span><span className="min-w-0 flex-1"><b>Pitch deck</b><small>Present your idea, product or startup</small></span><ArrowRight size={16} className="nudge text-[#9b99aa]" /></button>
-            <button className="category-card lift" onClick={() => openCreate("Create a visual report with key insights and charts")}><span className="quick-icon orange"><MessageSquareText size={19} /></span><span className="min-w-0 flex-1"><b>Report</b><small>Turn data and insights into a clear story</small></span><ArrowRight size={16} className="nudge text-[#9b99aa]" /></button>
-            <button className="category-card lift" onClick={() => openCreate("Create a clear educational presentation for beginners")}><span className="quick-icon blue"><FileText size={19} /></span><span className="min-w-0 flex-1"><b>Education</b><small>Lessons that make learning click</small></span><ArrowRight size={16} className="nudge text-[#9b99aa]" /></button>
+            <button className="category-card lift" onClick={() => openCreate("Create a professional business pitch deck")}><span className="quick-icon purple"><Presentation size={19} /></span><span className="min-w-0 flex-1"><b>Pitch deck</b><small>Present your idea, product or startup</small></span><ArrowRight size={16} className="nudge text-[var(--ed-faint)]" /></button>
+            <button className="category-card lift" onClick={() => openCreate("Create a visual report with key insights and charts")}><span className="quick-icon orange"><MessageSquareText size={19} /></span><span className="min-w-0 flex-1"><b>Report</b><small>Turn data and insights into a clear story</small></span><ArrowRight size={16} className="nudge text-[var(--ed-faint)]" /></button>
+            <button className="category-card lift" onClick={() => openCreate("Create a clear educational presentation for beginners")}><span className="quick-icon blue"><FileText size={19} /></span><span className="min-w-0 flex-1"><b>Education</b><small>Lessons that make learning click</small></span><ArrowRight size={16} className="nudge text-[var(--ed-faint)]" /></button>
           </section>
 
           {auth.status === "signed-in" ? (
             <div className="mt-8"><Library localDeck={savedDeck} /></div>
           ) : savedDeck ? (
             <>
-              <section className="home-section-head"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.{auth.status === "signed-out" && <> <Link href="/login?mode=sign-up" className="link-grow font-semibold text-[#7658e7]">Create a free account</Link> to keep it safe and open it anywhere.</>}</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} className="nudge" /></Link></section>
+              <section className="home-section-head"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.{auth.status === "signed-out" && <> <Link href="/login?mode=sign-up" className="link-grow font-semibold text-[var(--ed-accent)]">Create a free account</Link> to keep it safe and open it anywhere.</>}</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} className="nudge" /></Link></section>
               <DeckPreview deck={savedDeck} badge="AI GENERATED" />
             </>
           ) : (

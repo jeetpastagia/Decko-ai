@@ -316,6 +316,17 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Hover system (globals.css):** `.lift` cards (rise, violet border, soft shadow), `.zoom-media` thumbnails, `.nudge` arrows, `.link-grow` underlines, primary buttons with a light sweep and press, `.soft-button` and `.choice` option cards, menu icons that slide; colour transitions on every button and link. All of it is off with "reduce motion".
 **Consequences:** UI only, no data or API changes. Login, Account, Library, Present and the presenter view follow in the next parts.
 
+## ADR-039 — v3 screen redesign, part 2: Settings, a black dark theme for the whole site, profile menu, Login and Account (2026-12-25)
+**Context:** the owner asked for a Settings page, a dark theme for the whole website that is pure black with no violet tint, and a visible profile menu in the top bar instead of a plain avatar. Login and Account were next in the redesign plan (UI PDF p1, p2).
+**Decision:**
+- **One appearance for the whole site:** the editor's Light / Dark / System choice (`decko:appearance:v1`) now sets `html[data-ed-theme]` on every page and is no longer removed when the editor closes. A tiny boot script in `<head>` (`src/features/settings/boot.ts`, a plain module so the server layout can import it) applies it before the first paint, so pages never flash white. `ThemeSync` keeps it in step with the system setting.
+- **Dark is neutral black:** app #000, surfaces #111 / #181818, lines #2a2a2a, greys for text. Violet stays only as the accent (buttons, focus, the active marker), never in backgrounds. Hovers in dark use grey surfaces and lines, and buttons use solid accent with no glow. Hard-coded colours in app screens were moved to `--ed-*` tokens.
+- **Settings page (`/settings`):** Appearance (cards with small previews), Interface animations (Full / Reduced, stored as `decko:ui-motion:v1` and applied as `data-ui-motion="reduced"`, which turns off the hover lifts, sweeps and slides), Account links and About. Slides keep their own deck theme.
+- **Profile menu (top bar, every app screen):** avatar, name and plan with a dropdown: Settings, Account & usage, My presentations, Help & feedback, Light / Dark / System, and Sign in / Create account / Save your work / Sign out depending on the state. Full keyboard support. Settings is also in the side menu.
+- **Login and sign-up (PDF p1, p2):** a split screen: the form on the left with "Explore demo", and real Decko sample slides floating in 3D on the right (violet in light, black in dark; hidden on phones). Email sign-in only: no Google button, because that is not built.
+- **Account:** now inside the app menu, with profile, AI use today and delete account panels.
+**Consequences:** UI only, no data or API changes. The choice is per browser (localStorage), not per account. Library, Present and the presenter view follow in part 3.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

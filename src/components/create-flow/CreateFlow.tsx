@@ -35,8 +35,8 @@ const tones = [
 ];
 const audienceSuggestions = ["General audience", "Students", "Teachers", "Executives", "Investors", "Customers", "Team members", "New employees", "Conference audience", "Kids", "Engineers", "Healthcare professionals"];
 const languageSuggestions = ["English", "Hindi", "Gujarati", "Marathi", "Tamil", "Telugu", "Bengali", "Spanish", "French", "German", "Portuguese", "Arabic", "Japanese", "Chinese (Simplified)"];
-const field = "w-full rounded-lg border border-[#e4e1ee] bg-white px-3 py-2 text-[13px] text-[#25233a] focus:border-[#8c72ff] focus:outline-none";
-const label = "mb-1 block text-[11px] font-bold tracking-wide text-[#6e6c80]";
+const field = "w-full rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2 text-[13px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
+const label = "mb-1 block text-[11px] font-bold tracking-wide text-[var(--ed-muted)]";
 
 function useElapsed(active: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -193,7 +193,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       <div {...tray.dropProps} className="mt-2 rounded-lg">
         <div className="flex flex-wrap items-center gap-2">
           <AttachButton tray={tray} label={compact ? "Add source document" : "Attach files or photos"} />
-          {!compact && <span className="text-[11px] text-[#8a88a0]">PDF, Word, PowerPoint, text or photos · up to 5 files · drop or paste here</span>}
+          {!compact && <span className="text-[11px] text-[var(--ed-faint)]">PDF, Word, PowerPoint, text or photos · up to 5 files · drop or paste here</span>}
         </div>
         <AttachmentChips tray={tray} />
       </div>
@@ -201,11 +201,11 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   );
 
   const researchToggle = (
-    <label className="choice flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[#eae9f1] bg-white p-2.5">
-      <input type="checkbox" checked={form.research} onChange={(e) => set("research", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#6a4ee6]" />
+    <label className="choice flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[var(--ed-line)] bg-[var(--ed-surface)] p-2.5">
+      <input type="checkbox" checked={form.research} onChange={(e) => set("research", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--ed-accent)]" />
       <span>
-        <span className="flex items-center gap-1.5 text-[12px] font-bold text-[#25233a]"><Globe2 size={13} className="text-[#6246dc]" aria-hidden /> Research the web and cite sources</span>
-        <span className="block text-[10.5px] text-[#6e6c80]">Finds current facts with Google Search. Slides cite them, and the deck ends with clickable sources{tray.items.length ? " (your files are listed too)" : ""}.</span>
+        <span className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ed-ink)]"><Globe2 size={13} className="text-[var(--ed-accent)]" aria-hidden /> Research the web and cite sources</span>
+        <span className="block text-[10.5px] text-[var(--ed-muted)]">Finds current facts with Google Search. Slides cite them, and the deck ends with clickable sources{tray.items.length ? " (your files are listed too)" : ""}.</span>
       </span>
     </label>
   );
@@ -223,7 +223,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         <div className="grid grid-cols-2 gap-2">
           {themes.map((t) => (
             <button key={t.id} type="button" aria-pressed={form.themeId === t.id} onClick={() => set("themeId", t.id)}
-              className={`choice flex items-center gap-2 rounded-lg border-2 bg-white px-2 py-1.5 text-left text-[12px] ${form.themeId === t.id ? "border-[#6a4ee6] bg-[#faf8ff] font-semibold" : "border-[#eae9f1]"}`}>
+              className={`choice flex items-center gap-2 rounded-lg border-2 bg-[var(--ed-surface)] px-2 py-1.5 text-left text-[12px] ${form.themeId === t.id ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)] font-semibold" : "border-[var(--ed-line)]"}`}>
               <span className="h-4 w-4 shrink-0 rounded-full" style={{ background: `linear-gradient(135deg, ${t.colors.background} 50%, ${t.colors.accent} 50%)`, boxShadow: "inset 0 0 0 1px #0002" }} />
               <span className="truncate">{t.name}</span>
             </button>
@@ -233,17 +233,17 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     </div>
   );
 
-  const panelTitle = "m-0 font-[family-name:var(--font-manrope)] text-[16px] font-extrabold text-[#25233a]";
-  const panelHint = "m-0 mb-4 mt-0.5 text-[12px] text-[#6e6c80]";
+  const panelTitle = "m-0 font-[family-name:var(--font-manrope)] text-[16px] font-extrabold text-[var(--ed-ink)]";
+  const panelHint = "m-0 mb-4 mt-0.5 text-[12px] text-[var(--ed-muted)]";
 
   return (
     <AppShell active="create" crumb="Create with AI">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#efeaff] text-[#6246dc]"><WandSparkles size={20} /></div>
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]"><WandSparkles size={20} /></div>
           <div>
             <h1 className="m-0 font-[family-name:var(--font-manrope)] text-[26px] font-extrabold tracking-tight">Create with AI</h1>
-            <p className="m-0 text-[12px] text-[#6e6c80]">Step {step === "details" ? 1 : 2} of 2 · {step === "details" ? "Describe your presentation" : "Review and edit the outline"}</p>
+            <p className="m-0 text-[12px] text-[var(--ed-muted)]">Step {step === "details" ? 1 : 2} of 2 · {step === "details" ? "Describe your presentation" : "Review and edit the outline"}</p>
           </div>
         </div>
         <ol className="stepper m-0 list-none p-0" aria-label="Steps">
@@ -254,18 +254,18 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       </div>
 
       {(auth.status === "signed-out" && !guestOff) || (auth.status === "signed-in" && auth.guest) ? (
-        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[#e4dcff] bg-[#f6f3ff] px-4 py-3 text-[12px] text-[#4b3aa8]">
+        <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-4 py-3 text-[12px] text-[var(--ed-accent-ink)]">
           <Sparkles size={14} aria-hidden />
           <span><b>No account needed.</b> Try one deck free as a guest. A free account gives you {FREE_DECKS_PER_DAY} new decks a day and keeps your work.</span>
-          <Link href={auth.status === "signed-in" ? `/login?mode=sign-up&next=${encodeURIComponent("/create")}` : signInHref} className="link-grow font-semibold text-[#6246dc]">{auth.status === "signed-in" ? "Save your work" : "Sign in"}</Link>
+          <Link href={auth.status === "signed-in" ? `/login?mode=sign-up&next=${encodeURIComponent("/create")}` : signInHref} className="link-grow font-semibold text-[var(--ed-accent)]">{auth.status === "signed-in" ? "Save your work" : "Sign in"}</Link>
         </p>
       ) : null}
 
       {auth.status === "signed-out" && guestOff && (
         <section className="panel p-6 text-center">
-          <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[#efeaff] text-[#6246dc]"><LogIn size={20} /></div>
-          <h2 className="m-0 text-[18px] font-extrabold text-[#25233a]">Sign in to create with AI</h2>
-          <p className="mx-auto mb-4 mt-1 max-w-[420px] text-[13px] text-[#6e6c80]">It&apos;s free. Your presentations are saved to your account so you can open them on any device.</p>
+          <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]"><LogIn size={20} /></div>
+          <h2 className="m-0 text-[18px] font-extrabold text-[var(--ed-ink)]">Sign in to create with AI</h2>
+          <p className="mx-auto mb-4 mt-1 max-w-[420px] text-[13px] text-[var(--ed-muted)]">It&apos;s free. Your presentations are saved to your account so you can open them on any device.</p>
           <Link href={signInHref} className="generate-button inline-flex no-underline" style={{ width: "auto" }}>Sign in or create an account <ArrowRight size={15} className="nudge" /></Link>
         </section>
       )}
@@ -279,11 +279,11 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
                 <h2 id="describe-heading" className={panelTitle}>Describe your presentation</h2>
                 <p className={panelHint}>One idea is enough. Attach notes or a report and Decko builds from them.</p>
                 {template && (
-                  <div role="status" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#e4dcff] bg-[#f6f3ff] px-3 py-2 text-[12px] text-[#4b3aa8]">
+                  <div role="status" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-3 py-2 text-[12px] text-[var(--ed-accent-ink)]">
                     <LayoutTemplate size={15} aria-hidden />
                     <span><b>Template: {template.name}</b> · {template.motionLabel}. The AI follows its structure.</span>
-                    <Link href="/templates" className="link-grow ml-auto font-semibold text-[#6246dc]">Change</Link>
-                    <button type="button" onClick={() => chooseTemplate(null)} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc] underline">Remove</button>
+                    <Link href="/templates" className="link-grow ml-auto font-semibold text-[var(--ed-accent)]">Change</Link>
+                    <button type="button" onClick={() => chooseTemplate(null)} className="border-0 bg-transparent p-0 font-semibold text-[var(--ed-accent)] underline">Remove</button>
                   </div>
                 )}
                 {promptBox(false)}
@@ -295,18 +295,18 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
                   <div role="radiogroup" aria-label="Detail level" className="grid grid-cols-2 gap-2">
                     {([["detailed", "Detailed", "Full, informative points"], ["concise", "Concise", "Short phrases"]] as const).map(([id, name, hint]) => (
                       <button key={id} type="button" role="radio" aria-checked={form.detail === id} onClick={() => set("detail", id)}
-                        className={`choice rounded-xl border-2 bg-white p-2.5 text-left ${form.detail === id ? "border-[#6a4ee6] bg-[#faf8ff]" : "border-[#eae9f1]"}`}>
-                        <span className="block text-[12px] font-bold text-[#25233a]">{name}</span>
-                        <span className="block text-[10.5px] text-[#6e6c80]">{hint}</span>
+                        className={`choice rounded-xl border-2 bg-[var(--ed-surface)] p-2.5 text-left ${form.detail === id ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)]" : "border-[var(--ed-line)]"}`}>
+                        <span className="block text-[12px] font-bold text-[var(--ed-ink)]">{name}</span>
+                        <span className="block text-[10.5px] text-[var(--ed-muted)]">{hint}</span>
                       </button>
                     ))}
                   </div>
                 </fieldset>
                 <fieldset className="m-0 border-0 p-0">
                   <legend className={label}>ENDING</legend>
-                  <label className="choice flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[#eae9f1] bg-white p-2.5">
-                    <input type="checkbox" checked={form.thankYouSlide} onChange={(e) => set("thankYouSlide", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#6a4ee6]" />
-                    <span><span className="block text-[12px] font-bold text-[#25233a]">End with a &quot;Thank you&quot; slide</span><span className="block text-[10.5px] text-[#6e6c80]">Adds one closing slide that invites questions</span></span>
+                  <label className="choice flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[var(--ed-line)] bg-[var(--ed-surface)] p-2.5">
+                    <input type="checkbox" checked={form.thankYouSlide} onChange={(e) => set("thankYouSlide", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--ed-accent)]" />
+                    <span><span className="block text-[12px] font-bold text-[var(--ed-ink)]">End with a &quot;Thank you&quot; slide</span><span className="block text-[10.5px] text-[var(--ed-muted)]">Adds one closing slide that invites questions</span></span>
                   </label>
                 </fieldset>
               </div>
@@ -320,9 +320,9 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
               <h2 id="setup-heading" className={panelTitle}>Your presentation setup</h2>
               <p className={panelHint}>Who it&apos;s for and how it looks. You can change all of it later.</p>
               {setup}
-              <div className="mt-5 space-y-3 border-t border-[#f0eef6] pt-4">
+              <div className="mt-5 space-y-3 border-t border-[var(--ed-line-soft)] pt-4">
                 <button type="submit" disabled={busy !== null || tray.busy} className="generate-button w-full justify-center text-[13px]">{busy === "outline" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate outline <ArrowRight size={15} className="nudge" /></button>
-                <p className="m-0 flex items-start gap-1.5 text-[11px] text-[#6e6c80]"><ShieldCheck size={14} className="mt-px shrink-0" /> <span>Your topic{tray.items.length ? ", attached files" : ""} and outline are sent to Google Gemini to generate content{form.research ? ", and the topic is searched with Google Search" : ""}.</span></p>
+                <p className="m-0 flex items-start gap-1.5 text-[11px] text-[var(--ed-muted)]"><ShieldCheck size={14} className="mt-px shrink-0" /> <span>Your topic{tray.items.length ? ", attached files" : ""} and outline are sent to Google Gemini to generate content{form.research ? ", and the topic is searched with Google Search" : ""}.</span></p>
               </div>
             </aside>
           </form>
@@ -344,7 +344,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 id="outline-heading" className={panelTitle}>Review your outline</h2>
-                  <p className="m-0 mt-0.5 text-[12px] text-[#6e6c80]">Edit, reorder or remove slides. Nothing is written until you generate.</p>
+                  <p className="m-0 mt-0.5 text-[12px] text-[var(--ed-muted)]">Edit, reorder or remove slides. Nothing is written until you generate.</p>
                 </div>
                 <button type="button" disabled={busy !== null} onClick={makeOutline} className="soft-button"><RotateCcw size={14} /> Regenerate outline</button>
               </div>
@@ -352,7 +352,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
                 <ResearchSources outline={outline} />
                 <OutlineEditor outline={outline} onChange={setOutline} />
               </div>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0eef6] pt-4">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ed-line-soft)] pt-4">
                 <button type="button" disabled={busy !== null} onClick={() => setStep("details")} className="soft-button"><ArrowLeft size={14} /> Back</button>
                 <button type="button" disabled={busy !== null} onClick={makeSlides} className="generate-button text-[13px]" style={{ width: "auto" }}>{busy === "slides" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Generate {outline.slides.length} slides <ArrowRight size={15} className="nudge" /></button>
               </div>
@@ -361,27 +361,27 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         )}
 
         {busy && (
-          <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#f6f3ff] px-4 py-3 text-[12px] text-[#4b3aa8]">
+          <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[var(--ed-accent-soft)] px-4 py-3 text-[12px] text-[var(--ed-accent-ink)]">
             <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" />
               {busy === "outline" ? (form.research ? "Researching the web and planning your story…" : "Planning your story…") : "Writing and designing your slides…"} {elapsed}s
-              {elapsed > 25 && <span className="text-[#6e6c80]"> — the AI is busy, still working</span>}
+              {elapsed > 25 && <span className="text-[var(--ed-muted)]"> — the AI is busy, still working</span>}
             </span>
             <button type="button" onClick={cancel} className="soft-button">Cancel</button>
           </div>
         )}
 
         {error && !busy && (
-          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3c9d1] bg-[#fff5f7] px-4 py-3 text-[12px] text-[#8a1f35]">
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ed-bad-line)] bg-[var(--ed-bad-bg)] px-4 py-3 text-[12px] text-[var(--ed-bad-ink)]">
             <span>{error.message}</span>
-            {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
-            {error.code === "GUEST_QUOTA_EXCEEDED" && <Link href={`/login?mode=sign-up&next=${encodeURIComponent("/create")}`} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Create free account</Link>}
-            {error.code === "UNAUTHENTICATED" && <Link href={signInHref} className="rounded-md border border-[#f3c9d1] bg-white px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Sign in</Link>}
+            {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
+            {error.code === "GUEST_QUOTA_EXCEEDED" && <Link href={`/login?mode=sign-up&next=${encodeURIComponent("/create")}`} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Create free account</Link>}
+            {error.code === "UNAUTHENTICATED" && <Link href={signInHref} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Sign in</Link>}
           </div>
         )}
 
         {decksLeft !== null && (
-          <p className="m-0 mt-4 text-right text-[11px] text-[#8a889c]">
-            {decksLeft} of {usage.status === "ready" ? usage.usage.deck.limit : 0} new decks left today · <Link href="/account" className="link-grow text-[#6246dc]">Usage</Link>
+          <p className="m-0 mt-4 text-right text-[11px] text-[var(--ed-faint)]">
+            {decksLeft} of {usage.status === "ready" ? usage.usage.deck.limit : 0} new decks left today · <Link href="/account" className="link-grow text-[var(--ed-accent)]">Usage</Link>
           </p>
         )}
       </div>

@@ -41,8 +41,8 @@ export function resetsIn(resetsAt: string, now = Date.now()): string {
 /** Three small bars: used / limit for decks, outlines and rewrites. */
 export function UsageMeter({ state }: { state: UsageState }) {
   if (state.status === "off") return null;
-  if (state.status === "loading") return <p className="m-0 text-[12.5px] text-[#6e6c80]">Loading…</p>;
-  if (state.status === "unavailable") return <p className="m-0 text-[12.5px] text-[#6e6c80]">Usage isn&apos;t available right now.</p>;
+  if (state.status === "loading") return <p className="m-0 text-[12.5px] text-[var(--ed-muted)]">Loading…</p>;
+  if (state.status === "unavailable") return <p className="m-0 text-[12.5px] text-[var(--ed-muted)]">Usage isn&apos;t available right now.</p>;
   const { usage } = state;
   return (
     <div className="space-y-2">
@@ -52,14 +52,14 @@ export function UsageMeter({ state }: { state: UsageState }) {
         const full = used >= limit;
         return (
           <div key={key}>
-            <div className="flex justify-between text-[12.5px]"><span className="text-[#4a4860]">{label}</span><span className={full ? "font-semibold text-[#8a1f35]" : "text-[#6e6c80]"}>{used} of {limit} used</span></div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#eeecf5]" role="progressbar" aria-label={`${label} used today`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}>
-              <div className={`h-full rounded-full ${full ? "bg-[#b4233f]" : "bg-[#6246dc]"}`} style={{ width: `${pct}%` }} />
+            <div className="flex justify-between text-[12.5px]"><span className="text-[var(--ed-ink2)]">{label}</span><span className={full ? "font-semibold text-[var(--ed-bad-ink)]" : "text-[var(--ed-muted)]"}>{used} of {limit} used</span></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--ed-subtle)]" role="progressbar" aria-label={`${label} used today`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}>
+              <div className={`h-full rounded-full ${full ? "bg-[#b4233f]" : "bg-[var(--ed-accent)]"}`} style={{ width: `${pct}%` }} />
             </div>
           </div>
         );
       })}
-      <p className="m-0 text-[11.5px] text-[#8a889c]">Resets in {resetsIn(usage.resets_at)} (midnight UTC).</p>
+      <p className="m-0 text-[11.5px] text-[var(--ed-faint)]">Resets in {resetsIn(usage.resets_at)} (midnight UTC).</p>
     </div>
   );
 }

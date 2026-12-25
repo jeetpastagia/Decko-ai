@@ -387,6 +387,13 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Hover effects** across the site: cards lift, thumbnails zoom a little, arrows slide, buttons glow and press, links underline; off with "reduce motion".
 - Next: Login and Account, then Library, Present and the presenter view; then the v3 release posts.
 
+### v3 redesign (part 2) — Settings, black dark theme, profile menu, Login and Account (2026-12-25, branch `feat/v3-redesign-settings-dark`, ADR-039)
+- **Settings page:** Light / Dark / System for the whole site, interface animations Full / Reduced, account links and version.
+- **Dark theme everywhere:** pure black and greys, no violet tint in backgrounds; hovers adjusted for dark. No white flash on load.
+- **Profile menu** in the top bar: name, plan and a dropdown with Settings, account, help, appearance and sign in/out.
+- **Login / sign-up** as a split screen with 3D sample slides; **Account** inside the app menu.
+- Next: part 3 — Library, Present and the presenter view; then a site footer; then the v3 release posts.
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).

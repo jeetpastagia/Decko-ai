@@ -110,23 +110,23 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
   if (sent) {
     return (
       <AuthCard title="Check your email">
-        <p className="m-0 flex gap-2.5 rounded-lg bg-[#f4f1ff] p-3 text-[13px] text-[#3b3950]">
-          <MailCheck size={18} className="shrink-0 text-[#6246dc]" />
+        <p className="m-0 flex gap-2.5 rounded-lg bg-[var(--ed-accent-soft)] p-3 text-[13px] text-[var(--ed-ink2)]">
+          <MailCheck size={18} className="shrink-0 text-[var(--ed-accent)]" />
           {sent === "confirm"
             ? <span>We sent a confirmation link to <b>{email}</b>. Open it to finish creating your account.</span>
             : <span>If an account exists for <b>{email}</b>, we sent a link to set a new password.</span>}
         </p>
-        <p className="m-0 mt-3 text-[12px] text-[#6e6c80]">
+        <p className="m-0 mt-3 text-[12px] text-[var(--ed-muted)]">
           {resent ? "Sent again. Use the newest email: older links stop working." : "No email? Check spam, or wait a minute and send it again."}
         </p>
-        {error && <p role="alert" className="m-0 mt-3 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
+        {error && <p role="alert" className="m-0 mt-3 rounded-lg bg-[var(--ed-bad-bg)] px-3 py-2 text-[13px] text-[var(--ed-bad-ink)]">{error}</p>}
         <button type="button" onClick={sendAgain} disabled={busy || wait > 0} className={`${authButton} mt-4`}>
           {busy && <Loader2 size={15} className="animate-spin" />}
           {wait > 0 ? `Send again in ${wait}s` : sent === "reset" ? "Send reset link again" : "Send confirmation again"}
         </button>
         <div className="mt-4 flex flex-wrap justify-between gap-2 text-[13px]">
-          <button type="button" onClick={() => switchTo("sign-in")} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc]">Back to sign in</button>
-          <button type="button" onClick={() => setSent(null)} className="border-0 bg-transparent p-0 text-[#6e6c80]">Use a different email</button>
+          <button type="button" onClick={() => switchTo("sign-in")} className="border-0 bg-transparent p-0 font-semibold text-[var(--ed-accent)]">Back to sign in</button>
+          <button type="button" onClick={() => setSent(null)} className="border-0 bg-transparent p-0 text-[var(--ed-muted)]">Use a different email</button>
         </div>
       </AuthCard>
     );
@@ -144,26 +144,28 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
           <PasswordInput label="Password" hint={mode === "sign-up" ? `At least ${MIN_PASSWORD} characters.` : undefined} autoComplete={mode === "sign-up" ? "new-password" : "current-password"} required minLength={MIN_PASSWORD} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
         )}
         {isGuest && mode === "sign-in" && (
-          <p className="m-0 rounded-lg bg-[#fff8e6] px-3 py-2 text-[12px] text-[#7a5200]">
+          <p className="m-0 rounded-lg bg-[var(--ed-warn-bg)] px-3 py-2 text-[12px] text-[var(--ed-warn)]">
             You&apos;re using Decko as a guest. Signing in to another account leaves your guest decks behind. To keep them, <button type="button" onClick={() => switchTo("sign-up")} className="border-0 bg-transparent p-0 font-semibold text-inherit underline">create an account</button> instead.
           </p>
         )}
-        {error && <p role="alert" className="m-0 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
+        {error && <p role="alert" className="m-0 rounded-lg bg-[var(--ed-bad-bg)] px-3 py-2 text-[13px] text-[var(--ed-bad-ink)]">{error}</p>}
         <button type="submit" disabled={busy || !email} className={authButton}>
           {busy && <Loader2 size={15} className="animate-spin" />}
           {mode === "sign-in" ? "Sign in" : mode === "sign-up" ? "Create account" : "Send reset link"}
         </button>
       </form>
-      <div className="mt-4 flex flex-wrap justify-between gap-2 text-[13px]">
+      {mode === "sign-in" && (
+        <div className="mt-3 flex justify-end">
+          <button type="button" onClick={() => switchTo("forgot")} className="link-grow border-0 bg-transparent p-0 text-[13px] font-semibold text-[var(--ed-accent)]">Forgot password?</button>
+        </div>
+      )}
+      <p className="m-0 mt-6 border-t border-[var(--ed-line-soft)] pt-5 text-center text-[13px] text-[var(--ed-muted)]">
         {mode === "sign-in" ? (
-          <>
-            <button type="button" onClick={() => switchTo("sign-up")} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc]">Create an account</button>
-            <button type="button" onClick={() => switchTo("forgot")} className="border-0 bg-transparent p-0 text-[#6e6c80]">Forgot password?</button>
-          </>
+          <>New to Decko AI? <button type="button" onClick={() => switchTo("sign-up")} className="link-grow border-0 bg-transparent p-0 font-semibold text-[var(--ed-accent)]">Create an account</button></>
         ) : (
-          <button type="button" onClick={() => switchTo("sign-in")} className="border-0 bg-transparent p-0 font-semibold text-[#6246dc]">I already have an account</button>
+          <>Already have an account? <button type="button" onClick={() => switchTo("sign-in")} className="link-grow border-0 bg-transparent p-0 font-semibold text-[var(--ed-accent)]">Sign in</button></>
         )}
-      </div>
+      </p>
     </AuthCard>
   );
 }

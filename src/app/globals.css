@@ -21,16 +21,25 @@
     --ed-good:#2f7d4a;--ed-good-bg:#f0fbf5;
     color-scheme:light;
   }
+  /*
+   * Dark (ADR-039): neutral black and greys, no violet tint in backgrounds, lines or
+   * text. Violet is kept only for the accent (buttons, focus, selection).
+   */
   html[data-ed-theme="dark"]{
-    --ed-app:#100e1c;--ed-surface:#1a1830;--ed-subtle:#211e38;--ed-hover:#2a2648;
-    --ed-ink:#eceaf7;--ed-ink2:#cfcce2;--ed-muted:#a6a3bd;--ed-faint:#85829e;
-    --ed-line:#332f4d;--ed-line-soft:#29263f;
-    --ed-accent:#7c5cff;--ed-accent-hover:#8d71ff;--ed-accent-soft:#2b2452;--ed-accent-line:#4c3f91;--ed-accent-ink:#cbbfff;--ed-focus:#a08cff;
-    --ed-warn-bg:#3a2e10;--ed-warn:#f3d27a;--ed-warn-line:#6b5520;
-    --ed-bad-bg:#3a1620;--ed-bad:#ff8fa3;--ed-bad-ink:#ffb3c0;--ed-bad-line:#6b2a38;
-    --ed-good:#6fd39a;--ed-good-bg:#12301f;
+    --ed-app:#000000;--ed-surface:#111111;--ed-subtle:#181818;--ed-hover:#202020;
+    --ed-ink:#f2f2f2;--ed-ink2:#d6d6d6;--ed-muted:#a1a1a1;--ed-faint:#7c7c7c;
+    --ed-line:#2a2a2a;--ed-line-soft:#1d1d1d;
+    --ed-accent:#8b6cff;--ed-accent-hover:#9e85ff;--ed-accent-soft:#1f1f1f;--ed-accent-line:#3d3d3d;--ed-accent-ink:#e6e6e6;--ed-focus:#a48dff;
+    --ed-warn-bg:#262011;--ed-warn:#f0cf78;--ed-warn-line:#4d4122;
+    --ed-bad-bg:#2a1215;--ed-bad:#ff8a9b;--ed-bad-ink:#ffb4bf;--ed-bad-line:#55252d;
+    --ed-good:#6fd39a;--ed-good-bg:#10261a;
+    /* The older dashboard variables follow too. */
+    --bg:#000000;--panel:#111111;--text:#f2f2f2;--muted:#a1a1a1;--line:#2a2a2a;--purple-soft:#1f1f1f;
     color-scheme:dark;
   }
+  /* Light: the shared tokens for every screen (same values as before). */
+  :root{--ed-shadow:#3b2a9440}
+  html[data-ed-theme="dark"]{--ed-shadow:#00000099}
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--font-dm-sans),sans-serif}
   button,textarea,input,select{font:inherit}
@@ -111,6 +120,85 @@
   @media(max-width:820px){.sidebar{width:min(290px,84vw);transform:translateX(-102%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;z-index:40;box-shadow:0 20px 60px #1b173c33;overflow-y:auto}.sidebar.open{transform:none;visibility:visible;transition:transform .25s ease}.nav-backdrop{display:block;position:fixed;inset:0;z-index:35;border:0;background:#1b173c59;backdrop-filter:blur(2px)}.nav-close{display:grid;place-items:center;position:absolute;right:12px;top:18px;width:34px;height:34px;border:0;border-radius:9px;background:#f4f3f9;color:#55536a}.menu-button,.topbar-brand{display:flex}.menu-button{display:grid}.breadcrumb{display:none}.main-area{margin-left:0;width:100%}.topbar{padding:0 20px;gap:10px}.page-content{padding:27px 20px}.welcome-row h1{font-size:28px}.quick-options{grid-template-columns:1fr}.quick-options>button{padding:12px}.project-grid{grid-template-columns:1fr}.new-project-card{min-height:150px}.footer{gap:10px;flex-wrap:wrap}.top-actions{flex:1;min-width:0;justify-content:flex-end}.search-slot{flex:1;min-width:0;max-width:420px}}
   @media (prefers-reduced-motion:reduce){.sidebar{transition:none!important}}
   @media(max-width:520px){.topbar{height:auto;flex-wrap:wrap;row-gap:10px;padding:10px 14px}.top-actions{display:contents}.search-slot{order:10;flex:1 1 100%;max-width:none}.topbar .topbar-signin{width:auto;flex:none}.help-button{font-size:0}.help-button svg{width:18px;height:18px}.top-actions{gap:10px}.page-content{padding:23px 14px}.welcome-row h1{font-size:25px;letter-spacing:-.9px}.welcome-sparkle{width:42px;height:42px}.create-card{padding:17px 14px}.ai-pill{display:none}.prompt-bottom{align-items:flex-start;flex-direction:column}.generate-button{width:100%;justify-content:center}.prompt-hints{flex-wrap:wrap}.projects-heading h2{font-size:14px}.footer span:nth-child(2){display:none}.create-modal{padding:23px}.nav-item{height:44px}.welcome-sparkle{display:none}}
+}
+
+/*
+ * Dark theme for the dashboard screens (ADR-039). The older dashboard styles above use
+ * fixed light colours; these rules switch them to the shared tokens. Neutral black and
+ * grey only — violet stays on buttons, focus and the selected item.
+ */
+@layer components {
+  html[data-ed-theme="dark"] body { background: var(--ed-app); color: var(--ed-ink); }
+  html[data-ed-theme="dark"] :is(input, textarea, select) { color-scheme: dark; }
+  html[data-ed-theme="dark"] :is(input, textarea)::placeholder { color: var(--ed-faint); }
+  html[data-ed-theme="dark"] option, html[data-ed-theme="dark"] optgroup { background: var(--ed-surface); color: var(--ed-ink); }
+
+  html[data-ed-theme="dark"] .sidebar { background: var(--ed-surface); border-color: var(--ed-line); }
+  html[data-ed-theme="dark"] .brand, html[data-ed-theme="dark"] .topbar-brand { color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .brand-ai { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .nav-label { color: var(--ed-faint); }
+  html[data-ed-theme="dark"] .nav-item { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .nav-item:hover { background: var(--ed-hover); color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .nav-item.active { background: var(--ed-hover); color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .nav-item.active svg { color: var(--ed-accent); }
+  html[data-ed-theme="dark"] .profile { border-color: var(--ed-line); }
+  html[data-ed-theme="dark"] .profile-avatar { background: #2a2a2a; color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .top-avatar { background: #262626; color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .topbar { background: #0b0b0bcc; border-color: var(--ed-line); }
+  html[data-ed-theme="dark"] .breadcrumb { color: var(--ed-faint); }
+  html[data-ed-theme="dark"] .breadcrumb b { color: var(--ed-ink2); }
+  html[data-ed-theme="dark"] .crumb-slash { color: var(--ed-line); }
+  html[data-ed-theme="dark"] .menu-button { background: var(--ed-surface); border-color: var(--ed-line); color: var(--ed-ink2); }
+  html[data-ed-theme="dark"] .nav-close { background: var(--ed-hover); color: var(--ed-ink2); }
+  html[data-ed-theme="dark"] .nav-backdrop, html[data-ed-theme="dark"] .modal-backdrop { background: #000000b3; }
+  html[data-ed-theme="dark"] .new-deck-button.is-active { box-shadow: 0 0 0 3px #2d2d2d; }
+
+  html[data-ed-theme="dark"] .eyebrow { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .live-dot { box-shadow: 0 0 0 4px #262626; }
+  html[data-ed-theme="dark"] .home-hero::before { background: radial-gradient(60% 70% at 50% 0%, #1a1a1a 0%, #00000000 70%); }
+  html[data-ed-theme="dark"] .home-hero h1, html[data-ed-theme="dark"] .welcome-row h1 { color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .home-hero > p, html[data-ed-theme="dark"] .plan-note { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .plan-note a { color: var(--ed-accent); }
+  html[data-ed-theme="dark"] .home-prompt, html[data-ed-theme="dark"] .create-card { background: var(--ed-surface); border-color: var(--ed-line); box-shadow: 0 18px 40px -24px #000; }
+  html[data-ed-theme="dark"] .home-prompt:focus-within { border-color: #4a4a4a; box-shadow: 0 0 0 4px #1d1d1d, 0 18px 40px -24px #000; }
+  html[data-ed-theme="dark"] .home-prompt textarea, html[data-ed-theme="dark"] .create-card textarea { color: var(--ed-ink); background: transparent; border-color: var(--ed-line); }
+  html[data-ed-theme="dark"] .create-card:before { display: none; }
+  html[data-ed-theme="dark"] .home-prompt .prompt-bottom { border-color: var(--ed-line-soft); }
+  html[data-ed-theme="dark"] .prompt-hints { color: var(--ed-faint); }
+  html[data-ed-theme="dark"] .or-divider { color: var(--ed-faint); }
+  html[data-ed-theme="dark"] .or-divider::before, html[data-ed-theme="dark"] .or-divider::after { background: var(--ed-line); }
+  html[data-ed-theme="dark"] .generate-button { background: var(--ed-accent); box-shadow: none; }
+  html[data-ed-theme="dark"] .new-deck-button { background: var(--ed-accent); box-shadow: none; }
+  html[data-ed-theme="dark"] :is(.category-card, .quick-options > button, .samples-tabs button, .project-card, .new-project-card, .soft-button, .attach-button, .panel) { background: var(--ed-surface); border-color: var(--ed-line); color: var(--ed-ink2); box-shadow: none; }
+  html[data-ed-theme="dark"] .category-card b, html[data-ed-theme="dark"] .samples-tabs button b { color: var(--ed-ink); }
+  html[data-ed-theme="dark"] :is(.category-card small, .samples-tabs button small) { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .samples-tabs button[aria-selected=true] { border-color: var(--ed-accent); background: var(--ed-hover); }
+  html[data-ed-theme="dark"] :is(.quick-icon.purple, .quick-icon.blue, .quick-icon.orange) { background: #1f1f1f; }
+  html[data-ed-theme="dark"] .samples-head p, html[data-ed-theme="dark"] .home-section-head p, html[data-ed-theme="dark"] .projects-heading p { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .samples-head h2, html[data-ed-theme="dark"] .home-section-head h2, html[data-ed-theme="dark"] .projects-heading h2 { color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .view-all, html[data-ed-theme="dark"] .sample-row a { color: var(--ed-accent); }
+  html[data-ed-theme="dark"] .sample-row { color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .sample-row .play-chip { background: #1f1f1f; }
+  html[data-ed-theme="dark"] .sample-row a:hover .play-chip { background: #2a2a2a; }
+  html[data-ed-theme="dark"] .footer { border-color: var(--ed-line); color: var(--ed-faint); }
+  html[data-ed-theme="dark"] .footer span:first-child { color: var(--ed-ink2); }
+
+  /* Hovers in dark: grey lift and a deeper shadow, no violet glow on cards. */
+  html[data-ed-theme="dark"] .lift:hover { border-color: #3f3f3f; box-shadow: 0 16px 36px -14px #000000e6, 0 0 0 1px #2f2f2f; }
+  html[data-ed-theme="dark"] .choice:hover { border-color: #444; box-shadow: 0 8px 18px -12px #000; }
+  html[data-ed-theme="dark"] .soft-button:hover:not(:disabled), html[data-ed-theme="dark"] .attach-button:hover:not(:disabled) { background: var(--ed-hover); border-color: #444; color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .generate-button:hover:not(:disabled), html[data-ed-theme="dark"] .new-deck-button:hover { box-shadow: 0 10px 24px -8px #000; }
+
+  html[data-ed-theme="dark"] .stepper { color: var(--ed-faint); }
+  html[data-ed-theme="dark"] .stepper .dot { background: var(--ed-surface); border-color: #3a3a3a; color: var(--ed-muted); }
+  html[data-ed-theme="dark"] .stepper [aria-current="step"] { color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .stepper .line { background: #2e2e2e; }
+
+  html[data-ed-theme="dark"] .attachment-chip { background: var(--ed-subtle); border-color: var(--ed-line); }
+  html[data-ed-theme="dark"] .attachment-chip b { color: var(--ed-ink); }
+  html[data-ed-theme="dark"] .attachment-chip .chip-icon { background: #222; color: var(--ed-accent); }
+  html[data-ed-theme="dark"] .toast { background: #1c1c1c; box-shadow: 0 10px 35px #000; }
+  html[data-ed-theme="dark"] .create-modal { background: var(--ed-surface); color: var(--ed-ink); }
 }
 
 /* Living backgrounds (v2, Sprint 8): transform/opacity only. */
@@ -227,8 +315,46 @@
   .stepper .line { width: 64px; height: 2px; border-radius: 2px; background: #e4e1ee; }
   .stepper .line.done { background: #6246dc; }
   .topbar > .search-slot { width: min(460px, 48%); }
+  /* Top-bar profile button and its menu (ADR-039). */
+  .profile-trigger { display: flex; align-items: center; gap: 9px; height: 42px; padding: 4px 10px 4px 5px; border: 1px solid var(--ed-line); border-radius: 12px; background: var(--ed-surface); color: var(--ed-ink); }
+  .profile-trigger:hover, .profile-trigger[aria-expanded="true"] { background: var(--ed-hover); border-color: var(--ed-accent-line); }
+  .profile-trigger .top-avatar { flex-shrink: 0; }
+  .profile-trigger-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; max-width: 150px; }
+  .profile-trigger-text b { font-size: 12.5px; font-weight: 700; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-trigger-text small { font-size: 10.5px; color: var(--ed-muted); }
+  .profile-chevron { color: var(--ed-muted); transition: transform .2s ease; }
+  .profile-chevron.is-open { transform: rotate(180deg); }
+  .profile-dropdown { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 272px; padding-top: 6px; border: 1px solid var(--ed-line); border-radius: 14px; background: var(--ed-surface); box-shadow: 0 22px 50px -18px var(--ed-shadow), 0 4px 12px #0000000d; animation: profile-in .16s ease-out; transform-origin: top right; }
+  @keyframes profile-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+  @media (max-width: 820px) { .profile-trigger-text, .profile-chevron { display: none; } .profile-trigger { padding: 4px; border-radius: 50%; height: auto; } }
+  @media (prefers-reduced-motion: reduce) { .profile-dropdown { animation: none; } }
+  /* Sign-in screens (UI PDF p1–p2): form left, floating Decko slides right. */
+  .auth-split { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); background: var(--ed-app); }
+  .auth-pane { display: flex; flex-direction: column; gap: 28px; min-height: 100vh; padding: 28px clamp(20px, 5vw, 56px); background: var(--ed-surface); }
+  .auth-form { width: 100%; max-width: 400px; margin: auto; }
+  .auth-showcase { display: none; }
+  @media (min-width: 960px) {
+    .auth-split { grid-template-columns: minmax(440px, 46%) minmax(0, 1fr); }
+    .auth-showcase { position: relative; display: flex; flex-direction: column; gap: 40px; overflow: hidden; padding: 56px 48px; color: #fff;
+      background: radial-gradient(80% 60% at 70% 10%, #8f6dff 0%, #00000000 60%), linear-gradient(150deg, #5a3fd6 0%, #3b2397 55%, #24165f 100%); }
+    html[data-ed-theme="dark"] .auth-showcase { background: radial-gradient(70% 55% at 70% 10%, #262626 0%, #00000000 65%), #050505; border-left: 1px solid var(--ed-line); }
+  }
+  .auth-showcase-title { margin: 0; font: 800 clamp(28px, 3vw, 40px) var(--font-manrope), sans-serif; letter-spacing: -1.2px; }
+  .auth-showcase-sub { margin: 10px 0 0; max-width: 460px; font-size: 14px; line-height: 1.55; color: #ffffffc4; }
+  .auth-stack { position: relative; flex: 1; min-height: 380px; perspective: 1400px; }
+  .auth-card { position: absolute; width: min(72%, 520px); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -20px #000000a0, 0 0 0 1px #ffffff22; transform-style: preserve-3d; animation: auth-float 7s ease-in-out infinite; }
+  .auth-card-1 { left: 0; top: 0; --tilt: rotateY(14deg) rotateX(6deg) rotateZ(-3deg); transform: var(--tilt); }
+  .auth-card-2 { left: 20%; top: 26%; --tilt: rotateY(10deg) rotateX(4deg) rotateZ(1deg); transform: var(--tilt); animation-delay: -2.3s; }
+  .auth-card-3 { left: 36%; top: 52%; --tilt: rotateY(6deg) rotateX(3deg) rotateZ(3deg); transform: var(--tilt); animation-delay: -4.6s; }
+  @keyframes auth-float { 0%, 100% { transform: var(--tilt) translateY(0); } 50% { transform: var(--tilt) translateY(-12px); } }
+  @media (prefers-reduced-motion: reduce) { .auth-card { animation: none; } }
+  html[data-ui-motion="reduced"] .auth-card { animation: none; }
   .panel { background: #fff; border: 1px solid #e9e6f2; border-radius: 18px; box-shadow: 0 10px 30px -22px #3b2a9440; }
 
+  /* Settings → "Reduce interface animations" does the same as the OS setting, for the app's chrome only. */
+  html[data-ui-motion="reduced"] :is(.lift, .lift:hover, .choice, .choice:hover, .generate-button, .generate-button:hover, .new-deck-button, .new-deck-button:hover, .soft-button, .soft-button:hover, .zoom-media > *, .nudge, .nav-item svg, .profile-chevron) { transition: none !important; transform: none !important; }
+  html[data-ui-motion="reduced"] .generate-button::after { display: none; }
+  html[data-ui-motion="reduced"] .profile-dropdown { animation: none; }
   @media (prefers-reduced-motion: reduce) {
     .lift, .lift:hover, .choice, .choice:hover, .generate-button, .generate-button:hover, .new-deck-button, .new-deck-button:hover, .soft-button, .soft-button:hover, .zoom-media > *, .nudge, .nav-item svg { transition: none !important; transform: none !important; }
     .generate-button::after { display: none; }

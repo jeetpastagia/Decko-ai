@@ -694,3 +694,27 @@ test("Research: search the web, see the sources, cite them on slides, click them
   // The suggestions frame is sandboxed without scripts on purpose; the browser notes that it blocked one.
   expect(errors.filter((e) => !e.includes("about:srcdoc"))).toEqual([]);
 });
+
+test("dark theme: pick it from the profile menu, it stays on every page and after a reload; Settings can switch back", async ({ page }) => {
+  const errors = trackErrors(page);
+  const theme = () => page.evaluate(() => document.documentElement.dataset.edTheme ?? "light");
+  await page.goto("/");
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  const menu = page.getByRole("menu", { name: "Account" });
+  await expect(menu.getByRole("menuitem", { name: /Settings/ })).toBeVisible();
+  await menu.getByRole("menuitemradio", { name: "Dark" }).click();
+  expect(await theme()).toBe("dark");
+  const black = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(black).toBe("rgb(0, 0, 0)");
+
+  for (const path of ["/create", "/templates", "/login"]) {
+    await page.goto(path);
+    expect(await theme()).toBe("dark");
+  }
+  await page.goto("/settings");
+  await page.reload();
+  expect(await theme()).toBe("dark");
+  await page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: /^Light/ }).click();
+  expect(await theme()).toBe("light");
+  expect(errors).toEqual([]);
+});

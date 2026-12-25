@@ -56,7 +56,7 @@ export default function NewPasswordPage() {
     <AuthCard title="Choose a new password" subtitle={email}>
       <form onSubmit={submit} className="space-y-3.5">
         <PasswordInput label="New password" hint="At least 8 characters." autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <p role="alert" className="m-0 rounded-lg bg-[#fff5f7] px-3 py-2 text-[13px] text-[#8a1f35]">{error}</p>}
+        {error && <p role="alert" className="m-0 rounded-lg bg-[var(--ed-bad-bg)] px-3 py-2 text-[13px] text-[var(--ed-bad-ink)]">{error}</p>}
         <button type="submit" disabled={busy} className={authButton}>{busy && <Loader2 size={15} className="animate-spin" />} Save password</button>
       </form>
     </AuthCard>
