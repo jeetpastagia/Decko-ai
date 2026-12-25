@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Loader2, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, Maximize2, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { slidePhoto, slideToContent } from "@/slide-engine/layouts";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import type { PresentationDocument, Slide } from "@/slide-engine/schema";
@@ -27,6 +28,8 @@ type Props = {
   onSelect: (id: string | null) => void;
   initialInstruction: string;
   initialScope?: CopilotScope;
+  /** Element over the canvas column where the large before → after preview is drawn. */
+  previewHost?: HTMLElement | null;
 };
 
 const field = "w-full rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[12px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
@@ -60,7 +63,7 @@ export function AiPanel(props: Props) {
 
 type Result = { plan: CopilotPlan; refs: CopilotRefs; chosen: Set<number> };
 
-function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initialInstruction, initialScope }: Props) {
+function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initialInstruction, initialScope, previewHost }: Props) {
   const selectedText = useMemo(() => {
     const el = doc.slides[slideIndex]?.elements.find((e) => e.id === selectedId);
     return el?.type === "text" && el.content.trim() ? el : null;
@@ -74,6 +77,8 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  /** The change shown large over the canvas (null = closed). */
+  const [large, setLarge] = useState<number | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -90,6 +95,8 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
       const { body, refs } = copilotInput(doc, instruction, { scope: effectiveScope, slideIndex, selectedId, context });
       const plan = await requestCopilot(body, controller.signal);
       setResult({ plan, refs, chosen: new Set(plan.changes.map((_, i) => i)) });
+      // Open the large preview straight away: the panel's pictures are small.
+      setLarge(plan.changes.length ? 0 : null);
     } catch (e) {
       if (e instanceof GenerationClientError && e.code === "CANCELLED") return;
       setError(e instanceof Error ? e.message : "Copilot couldn't answer. Please try again.");
@@ -164,10 +171,10 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
       )}
 
       {result && (
-        <Preview doc={doc} theme={theme} result={result}
+        <Preview doc={doc} theme={theme} result={result} host={previewHost ?? null} large={large} onLarge={setLarge}
           onToggle={(i) => setResult((r) => { if (!r) return r; const chosen = new Set(r.chosen); if (chosen.has(i)) chosen.delete(i); else chosen.add(i); return { ...r, chosen }; })}
-          onReject={() => setResult(null)}
-          onApply={(ops, count) => { dispatch({ type: "batch", ops }); setResult(null); setApplied(`Applied ${count} change${count === 1 ? "" : "s"}.`); }} />
+          onReject={() => { setResult(null); setLarge(null); }}
+          onApply={(ops, count) => { dispatch({ type: "batch", ops }); setResult(null); setLarge(null); setApplied(`Applied ${count} change${count === 1 ? "" : "s"}.`); }} />
       )}
 
       <p className="m-0 flex items-start gap-1 text-[10px] text-[var(--ed-faint)]"><ShieldCheck size={12} className="mt-px shrink-0" /> Your slides&apos; text, notes and your request are sent to Google Gemini to suggest the changes.</p>
@@ -187,8 +194,11 @@ function changeLabel(c: CopilotChange): string {
 
 const worldNames = { off: "no 3D world", path: "Mosaic", orbit: "Carousel", space: "Warp" } as const;
 
-function Preview({ doc, theme, result, onToggle, onReject, onApply }: {
-  doc: PresentationDocument; theme: Theme; result: Result;
+/** One change's slide before and after (undefined = none: an added or removed slide). */
+type Pair = { before?: Slide; after?: Slide; stale: boolean; notesOnly: boolean };
+
+function Preview({ doc, theme, result, host, large, onLarge, onToggle, onReject, onApply }: {
+  doc: PresentationDocument; theme: Theme; result: Result; host: HTMLElement | null; large: number | null; onLarge: (i: number | null) => void;
   onToggle: (i: number) => void; onReject: () => void; onApply: (ops: Operation[], count: number) => void;
 }) {
   const { plan, refs, chosen } = result;
@@ -197,20 +207,26 @@ function Preview({ doc, theme, result, onToggle, onReject, onApply }: {
   const together = useMemo(() => resolveCopilot(doc, refs, plan, chosen), [doc, plan, refs, chosen]);
   const count = together.applied.length;
   const worldChange = plan.world && plan.world !== (doc.motion?.world ?? "off");
+  const pairs: Pair[] = plan.changes.map((c, i) => {
+    const before = c.action === "add" ? undefined : doc.slides.find((s) => s.id === refs[c.slide - 1]?.slideId);
+    const single = singles[i];
+    const after = c.action === "delete" ? undefined : c.action === "add" ? single.doc.slides.find((s) => s.id === c.newSlide?.id) : before && single.doc.slides.find((s) => s.id === before.id);
+    return { before, after, stale: !single.applied.length, notesOnly: c.action === "edit" && !c.texts?.length };
+  });
+  const applyLabel = count ? `Apply ${count} change${count === 1 ? "" : "s"}` : "Apply";
 
   return (
     <div className="space-y-2 rounded-xl border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] p-2.5" aria-label="Suggested changes" role="region">
       <p className="m-0 text-[12px] font-semibold text-[var(--ed-ink)]">{plan.summary}</p>
       {plan.changes.length === 0 && <p className="m-0 text-[11px] text-[var(--ed-muted)]">No changes suggested. Try saying it another way.</p>}
+      {plan.changes.length > 0 && host && large === null && (
+        <button type="button" onClick={() => onLarge(0)} className={`${softButton} flex w-full items-center justify-center gap-1`}><Maximize2 size={12} /> Show large preview</button>
+      )}
       <ul className="m-0 max-h-[52vh] list-none space-y-1.5 overflow-y-auto p-0">
         {plan.changes.map((c, i) => {
-          const before = c.action === "add" ? undefined : doc.slides.find((s) => s.id === refs[c.slide - 1]?.slideId);
-          const single = singles[i];
-          const after = c.action === "delete" ? undefined : c.action === "add" ? single.doc.slides.find((s) => s.id === c.newSlide?.id) : before && single.doc.slides.find((s) => s.id === before.id);
-          const stale = !single.applied.length;
-          const notesOnly = c.action === "edit" && !c.texts?.length;
+          const { before, after, stale, notesOnly } = pairs[i];
           return (
-            <li key={i} className={`rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-2 ${stale ? "opacity-50" : ""}`}>
+            <li key={i} className={`rounded-lg border bg-[var(--ed-surface)] p-2 ${large === i ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)]"} ${stale ? "opacity-50" : ""}`}>
               <label className="flex cursor-pointer items-start gap-2">
                 <input type="checkbox" className="mt-0.5" checked={chosen.has(i) && !stale} disabled={stale} onChange={() => onToggle(i)} />
                 <span className="min-w-0">
@@ -222,11 +238,12 @@ function Preview({ doc, theme, result, onToggle, onReject, onApply }: {
               {notesOnly ? (
                 <p className="m-0 mt-1.5 line-clamp-3 rounded bg-[var(--ed-hover)] px-2 py-1 text-[10px] text-[var(--ed-ink2)]">{c.notes}</p>
               ) : (
-                <div className="mt-1.5 flex items-center gap-1.5" aria-hidden>
+                <button type="button" onClick={() => host && onLarge(i)} disabled={!host} aria-label={`Show change ${i + 1} large`} title="Show large"
+                  className="mt-1.5 flex w-full items-center gap-1.5 border-0 bg-transparent p-0 hover:opacity-90 disabled:cursor-default">
                   {before && <Thumb slide={before} theme={theme} struck={c.action === "delete"} />}
                   {before && after && <ArrowRight size={12} className="shrink-0 text-[var(--ed-faint)]" />}
                   {after && <Thumb slide={after} theme={theme} />}
-                </div>
+                </button>
               )}
             </li>
           );
@@ -235,10 +252,112 @@ function Preview({ doc, theme, result, onToggle, onReject, onApply }: {
       {worldChange && <p className="m-0 text-[11px] text-[var(--ed-ink2)]">3D world: {worldNames[plan.world!]}.</p>}
       <div className="flex gap-2">
         <button type="button" disabled={!together.ops.length} onClick={() => onApply(together.ops, count)} className="generate-button flex-1 justify-center disabled:opacity-50">
-          <Check size={14} /> {count ? `Apply ${count} change${count === 1 ? "" : "s"}` : "Apply"}
+          <Check size={14} /> {applyLabel}
         </button>
         <button type="button" onClick={onReject} className={`${softButton} flex items-center gap-1`}><X size={12} /> Reject</button>
       </div>
+      {host && large !== null && large < plan.changes.length && createPortal(
+        <LargePreview theme={theme} changes={plan.changes} pairs={pairs} index={large} chosen={chosen} summary={plan.summary}
+          applyLabel={applyLabel} canApply={together.ops.length > 0}
+          onIndex={onLarge} onToggle={onToggle} onClose={() => onLarge(null)} onReject={onReject} onApply={() => onApply(together.ops, count)} />,
+        host
+      )}
+    </div>
+  );
+}
+
+/**
+ * The Copilot's preview, large, over the canvas column: the slide before and after
+ * a change side by side, one change at a time. The side panel stays usable.
+ */
+function LargePreview({ theme, changes, pairs, index, chosen, summary, applyLabel, canApply, onIndex, onToggle, onClose, onReject, onApply }: {
+  theme: Theme; changes: CopilotChange[]; pairs: Pair[]; index: number; chosen: ReadonlySet<number>; summary: string; applyLabel: string; canApply: boolean;
+  onIndex: (i: number) => void; onToggle: (i: number) => void; onClose: () => void; onReject: () => void; onApply: () => void;
+}) {
+  const c = changes[index];
+  const { before, after, stale, notesOnly } = pairs[index];
+  const total = changes.length;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  const go = (i: number) => onIndex(Math.max(0, Math.min(total - 1, i)));
+  const notesChanged = c.notes !== undefined && before && c.notes !== before.speakerNotes;
+
+  return (
+    <div ref={ref} tabIndex={-1} role="dialog" aria-label="Large preview of the suggested changes"
+      onKeyDown={(e) => {
+        // Handled here only: the editor's own shortcuts (slide keys, delete, undo) don't run under the preview.
+        e.stopPropagation();
+        if (e.key === "Escape") { e.preventDefault(); onClose(); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); go(index + 1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); go(index - 1); }
+      }}
+      className="absolute inset-0 z-30 flex flex-col gap-3 overflow-y-auto bg-[var(--ed-app)] p-4 outline-none md:p-6">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-[11px] font-bold tracking-wide text-[var(--ed-accent)]">COPILOT PREVIEW · CHANGE {index + 1} OF {total}</p>
+          <h2 className="m-0 mt-0.5 text-[16px] font-extrabold text-[var(--ed-ink)]">{changeLabel(c)}</h2>
+          <p className="m-0 mt-0.5 text-[12px] text-[var(--ed-muted)]">{c.why || summary}</p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button type="button" aria-label="Previous change" disabled={index === 0} onClick={() => go(index - 1)} className={`${softButton} disabled:opacity-40`}><ChevronLeft size={14} /></button>
+          <button type="button" aria-label="Next change" disabled={index >= total - 1} onClick={() => go(index + 1)} className={`${softButton} disabled:opacity-40`}><ChevronRight size={14} /></button>
+          <button type="button" onClick={onClose} className={`${softButton} flex items-center gap-1`}><ArrowLeft size={12} /> Back to editing</button>
+        </div>
+      </div>
+
+      <div className={`grid gap-4 ${before && after ? "md:grid-cols-2" : "mx-auto w-full max-w-[760px]"}`}>
+        {before && <Big label={c.action === "delete" ? "Slide to remove" : "Before"} slide={before} theme={theme} struck={c.action === "delete"} />}
+        {after && <Big label={c.action === "add" ? "New slide" : "After"} slide={after} theme={theme} accent />}
+      </div>
+
+      {(notesOnly || notesChanged) && (
+        <div className={`grid gap-4 ${before ? "md:grid-cols-2" : ""}`}>
+          {before && <NotesBox label="Speaker notes before" text={before.speakerNotes} />}
+          <NotesBox label="Speaker notes after" text={c.notes ?? ""} accent />
+        </div>
+      )}
+      {stale && <p className="m-0 text-[12px] text-[var(--ed-bad)]">That slide changed meanwhile, so this change can&apos;t be applied.</p>}
+
+      <div className="mt-auto flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2">
+        <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--ed-ink)]">
+          <input type="checkbox" checked={chosen.has(index) && !stale} disabled={stale} onChange={() => onToggle(index)} /> Include this change
+        </label>
+        {total > 1 && (
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Changes">
+            {changes.map((_, i) => (
+              <button key={i} type="button" aria-label={`Change ${i + 1}`} aria-current={i === index} onClick={() => go(i)}
+                className={`h-6 min-w-6 rounded-md border px-1 text-[11px] font-bold ${i === index ? "border-[var(--ed-accent)] bg-[var(--ed-accent)] text-white" : chosen.has(i) && !pairs[i].stale ? "border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]" : "border-[var(--ed-line)] bg-transparent text-[var(--ed-faint)] line-through"}`}>
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={onReject} className={`${softButton} flex items-center gap-1`}><X size={12} /> Reject all</button>
+          <button type="button" disabled={!canApply} onClick={onApply} className="generate-button justify-center disabled:opacity-50"><Check size={14} /> {applyLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Big({ label, slide, theme, struck, accent }: { label: string; slide: Slide; theme: Theme; struck?: boolean; accent?: boolean }) {
+  return (
+    <figure className="m-0 min-w-0">
+      <figcaption className={`mb-1.5 text-[11px] font-bold tracking-wide ${accent ? "text-[var(--ed-accent)]" : "text-[var(--ed-muted)]"}`}>{label.toUpperCase()}</figcaption>
+      <div className={`pointer-events-none relative overflow-hidden rounded-lg border-2 shadow-sm ${accent ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)]"} ${struck ? "opacity-60" : ""}`}>
+        <SlideRenderer slide={slide} theme={theme} label={label} />
+        {struck && <span className="absolute inset-0 grid place-items-center bg-[#0007] text-[18px] font-extrabold text-white">Removed</span>}
+      </div>
+    </figure>
+  );
+}
+
+function NotesBox({ label, text, accent }: { label: string; text: string; accent?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <p className={`m-0 mb-1 text-[11px] font-bold tracking-wide ${accent ? "text-[var(--ed-accent)]" : "text-[var(--ed-muted)]"}`}>{label.toUpperCase()}</p>
+      <p className="m-0 max-h-40 overflow-y-auto rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-2 text-[12px] whitespace-pre-wrap text-[var(--ed-ink2)]">{text || "—"}</p>
     </div>
   );
 }

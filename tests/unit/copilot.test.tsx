@@ -229,4 +229,34 @@ describe("Copilot panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask Copilot" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Please sign in to use AI features."));
   });
+
+  it("opens a large before → after preview over the canvas, synced with the panel", async () => {
+    serveCopilot();
+    render(<Editor initialDeck={createDemoDeck()} />);
+    fireEvent.click(screen.getByRole("button", { name: "AI assist" }));
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Translate the whole deck into Hindi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask Copilot" }));
+
+    const big = await screen.findByRole("dialog", { name: "Large preview of the suggested changes" });
+    expect(within(big).getByText(/CHANGE 1 OF/)).toBeInTheDocument();
+    expect(within(big).getByRole("group", { name: "Before" })).toBeInTheDocument();
+    expect(within(big).getByRole("group", { name: "After" })).toHaveTextContent(/हिंदी/);
+    fireEvent.keyDown(big, { key: "ArrowRight" });
+    expect(within(big).getByText(/CHANGE 2 OF/)).toBeInTheDocument();
+
+    // Untick here → unticked in the panel too.
+    const region = screen.getByRole("region", { name: "Suggested changes" });
+    fireEvent.click(within(big).getByLabelText("Include this change"));
+    expect(within(region).getAllByRole("checkbox")[1]).not.toBeChecked();
+    const total = within(region).getAllByRole("checkbox").length;
+
+    fireEvent.keyDown(big, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: /Large preview/ })).not.toBeInTheDocument();
+    fireEvent.click(within(region).getByRole("button", { name: "Show change 3 large" }));
+    const again = screen.getByRole("dialog", { name: /Large preview/ });
+    expect(within(again).getByText(/CHANGE 3 OF/)).toBeInTheDocument();
+    fireEvent.click(within(again).getByRole("button", { name: `Apply ${total - 1} changes` }));
+    expect(screen.queryByRole("dialog", { name: /Large preview/ })).not.toBeInTheDocument();
+    expect(screen.getByText(`Applied ${total - 1} changes.`)).toBeInTheDocument();
+  });
 });
