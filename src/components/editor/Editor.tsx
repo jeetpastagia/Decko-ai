@@ -83,6 +83,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
   // AI Critic review: kept here so it survives switching tabs.
   const [review, setReview] = useState<CritiqueState | null>(null);
+  // Where the Copilot draws its large preview (over the canvas column).
+  const [previewHost, setPreviewHost] = useState<HTMLDivElement | null>(null);
   const clipboardRef = useRef<SlideElement | null>(null);
 
   const index = Math.min(activeIndex, doc.slides.length - 1);
@@ -328,7 +330,9 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           <SlideRail slides={doc.slides} activeIndex={index} theme={theme} onActivate={activate} dispatch={dispatch} flags={slideFlags} />
         </div>
 
-        <main className="relative min-h-0 overflow-y-auto p-4 md:p-6">
+        {/* The canvas column; the Copilot's large before → after preview opens over it (previewHost). */}
+        <div className="relative min-h-0">
+        <main className="relative h-full min-h-0 overflow-y-auto p-4 md:p-6">
           <div className="mx-auto max-w-[960px]">
             {/* Toolbar card (owner review page 5): quick inserts and the deck theme. Everything is also in Insert ▾. */}
             <div className="mb-3 hidden flex-nowrap items-center justify-center gap-1 rounded-xl border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 shadow-sm md:flex">
@@ -370,6 +374,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
             <p className="mt-2 text-[10px] text-[var(--ed-faint)]">{cloudId ? "Saved to your account automatically. " : "Saved in this browser only — sign in to keep it in your account. "}Press ? for keyboard shortcuts.</p>
           </div>
         </main>
+        <div ref={setPreviewHost} />
+        </div>
 
         <div className="flex min-h-0 flex-col border-l border-[var(--ed-line)] bg-[var(--ed-surface)]">
           <div role="tablist" aria-label="Side panel" className="flex shrink-0 border-b border-[var(--ed-line)]">
@@ -384,7 +390,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           <div className="relative min-h-0 flex-1 overflow-y-auto" role="tabpanel">
             {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} selection={selectedEls} onSelect={setSelectedId} dispatch={dispatch} brand={doc.brand} />}
             {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
-            {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} initialScope={aiDraft.scope} doc={doc} slideIndex={index} selectedId={selectedId} theme={theme} dispatch={dispatch} onUndo={() => send({ type: "undo" })} onSelect={setSelectedId} />}
+            {sideTab === "ai" && <AiPanel key={aiDraft.key} previewHost={previewHost} initialInstruction={aiDraft.text} initialScope={aiDraft.scope} doc={doc} slideIndex={index} selectedId={selectedId} theme={theme} dispatch={dispatch} onUndo={() => send({ type: "undo" })} onSelect={setSelectedId} />}
             {sideTab === "check" && (
               <>
                 <CriticPanel doc={doc} review={review} onReview={setReview}
