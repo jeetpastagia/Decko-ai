@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decko AI 3.0 "Complete": promo video</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  Promo video for Decko AI 3.0 "Complete", drawn frame by frame: render-marketing.cjs calls
+  window.render(seconds) for every frame and records it. Same light lavender style as v1.
+  ?format=square (1080×1080, LinkedIn) or ?format=vertical (1080×1920, Instagram Reel).
+  ?clips=<folder URL> points at the footage recorded from the real app by capture.cjs
+  (frame sequences + clips.js); without it the screens stay empty.
+-->
+<style>
+  :root { --purple:#6246dc; --purple2:#8c72ff; --ink:#1d1a33; --muted:#6e6c80; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; overflow:hidden; }
+  body { font-family:"DM Sans",sans-serif; color:var(--ink); }
+  #root { position:relative; width:1080px; overflow:hidden; background:linear-gradient(180deg,#fbfaff,#f1edfd); }
+  .blob { position:absolute; border-radius:50%; filter:blur(60px); opacity:.75; }
+  .stage { position:absolute; left:0; width:1080px; height:1080px; }
+  .scene { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0; }
+  .logo { width:120px; height:120px; filter:drop-shadow(0 18px 30px #6246dc50); }
+  .word { font:800 92px Manrope,sans-serif; letter-spacing:-4px; }
+  .word small { font-size:40px; color:var(--purple); letter-spacing:0; }
+  .tag { font:800 70px/1.06 Manrope,sans-serif; letter-spacing:-3px; text-align:center; }
+  .tag span { display:inline-block; }
+  .grad { background:linear-gradient(90deg,#6246dc,#9a7bff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .step { display:flex; align-items:center; gap:16px; font:800 50px Manrope,sans-serif; letter-spacing:-1.8px; margin-bottom:38px; }
+  .num { width:60px; height:60px; border-radius:18px; background:linear-gradient(145deg,var(--purple2),#5a3fd6); color:#fff; display:grid; place-items:center; font-size:30px; letter-spacing:0; }
+  .shot { position:relative; width:960px; border-radius:22px; overflow:hidden; background:#fff; box-shadow:0 30px 80px #1b173c38, 0 0 0 1px #1b173c14; }
+  .shot .bar { height:40px; background:#f3f1f9; display:flex; align-items:center; gap:9px; padding:0 16px; border-bottom:1px solid #e9e6f2; }
+  .shot .bar b { width:12px; height:12px; border-radius:50%; background:#e2dfec; }
+  .shot .bar span { margin-left:12px; font-size:15px; color:#9b99aa; background:#fff; border-radius:7px; padding:4px 14px; }
+  .screen { position:relative; width:960px; height:540px; overflow:hidden; background:#120f24; }
+  .screen img { position:absolute; inset:0; width:100%; height:100%; display:block; transform-origin:50% 45%; }
+  .badge { position:absolute; left:22px; top:22px; z-index:3; padding:9px 16px; border-radius:12px; background:#ffffffeb; color:var(--purple); font:800 22px Manrope; letter-spacing:.6px; box-shadow:0 10px 26px #1b173c30; }
+  .chips { display:flex; gap:16px; margin-top:34px; }
+  .chip { display:flex; align-items:center; gap:12px; background:#fff; border-radius:16px; padding:16px 22px; font:700 25px Manrope; box-shadow:0 14px 36px #1b173c1f; white-space:nowrap; border:2px solid transparent; transition:none; }
+  .chip em { font-style:normal; width:38px; height:38px; border-radius:11px; display:grid; place-items:center; background:#f0ebff; color:var(--purple); font-size:21px; }
+  .chip.on { border-color:#8c72ff; color:var(--purple); }
+  .pill { display:inline-flex; align-items:center; gap:12px; padding:12px 22px; border-radius:999px; background:#fff; border:1.5px solid #e2dafd; color:var(--purple); font:700 24px "DM Sans"; letter-spacing:.5px; }
+  .pill i { width:12px; height:12px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 6px #22c55e22; }
+  .cta { display:inline-flex; align-items:center; gap:14px; background:linear-gradient(135deg,#7a5cf0,#5a3fd6); color:#fff; border-radius:20px; padding:24px 40px; font:800 38px Manrope; box-shadow:0 16px 40px #6246dc55; }
+  .url { font:800 40px Manrope; color:var(--purple); letter-spacing:-1px; }
+  .persist { position:absolute; left:0; right:0; display:flex; justify-content:center; }
+  .mini { display:flex; align-items:center; gap:14px; font:800 46px Manrope; letter-spacing:-2px; }
+  .mini .logo { width:66px; height:66px; }
+  .vertical .stage { transform:scale(1.1); transform-origin:50% 50%; }
+  .vertical .step { font-size:58px; margin-bottom:46px; }
+  .vertical .chips { margin-top:44px; }
+  .bigtext { font:800 52px/1.12 Manrope; letter-spacing:-2px; text-align:center; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const vertical = params.get("format") === "vertical";
+const CLIPS_BASE = (params.get("clips") || "").replace(/\/$/, "");
+const H = vertical ? 1920 : 1080;
+const DURATION = 23.5;
+window.DURATION = DURATION;
+
+let logoN = 0;
+const logo = (cls = "logo") => { const gid = `lg${++logoN}`; return `<svg class="${cls}" viewBox="0 0 64 64"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c72ff"/><stop offset="1" stop-color="#5a3fd6"/></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="url(#${gid})"/><circle cx="28" cy="38" r="10.5" fill="none" stroke="#fff" stroke-width="7"/>
+  <rect x="35" y="13" width="7" height="36" rx="3.5" fill="#fff"/><path d="M20 11C21.08 15.92 21.08 15.92 26 17C21.08 18.08 21.08 18.08 20 23C18.92 18.08 18.92 18.08 14 17C18.92 15.92 18.92 15.92 20 11Z" fill="#fff"/></svg>`; };
+const shot = (id, url, badge = "") => `<div class="shot"><div class="bar"><b></b><b></b><b></b><span>${url}</span></div><div class="screen"><img id="${id}" alt="">${badge ? `<div class="badge" id="${id}badge">${badge}</div>` : ""}</div></div>`;
+const chips = (id, list) => `<div class="chips">${list.map(([i, t], k) => `<div class="chip" id="${id}${k}"><em>${i}</em>${t}</div>`).join("")}</div>`;
+const words = (text, cls = "") => text.split(" ").map((w) => `<span class="w ${cls}">${w}&nbsp;</span>`).join("");
+
+const root = document.getElementById("root");
+root.style.height = H + "px";
+if (vertical) root.classList.add("vertical");
+root.innerHTML = `
+  <div class="blob" id="b1" style="width:620px;height:620px;background:#e2d9ff;left:-180px;top:-160px"></div>
+  <div class="blob" id="b2" style="width:560px;height:560px;background:#ede7ff;right:-200px;bottom:-140px"></div>
+  ${vertical ? `<div class="persist" id="ptop" style="top:150px"><div class="mini">${logo("logo mini-logo")}<span>decko<small style="font-size:22px;color:var(--purple);letter-spacing:0"> AI</small></span></div></div>
+               <div class="persist" id="pbot" style="bottom:150px"><div class="url">decko-ai.vercel.app</div></div>` : ""}
+  <div class="stage" style="top:${(H - 1080) / 2}px">
+    <section class="scene" id="s1">
+      <div id="s1logo">${logo()}</div>
+      <div class="word" id="s1word" style="margin-top:22px">decko<small> AI</small></div>
+      <div class="pill" id="s1pill" style="margin-top:30px"><i></i>VERSION 3.0 IS LIVE</div>
+      <div class="tag" style="margin-top:40px">${words("From idea to a")}<br>${words("finished deck.", "grad")}</div>
+    </section>
+    <section class="scene" id="s2">
+      <div class="step"><span class="num">1</span>Charts that draw in</div>
+      ${shot("v2", "decko-ai.vercel.app/present", "LIVE CHARTS")}
+      ${chips("c2", [["▥", "Charts"], ["⇢", "Diagrams"], ["▦", "Tables"]])}
+    </section>
+    <section class="scene" id="s3">
+      <div class="step"><span class="num">2</span>An AI Copilot</div>
+      ${shot("v3", "decko-ai.vercel.app/editor", "AI COPILOT")}
+      ${chips("c3", [["✦", "Edit in words"], ["文", "Translate"], ["✓", "AI Critic"]])}
+    </section>
+    <section class="scene" id="s4">
+      <div class="step"><span class="num">3</span>Redesign any PowerPoint</div>
+      ${shot("v4", "decko-ai.vercel.app/redesign", "UPLOAD A .PPTX")}
+      ${chips("c4", [["⇪", "Keep content"], ["◆", "New design"], ["◎", "Motion & 3D"]])}
+    </section>
+    <section class="scene" id="s5">
+      <div class="step"><span class="num">4</span>A whole new look</div>
+      ${shot("v5", "decko-ai.vercel.app/settings", "DARK MODE")}
+      ${chips("c5", [["◐", "Dark mode"], ["▤", "Presenter view"], ["❝", "Sources"]])}
+    </section>
+    <section class="scene" id="s6">
+      <div id="s6logo">${logo()}</div>
+      <div class="pill" style="margin-top:36px"><i></i>VERSION 3.0 IS LIVE</div>
+      <div class="tag" style="margin-top:30px">From idea to a<br><span class="grad">finished deck.</span></div>
+      <div class="cta" id="s6cta" style="margin-top:46px">Try it free →</div>
+      <div class="url" style="margin-top:28px">decko-ai.vercel.app</div>
+    </section>
+  </div>`;
+
+// ---------------------------------------------------------------- footage
+const CLIPS = window.CLIPS || {};
+/** Show the frame of `name` at clip time `ct` in <img id>. Resolves once the picture is decoded. */
+function frame(id, name, ct, zoom = 1, origin = "50% 45%") {
+  const img = document.getElementById(id);
+  img.style.transform = `scale(${zoom})`;
+  img.style.transformOrigin = origin;
+  const list = CLIPS[name];
+  if (!list || !CLIPS_BASE) return Promise.resolve();
+  let lo = 0, hi = list.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (list[mid].t <= ct) lo = mid; else hi = mid - 1; }
+  const src = `${CLIPS_BASE}/${name}/${list[lo].file}`;
+  if (img.dataset.src === src) return Promise.resolve();
+  img.dataset.src = src;
+  img.src = src;
+  return img.decode().catch(() => undefined);
+}
+
+// ---------------------------------------------------------------- helpers
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const back = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function scene(el, t, start, end, last = false) {
+  const inn = easeOut(prog(t, start, start + 0.45));
+  const out = last ? 0 : easeInOut(prog(t, end - 0.35, end));
+  el.style.opacity = t < start || t > end + 0.01 ? 0 : inn * (1 - out);
+  el.style.transform = `translateY(${(1 - inn) * 40 - out * 40}px) scale(${1 - out * 0.03})`;
+}
+function pop(el, t, at, dur = 0.45) {
+  const p = prog(t, at, at + dur);
+  el.style.opacity = clamp(p * 2);
+  el.style.transform = `translateY(${(1 - easeOut(p)) * 26}px) scale(${0.85 + 0.15 * back(p)})`;
+}
+
+// ---------------------------------------------------------------- timeline
+// Each feature scene: [section, img, clip, scene start, scene end, clip start, clip speed, zoom, origin, chips]
+const SCENES = [
+  ["s2", "v2", "present-chart", 2.9, 7.6, 0.2, 1.35, 1, "50% 50%", "c2"],
+  ["s3", "v3", "copilot", 7.6, 12.2, 0.4, 1.3, 1.6, "100% 22%", "c3"],
+  ["s4", "v4", "redesign", 12.2, 16.2, 0.2, 0.95, 1.12, "60% 40%", "c4"],
+  ["s5", "v5", "dark-mode", 16.2, 19.8, 0.0, 0.62, 1, "50% 50%", "c5"]
+];
+
+window.render = function (t) {
+  const waits = [];
+  $("b1").style.transform = `translate(${Math.sin(t * 0.5) * 60}px, ${Math.cos(t * 0.4) * 50}px)`;
+  $("b2").style.transform = `translate(${Math.cos(t * 0.45) * 60}px, ${Math.sin(t * 0.35) * 50}px)`;
+  if (vertical) {
+    const f = t > 2.9 && t < 19.8 ? easeOut(prog(t, 2.9, 3.3)) * (1 - prog(t, 19.4, 19.8)) : 0;
+    $("ptop").style.opacity = f; $("pbot").style.opacity = f;
+  }
+
+  // intro
+  scene($("s1"), t, 0, 2.9);
+  pop($("s1logo"), t, 0.1, 0.6);
+  $("s1logo").style.transform += ` rotate(${(1 - easeOut(prog(t, 0.1, 0.8))) * -25}deg)`;
+  pop($("s1word"), t, 0.4, 0.5);
+  pop($("s1pill"), t, 0.7, 0.45);
+  document.querySelectorAll("#s1 .w").forEach((w, i) => pop(w, t, 1.0 + i * 0.12, 0.45));
+
+  // features, with real footage from the app
+  for (const [sec, img, clip, start, end, from, speed, zoom, origin, chip] of SCENES) {
+    scene($(sec), t, start, end);
+    if (t >= start - 0.2 && t <= end + 0.1) waits.push(frame(img, clip, from + Math.max(0, t - start) * speed, zoom, origin));
+    for (let k = 0; k < 3; k++) {
+      pop($(`${chip}${k}`), t, start + 0.4 + k * 0.15);
+      // light the chips one after another while the scene plays
+      const span = (end - start - 0.8) / 3;
+      $(`${chip}${k}`).classList.toggle("on", t >= start + 0.6 + k * span && t < start + 0.6 + (k + 1) * span);
+    }
+  }
+
+  // outro
+  scene($("s6"), t, 19.8, DURATION, true);
+  pop($("s6logo"), t, 19.9, 0.6);
+  pop($("s6cta"), t, 20.6, 0.5);
+  return Promise.all(waits);
+};
+
+if (params.has("play")) {
+  const t0 = performance.now();
+  const tick = () => { window.render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(tick); };
+  tick();
+} else window.render(Number(params.get("t") || 0));
+</script>
+</body>
+</html>
