@@ -2,6 +2,7 @@
 import type { PresentationDocument, Slide } from "@/slide-engine/schema";
 import type { z } from "zod";
 import type { AIMotionPlan, MotionPlanRequest } from "@/features/motion/ai-plan";
+import type { CopilotPlan, CopilotRequest } from "@/features/copilot/plan";
 import type { Attachment } from "@/features/attachments/schema";
 import type { GenerationRequest, Outline, RegenerateSlideRequest as RegenerateSlideRequestSchema } from "./schemas";
 
@@ -43,3 +44,6 @@ export const requestSlideRegeneration = (body: z.input<typeof RegenerateSlideReq
 
 export const requestMotionPlan = (body: MotionPlanRequest, signal?: AbortSignal) =>
   post<{ plan: AIMotionPlan }>("/api/generations/motion", body, signal).then((r) => r.plan);
+
+export const requestCopilot = (body: CopilotRequest, signal?: AbortSignal) =>
+  post<{ plan: CopilotPlan }>("/api/generations/copilot", body, signal).then((r) => r.plan);

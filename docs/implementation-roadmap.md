@@ -349,6 +349,14 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - **Check:** 420 unit tests, 22 Playwright tests (new: set up a brand kit, a new deck gets it, the PowerPoint has the footer, font and logo), screenshots on desktop and phone. Uploads and the account copy of the Brand Kit need accounts, which are off in tests: try them on the live site after migration 0008.
 - Known: the Library's small previews don't show the brand yet; a big heading in a narrow box can split a word with a wide font (e.g. Playfair on Section break).
 
+### v3 Sprint 15 (part 1) — AI Copilot (2026-12-25, branch `feat/s15-ai-copilot`, ADR-034)
+- **AI Copilot** in the editor's AI tab (review PDF page 5): say what should change for the **whole deck**, **this slide** or the **selected text**. Every change comes back as a preview (before → after pictures, a short reason, a tick box); nothing changes until **Apply**, **Reject** drops it, and **Undo** (or Ctrl+Z) takes the whole set back in one step. Other slides and your own edits are never touched.
+- **What it can do:** rewrite wording (more professional, shorter by half, simpler), **translate the whole deck** (Hindi, Gujarati, Marathi, Bengali, Tamil, Telugu, English, Spanish, French, German, Arabic, Japanese; longer text gets a slightly smaller font so it still fits), **adapt for an audience** (investors, clients, executives, students), **speaker notes** for every slide, **compress** to fewer slides, **suggest next slides**, turn a slide into a diagram, table or comparison, and **direct 3D** (a built-in 3D model on a slide, or a 3D world for the deck).
+- **Refine with AI** on a selected text box now edits just that box. The one-click "Rewrite this slide" stays under "Rewrite slide N from scratch".
+- No new quota kind or migration: each Copilot request counts as one AI slide edit.
+- **Check:** 432 unit tests, 23 Playwright tests (new: translate with a preview, undo, a 3D scene on one slide), screenshots in light and dark.
+- Next (part 2): the AI Presentation Critic and a stronger quality checker (overlap, contrast, inconsistent fonts, low-resolution images).
+
 ### Known issues
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).

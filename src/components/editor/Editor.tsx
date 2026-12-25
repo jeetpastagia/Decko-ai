@@ -23,6 +23,7 @@ import { ModelPicker } from "./ModelPicker";
 import { SlideRail } from "./SlideRail";
 import { InsertMenu, MoreMenu } from "./TopBarMenus";
 import { AiPanel } from "./AiPanel";
+import type { CopilotScope } from "@/features/copilot/plan";
 import { AccountBadge } from "./AccountBadge";
 import { useAppearance } from "./appearance";
 import { DeckoLogo } from "@/components/brand/DeckoLogo";
@@ -72,7 +73,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
   const [sideTab, setSideTab] = useState<"design" | "motion" | "ai" | "check">("design");
   /** What "Refine with AI" pre-fills in the AI panel; the key re-mounts it so the text is replaced. */
-  const [aiDraft, setAiDraft] = useState<{ text: string; key: number }>({ text: "", key: 0 });
+  const [aiDraft, setAiDraft] = useState<{ text: string; key: number; scope?: CopilotScope }>({ text: "", key: 0 });
   const { appearance, setAppearance } = useAppearance();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [shareTab, setShareTab] = useState<DialogTab | null>(null);
@@ -211,9 +212,9 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     dispatch({ type: "add_element", slideId: slide.id, element: el });
     setSelectedId(el.id);
   }
-  function openAi(draft?: string) {
+  function openAi(draft?: string, scope?: CopilotScope) {
     setSideTab("ai");
-    if (draft !== undefined) setAiDraft((d) => ({ text: draft, key: d.key + 1 }));
+    if (draft !== undefined) setAiDraft((d) => ({ text: draft, key: d.key + 1, scope }));
   }
   function addVisual(kind: "chart" | "table" | "diagram", type?: string) {
     const el = kind === "chart" ? newChartElement(type as ChartElement["chartType"] | undefined) : kind === "table" ? newTableElement() : newDiagramElement(type as DiagramElement["diagramType"] | undefined);
@@ -261,7 +262,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           onChart={(t) => addVisual("chart", t)} onTable={() => addVisual("table")} onDiagram={(t) => addVisual("diagram", t)} />
 
         <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" onClick={() => openAi()} aria-pressed={sideTab === "ai"} aria-label="AI assist" title="AI assist: rewrite this slide"
+          <button type="button" onClick={() => openAi()} aria-pressed={sideTab === "ai"} aria-label="AI assist" title="AI assist: ask the Copilot to change your deck"
             className={`flex h-8 items-center gap-1.5 rounded-lg border-0 px-2.5 text-[12px] font-semibold ${sideTab === "ai" ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"}`}>
             <Sparkles size={14} /> <span className="hidden sm:inline">AI assist</span>
           </button>
@@ -346,7 +347,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
             </label>
             </div>
             <EditorCanvas slide={slide} slideIndex={index} total={doc.slides.length} theme={theme} selectedIds={selectedIds} onSelectIds={setSelectedIds} dispatch={dispatch} overflowIds={overflowIds}
-              onRefine={(el) => openAi(refineDraft(el))} onDuplicate={(el) => { const copy = cloneElement(el); dispatch({ type: "add_element", slideId: slide.id, element: copy }); setSelectedId(copy.id); }} />
+              onRefine={(el) => openAi(refineDraft(el), el.type === "text" && el.content.trim() ? "selection" : "slide")} onDuplicate={(el) => { const copy = cloneElement(el); dispatch({ type: "add_element", slideId: slide.id, element: copy }); setSelectedId(copy.id); }} />
             <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--ed-muted)] md:hidden">
               <button type="button" disabled={index === 0} onClick={() => activate(index - 1)} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 disabled:opacity-40">Previous</button>
               <span>Slide {index + 1} / {doc.slides.length}</span>
@@ -374,7 +375,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
             {sideTab === "design" && <PropertiesPanel slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} theme={theme} selected={selected} selection={selectedEls} onSelect={setSelectedId} dispatch={dispatch} brand={doc.brand} />}
             {sideTab === "motion" && <MotionPanel doc={doc} slideIndex={index} selectedId={selectedId} onSelect={setSelectedId} dispatch={dispatch} onPreview={() => void previewMotion()} />}
-            {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} slide={slide} slideIndex={index} allSlides={doc.slides} deckTitle={doc.title} dispatch={dispatch} onSelect={setSelectedId} />}
+            {sideTab === "ai" && <AiPanel key={aiDraft.key} initialInstruction={aiDraft.text} initialScope={aiDraft.scope} doc={doc} slideIndex={index} selectedId={selectedId} theme={theme} dispatch={dispatch} onUndo={() => send({ type: "undo" })} onSelect={setSelectedId} />}
             {sideTab === "check" && <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />}
           </div>
         </div>

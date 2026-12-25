@@ -15,7 +15,9 @@ import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { copilotSystemPrompt, motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
+import { modelCatalog } from "@/features/models/catalog";
 import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
 import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
 
@@ -276,4 +278,63 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
 export async function planMotion(provider: DeckoAIProvider, input: MotionPlanRequest, timeoutMs: number): Promise<AIMotionPlan> {
   const plan = await callValidated(provider, { task: "motion_plan", system: motionSystemPrompt, user: input, timeoutMs }, AIMotionPlan);
   return { ...plan, summary: clip(plan.summary, 240) ?? "Motion planned.", slides: plan.slides.slice(0, input.slides.length) };
+}
+
+/**
+ * AI Copilot (v3 Sprint 15, ADR-034): one model call proposes changes; code keeps
+ * only those that fit the request and scope, then builds any new or rewritten
+ * slides (layout budgets, grounded numbers, photos). Nothing is applied here:
+ * the browser previews the plan and applies what the user keeps.
+ */
+export async function planCopilot(provider: DeckoAIProvider, input: CopilotRequest, timeoutMs: number, findPhotos?: PhotoFinder): Promise<CopilotPlan> {
+  const raw = await callValidated(provider, { task: "copilot", system: copilotSystemPrompt, user: input, timeoutMs }, AICopilotPlan);
+  const plan = cleanCopilotPlan(input, raw);
+  const total = input.slides.length;
+  // Text already in the deck (and the instruction): the only place chart and stat numbers may come from.
+  const sourceText = [input.context.topic, input.deckTitle, input.instruction,
+    ...input.slides.flatMap((s) => [...s.texts.map((t) => t.text), ...(s.data?.chart?.series.flatMap((x) => x.values.map(String)) ?? []), ...(s.data?.table?.flat() ?? [])])]
+    .join("\n");
+
+  const build = async (change: CleanChange): Promise<Slide | undefined> => {
+    const described = change.action === "add" ? undefined : input.slides[change.slide - 1];
+    if (change.action === "model") {
+      const content = change.newSlide ? fitContent(change.newSlide.content) : contentFromTexts(described?.texts ?? []);
+      const slide = buildSlide("photo", { ...content, bullets: content.bullets?.slice(0, 4), imageQuery: undefined }, () => newId("el"), { speakerNotes: described?.notes ?? "", sources: [] });
+      const model = change.model ?? "globe";
+      slide.elements = slide.elements
+        .filter((e) => e.type !== "text" || e.content.trim())
+        .map((e) => e.type === "image" ? { id: e.id, type: "model" as const, source: { kind: "library" as const, model }, x: 55, y: 12, width: 41, height: 76, altText: modelCatalog[model].alt } : e);
+      return slide;
+    }
+    if (!change.newSlide) return undefined;
+    // Position in the deck after the change: an added slide sits right after `slide`.
+    const index = change.action === "add" ? change.slide : change.slide - 1;
+    const size = change.action === "add" ? total + 1 : total;
+    const placed = fitPosition(change.newSlide.layoutId, fitContent(change.newSlide.content), index, size);
+    let fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
+    let photo: Photo | undefined;
+    if (fitted.layoutId === "photo") {
+      const query = (fitted.content.imageQuery ?? "").trim().toLowerCase();
+      // Same subject as the slide's photo: leave the frame empty and the editor keeps that photo.
+      const keep = Boolean(described?.visuals.some((v) => v.toLowerCase() === `photo: ${query}`));
+      if (!keep) {
+        [photo] = await pickPhotos([fitted], findPhotos);
+        if (!photo) fitted = withoutPhoto(fitted.content);
+      }
+    }
+    const notes = clip(change.newSlide.speakerNotes, 2000) ?? described?.notes ?? "";
+    return buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: notes, sources: [] }, photo ? { photo } : undefined);
+  };
+
+  const changes = await Promise.all(plan.changes.map(async (change) => {
+    const rest = { action: change.action, slide: change.slide, why: change.why, ...(change.texts ? { texts: change.texts } : {}), ...(change.notes !== undefined ? { notes: change.notes } : {}) };
+    if (change.action === "edit" || change.action === "delete") return rest;
+    const slide = await build(change);
+    if (!slide) return null;
+    slide.id = newId("sl");
+    return { ...rest, newSlide: slide };
+  }));
+  const parsed = CopilotPlan.safeParse({ ...plan, changes: changes.filter(Boolean) });
+  if (!parsed.success) throw new AIError("AI_BAD_RESPONSE", "The AI's suggestions couldn't be used. Please try again.", true);
+  return parsed.data;
 }

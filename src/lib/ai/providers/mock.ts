@@ -56,6 +56,7 @@ function defaultResponder(input: StructuredRequest): unknown {
       }))
     };
   }
+  if (input.task === "copilot") return mockCopilot(input.user as MockCopilotInput);
   if (input.task === "slide_regenerate") {
     const r = input.user as { current: { title: string; bullets?: string[] }; instruction?: string };
     return {
@@ -87,5 +88,54 @@ function defaultResponder(input: StructuredRequest): unknown {
       },
       speakerNotes: `Sample notes for "${slide.title}".`
     }))
+  };
+}
+
+type MockCopilotInput = {
+  instruction: string;
+  scope: "deck" | "slide" | "selection";
+  currentSlide: number;
+  selection?: string;
+  slides: { texts: { ref: string; role: string; text: string }[]; notes: string }[];
+};
+
+/** Copilot answers keyed on words in the instruction (v3 Sprint 15). */
+function mockCopilot(c: MockCopilotInput): unknown {
+  const say = c.instruction.toLowerCase();
+  const n = c.currentSlide;
+  const half = (text: string) => text.split("\n").map((line) => line.split(" ").slice(0, Math.max(2, Math.ceil(line.split(" ").length / 2))).join(" ")).join("\n");
+  if (c.scope === "selection") {
+    const t = c.slides[n - 1].texts.find((x) => x.ref === c.selection);
+    return { summary: "Rewrote the selected text (mock provider).", changes: t ? [{ action: "edit", slide: n, why: "Made the selected text shorter.", texts: [{ ref: t.ref, text: `${half(t.text)} (refined)` }] }] : [] };
+  }
+  if (/translat|hindi/.test(say)) {
+    return {
+      summary: "Translated the deck into Hindi (mock provider).",
+      language: "Hindi",
+      changes: c.slides.map((s, i) => ({ action: "edit", slide: i + 1, why: "Translated the text.", texts: s.texts.map((t) => ({ ref: t.ref, text: `हिंदी ${t.text}` })) }))
+    };
+  }
+  if (/suggest|next/.test(say)) {
+    return {
+      summary: "Two slides that could come next (mock provider).",
+      changes: ["Next steps", "Risks and how we handle them"].map((title) => ({
+        action: "add", slide: n, why: `A "${title}" slide follows on from here.`,
+        newSlide: { layoutId: "bullets", content: { title, bullets: ["First sample point", "Second sample point"] }, speakerNotes: "Mock notes." }
+      }))
+    };
+  }
+  if (/3d|globe/.test(say)) {
+    return { summary: "Added a 3D globe (mock provider).", world: "keep", changes: [{ action: "model", slide: n, why: "The globe shows the global reach.", model: "globe" }] };
+  }
+  if (/fewer|compress/.test(say) && c.slides.length > 2) {
+    return { summary: "Removed one slide (mock provider).", changes: [{ action: "delete", slide: c.slides.length - 1, why: "Its points repeat other slides." }] };
+  }
+  if (/notes/.test(say)) {
+    return { summary: "Wrote speaker notes (mock provider).", changes: c.slides.map((_, i) => ({ action: "edit", slide: i + 1, why: "New speaker notes.", notes: `Mock speaker notes for slide ${i + 1}.` })) };
+  }
+  const s = c.slides[n - 1];
+  return {
+    summary: "Made the slide shorter and more professional (mock provider).",
+    changes: [{ action: "edit", slide: n, why: "Cut the text by half.", texts: s.texts.map((t) => ({ ref: t.ref, text: t.role === "title" ? `${t.text} (edited)` : half(t.text) })) }]
   };
 }
