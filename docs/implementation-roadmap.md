@@ -380,7 +380,13 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - If the web search isn't available, the deck is still made and the outline says so. No new quota kind or migration: research is part of the outline.
 - **Check:** 482 unit tests, 26 Playwright tests (new: research → sources → cited slides → clickable Sources slide while presenting), screenshots.
 
-### Known issues
+### v3 redesign (part 1) — menu, Home, Create + hover effects (2026-12-25, branch `feat/v3-redesign-home-create`, ADR-038)
+- **New menu** on every app screen: a "New presentation" button on top and a shorter list (Home, My presentations, Templates, Redesign a PowerPoint, Brand kit, Account & usage).
+- **Home** (UI PDF p3): centred headline and prompt box, "Start from a template", three quick starts, your presentations or the sample decks, "Try a sample deck". Search moved to the left of the top bar.
+- **Create** (UI PDF p4): two steps with a step indicator; describe on the left with a "Your presentation setup" panel on the right; the outline step shows the setup beside "Review your outline" with "Regenerate outline". The big prompt box stays as before.
+- **Hover effects** across the site: cards lift, thumbnails zoom a little, arrows slide, buttons glow and press, links underline; off with "reduce motion".
+- Next: Login and Account, then Library, Present and the presenter view; then the v3 release posts.
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).

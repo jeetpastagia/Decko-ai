@@ -307,6 +307,15 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - Research is part of the outline request (same quota); no migration.
 **Consequences:** Google Search grounding has its own free-tier limits and billing in the Gemini API and wasn't tested with the real API in CI (tests use the mock provider). Source titles are what Google returns (often just the site name). The Sources slide title is in English.
 
+## ADR-038 — v3 screen redesign, part 1: menu, Home, Create and site-wide hover effects (2026-12-25)
+**Context:** after Sprint 16 the remaining screens follow docs/Decko_AI_V3_Complete_UI_Design.pdf (layout and UI only; Decko keeps its name, "d" logo, colours, 3D and motion; no placeholder content). The owner also asked for professional hover effects across the site.
+**Decision:**
+- **Menu (all app screens, `AppShell`):** a "New presentation" button on top, then Home, My presentations (or Latest deck), Templates, Redesign a PowerPoint, Brand kit and Account & usage; the active item has a violet edge marker. Pages can put the search on the left of the top bar (`search` prop); others keep the breadcrumb.
+- **Home (PDF p3):** centred headline and prompt card (attach + "Create presentation", Ctrl/⌘+Enter), "or · Start from a template", three quick-start cards, then your presentations (signed in), your latest deck, or the sample decks (first visit), and "Try a sample deck".
+- **Create (PDF p4):** inside the app menu, with a two-step indicator. Step 1: "Describe your presentation" (our big prompt box is kept as it is, by the owner's choice — not the PDF's one-line topic field), length, detail, ending and sources; a sticky "Your presentation setup" panel (audience, tone, language, theme) with "Generate outline". Step 2: the setup panel on the left (topic box, add source documents, research toggle) and "Review your outline" on the right with "Regenerate outline", Back and "Generate N slides".
+- **Hover system (globals.css):** `.lift` cards (rise, violet border, soft shadow), `.zoom-media` thumbnails, `.nudge` arrows, `.link-grow` underlines, primary buttons with a light sweep and press, `.soft-button` and `.choice` option cards, menu icons that slide; colour transitions on every button and link. All of it is off with "reduce motion".
+**Consequences:** UI only, no data or API changes. Login, Account, Library, Present and the presenter view follow in the next parts.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

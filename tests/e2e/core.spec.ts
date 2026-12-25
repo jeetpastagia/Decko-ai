@@ -430,7 +430,7 @@ test("phone: menu drawer, full-width search, no sideways scrolling, swipe in pre
   await expect(nav).toBeHidden();
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole("link", { name: "AI presentation" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "New presentation" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(nav).toBeHidden();
   const search = page.getByRole("combobox", { name: "Search your presentations" });
