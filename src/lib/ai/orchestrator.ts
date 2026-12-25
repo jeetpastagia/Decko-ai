@@ -15,10 +15,12 @@ import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
 import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
 import { modelCatalog } from "@/features/models/catalog";
 import { AICritique, cleanCritique, Critique, type CritiqueRequest } from "@/features/critic/review";
+import type { RedesignReport, RedesignRequest } from "@/features/redesign/schema";
+import { chartAsLines, composeNotes, missingLines, originalLines, slideText, tableAsLines, withFullChart, withFullTable } from "@/features/redesign/keep";
 import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
 import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
 
@@ -299,7 +301,10 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
   const build = async (change: CleanChange): Promise<Slide | undefined> => {
     const described = change.action === "add" ? undefined : input.slides[change.slide - 1];
     if (change.action === "model") {
-      const content = change.newSlide ? fitContent(change.newSlide.content) : contentFromTexts(described?.texts ?? []);
+      // The slide's own words fill anything the AI left out (its tagline, its label).
+      const own = fitContent(contentFromTexts(described?.texts ?? []));
+      const ai = change.newSlide ? fitContent(change.newSlide.content) : own;
+      const content = { ...ai, eyebrow: ai.eyebrow ?? own.eyebrow, bullets: ai.bullets?.length ? ai.bullets : own.bullets };
       const slide = buildSlide("photo", { ...content, bullets: content.bullets?.slice(0, 4), imageQuery: undefined }, () => newId("el"), { speakerNotes: described?.notes ?? "", sources: [] });
       const model = change.model ?? "globe";
       slide.elements = slide.elements
@@ -346,4 +351,127 @@ export async function critiqueDeck(provider: DeckoAIProvider, input: CritiqueReq
   const parsed = Critique.safeParse(cleanCritique(input, raw));
   if (!parsed.success) throw new AIError("AI_BAD_RESPONSE", "The AI's review couldn't be used. Please try again.", true);
   return parsed.data;
+}
+
+export const REDESIGN_PER_BATCH = 5;
+
+/**
+ * AI Redesign (v3 Sprint 16 part 1, ADR-036): an imported PowerPoint becomes a Decko
+ * deck — same slides in the same order, new layouts, the theme, motion and 3D world the
+ * user picked. The AI only arranges each slide's own words; code puts the file's chart
+ * and table data back, keeps the original notes, and moves anything that didn't fit
+ * into the notes, so nothing is lost.
+ */
+export async function redesignDeck(provider: DeckoAIProvider, input: RedesignRequest, timeoutMs: number, findPhotos?: PhotoFinder): Promise<{ deck: PresentationDocument; report: RedesignReport }> {
+  const total = input.slides.length;
+  const batches: number[][] = [];
+  for (let i = 0; i < total; i += REDESIGN_PER_BATCH) batches.push(Array.from({ length: Math.min(REDESIGN_PER_BATCH, total - i) }, (_, k) => i + k));
+  const storyline = input.slides.map((s, i) => `${i + 1}. ${s.title || "(no title)"}`);
+  const results = await Promise.all(batches.map((positions) =>
+    callValidated(provider, {
+      task: "redesign",
+      system: redesignSystemPrompt,
+      user: {
+        deckTitle: input.deckTitle,
+        audience: input.audience || "Same as the original deck",
+        wording: input.wording,
+        storyline,
+        redesignSlides: positions.map((i) => {
+          const s = input.slides[i];
+          return {
+            slideNumber: i + 1, isFirstSlide: i === 0, isLastSlide: i === total - 1,
+            title: s.title, blocks: s.blocks, notesStart: s.notes.slice(0, 400),
+            hasChart: Boolean(s.chart), hasTable: Boolean(s.table && !s.chart), hasPicture: Boolean(s.photo)
+          };
+        })
+      },
+      timeoutMs
+    }, AISlides, z.object({ slides: z.array(AISlide).length(positions.length) })).then((r) => ({ positions, slides: r.slides }))
+  ));
+  const ai = new Map<number, AISlide>();
+  for (const { positions, slides } of results) positions.forEach((index, k) => slides[k] && ai.set(index, slides[k]));
+
+  // Everything in the file: the only place numbers may come from.
+  const sourceText = [input.deckTitle, ...input.slides.flatMap((s) => [...originalLines(s), s.notes, ...(s.table?.flat() ?? []), ...(s.chart ? chartAsLines(s.chart) : [])])].join("\n");
+  const report: RedesignReport = { slides: total, charts: 0, tables: 0, photos: 0, movedToNotes: 0 };
+
+  const planned = input.slides.map((orig, index) => {
+    const lines = originalLines(orig);
+    const fallback: AISlide = { layoutId: index === 0 ? "title" : "bullets", content: { title: orig.title || input.deckTitle, bullets: lines.slice(orig.title ? 1 : 0, 7) }, speakerNotes: "" };
+    const raw = ai.get(index) ?? fallback;
+    let layoutId: LayoutId = raw.layoutId;
+    let content: SlideContent = fitContent({ ...raw.content, title: raw.content.title || orig.title || input.deckTitle });
+    const table = orig.table && orig.table.length >= 2 && Math.max(...orig.table.map((r) => r.length)) >= 2 ? orig.table : undefined;
+    const data = orig.chart ? "chart" : table ? "table" : null;
+    if (orig.chart) {
+      layoutId = "chart";
+      content = { ...content, bullets: undefined, chart: {
+        type: orig.chart.type,
+        categories: orig.chart.categories.slice(0, 12).map((c) => c.slice(0, 40) || "-"),
+        series: orig.chart.series.slice(0, 4).map((x) => ({ label: x.label.slice(0, 60), values: x.values.slice(0, 12) }))
+      } };
+      if (content.chart!.categories.length < 2) content.chart!.categories.push(" ");
+    } else if (table) {
+      layoutId = "table";
+      content = { ...content, bullets: undefined, table: table.slice(0, 8).map((r) => Array.from({ length: Math.max(2, Math.min(5, Math.max(...table.map((x) => x.length)))) }, (_, c) => (r[c] ?? "").slice(0, 120))) };
+    }
+    let placed = data ? { layoutId, content } : fitPosition(layoutId, content, index, total);
+    placed = data ? placed : fitLayout(placed.layoutId, placed.content, index, sourceText);
+    // The slide's own picture: text beside it (not on the first slide, charts or tables).
+    const ownPhoto = orig.photo && !data && index > 0 && ["bullets", "photo", "two-column"].includes(placed.layoutId) ? orig.photo : undefined;
+    if (ownPhoto) {
+      const c = placed.content;
+      placed = { layoutId: "photo", content: { ...c, imageQuery: c.imageQuery || c.title, bullets: c.bullets ?? [...(c.leftBullets ?? []), ...(c.rightBullets ?? [])], leftBullets: undefined, rightBullets: undefined } };
+      if (!placed.content.bullets?.length) placed.content.bullets = undefined;
+    }
+    return { orig, index, data, table, ownPhoto, layoutId: placed.layoutId, content: placed.content, aiNotes: clip(raw.speakerNotes, 4000) ?? "" };
+  });
+
+  // Stock photos only where the AI chose a photo layout for a slide without its own picture.
+  const stock = await pickPhotos(planned.map((p) => (p.ownPhoto || p.layoutId !== "photo" ? { ...p, layoutId: "bullets" as LayoutId } : p)), findPhotos);
+  const slides = planned.map((p, i) => {
+    let { layoutId, content } = p;
+    const photo = stock[i];
+    if (layoutId === "photo" && !p.ownPhoto && !photo) ({ layoutId, content } = withoutPhoto(content));
+    const slide = buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: "", sources: [] }, photo ? { photo } : undefined);
+    slide.id = newId("sl");
+    slide.elements = slide.elements.map((el) => {
+      if (el.type === "image" && p.ownPhoto) return { ...el, assetId: newId("asset"), upload: p.ownPhoto, photo: undefined, altText: content.title.slice(0, 500) };
+      if (el.type === "chart" && p.orig.chart) return withFullChart(el, p.orig.chart);
+      if (el.type === "table" && p.table && !p.orig.chart) return withFullTable(el, p.table);
+      return el;
+    });
+    const hasChart = slide.elements.some((e) => e.type === "chart");
+    const hasTable = slide.elements.some((e) => e.type === "table");
+    if (hasChart) report.charts++;
+    if (hasTable) report.tables++;
+    if (p.ownPhoto) report.photos++;
+    // Lines (and data) the new slide doesn't show go into the notes.
+    const lines = [...originalLines(p.orig),
+      ...(p.orig.chart && !hasChart ? chartAsLines(p.orig.chart) : []),
+      ...(p.orig.table && !hasTable ? tableAsLines(p.orig.table) : []),
+      ...(p.orig.table && hasTable ? tableAsLines(p.orig.table.slice(15)) : [])];
+    // Not on the slide, and not already in the AI's notes for it.
+    const finalMissing = missingLines(lines, slideText(slide), input.wording).filter((l) => missingLines([l], p.aiNotes, input.wording).length > 0);
+    report.movedToNotes += finalMissing.length;
+    slide.speakerNotes = composeNotes(p.orig.notes, p.aiNotes, finalMissing);
+    return slide;
+  });
+
+  const now = new Date().toISOString();
+  const doc = normalizePresentation({
+    schemaVersion: SCHEMA_VERSION,
+    id: newId("deck"),
+    title: input.deckTitle,
+    aspectRatio: "16:9",
+    themeId: getTheme(input.themeId ?? defaultThemeId).id,
+    locale: "en",
+    slides,
+    createdAt: now,
+    updatedAt: now,
+    motion: { style: input.motion, ...(input.world !== "off" ? { world: input.world } : {}) }
+  });
+  const valid = PresentationDocument.safeParse(directMotion(doc, input.motion));
+  if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The redesigned deck failed validation. Please try again.", true);
+  return { deck: valid.data, report };
 }

@@ -2,7 +2,7 @@ import { layouts } from "@/slide-engine/layouts";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2026-12-26.1";
+export const PROMPT_VERSION = "2026-12-27.1";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -152,4 +152,21 @@ Rules:
 - At most 20 findings, the most important first. Don't report the same problem twice; report a problem shared by many slides once with slide 0.
 - "strengths": up to 3 short things the deck does well. "score": 0–100 for how ready the deck is for its audience (90+ = ready to present, 70–89 = good with fixes, 50–69 = needs work, under 50 = major problems). "summary": one sentence.
 - Write problem, suggestion, strengths and summary in English; write "fix" in English too (the Copilot keeps the deck's language).
+Never output HTML, Markdown, code or URLs.`;
+
+/** AI Redesign (v3 Sprint 16 part 1, ADR-036): an existing deck's own content, given a better structure and layout. */
+export const redesignSystemPrompt = `You are Decko AI's slide designer. The user uploaded an existing PowerPoint. For each slide in "redesignSlides" choose the best Decko layout and arrange THAT SLIDE'S OWN CONTENT in it. You are restructuring, not writing a new deck.
+${DATA_RULE}
+Input per slide: slideNumber, isFirstSlide, isLastSlide, title, blocks (text boxes in reading order; "list" = bullet points, one per line; lines starting with "– " are sub-points), notesStart (the start of the presenter's notes, for context only), and hasChart / hasTable / hasPicture. "storyline" lists every slide title for context. "wording": "keep" = use the original words (you may split, merge or shorten lines only to fit); "tighten" = clearer, shorter wording with exactly the same facts.
+Rules:
+- Return exactly one slide per input slide, in the same order. Never add, drop, merge or reorder slides.
+- Keep every fact, number, name, date and claim. Never invent anything: no new facts, numbers, examples, quotes or sources.
+- Keep the deck's language exactly (don't translate).
+- Choose the layout that shows the content best: steps, phases or a sequence → diagram (process or timeline); two groups, pros/cons or before/after → two-column or a comparison diagram; one striking number with a short explanation → stat (only a number that is in the slide); a quotation with its author → quote; a few points with a picture (hasPicture) → photo; first slide → title; the last slide only if it is a thank-you or contact slide → closing; a slide that only names a new part → section.
+- hasChart: use layout "chart" with just the title and an optional short subtitle (the chart data is added by code). hasTable: use layout "table" the same way. Never type chart or table numbers yourself.
+- hasPicture: use "photo" for the slide's text unless it has a chart or table; set imageQuery to 2–4 English words describing the topic.
+- Too much text for the layout (more than 6 bullets, very long lines): keep the most important points on the slide and put the rest in "speakerNotes" — complete, in the slide's language. Otherwise "speakerNotes" is "" (the original notes are kept by code).
+- Titles: the slide's own title (shortened only if very long). Bullets: one point each, no ending periods unless full sentences.
+${layoutGuide}
+${VISUAL_RULES}
 Never output HTML, Markdown, code or URLs.`;

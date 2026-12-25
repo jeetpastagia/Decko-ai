@@ -177,6 +177,20 @@ describe("Copilot: building and applying", () => {
   });
 });
 
+describe("Copilot: 3D scene keeps the slide's words", () => {
+  it("keeps the subtitle and label when the AI sends only a title", async () => {
+    const doc = createDemoDeck();
+    const { body } = input(doc, "Turn this slide into a 3D scene", "slide", 0);
+    const plan = await serverPlan(body, () => ({ summary: "3D.", changes: [{ action: "model", slide: 1, model: "globe", newSlide: { layoutId: "photo", content: { title: "Just a title" } } }] }));
+    const slide = plan.changes[0].newSlide!;
+    const words = slide.elements.filter((e): e is TextElement => e.type === "text").map((e) => e.content).join("\n");
+    const subtitle = body.slides[0].texts.find((t) => t.role === "subtitle")?.text;
+    expect(subtitle).toBeTruthy();
+    expect(words).toContain("Just a title");
+    expect(words).toContain(subtitle!.split("\n")[0].slice(0, 40));
+  });
+});
+
 describe("Copilot panel", () => {
   function serveCopilot() {
     return vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {

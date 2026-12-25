@@ -203,14 +203,16 @@ export function cleanCopilotPlan(input: CopilotRequest, plan: AICopilotPlan): Cl
 /** Text a slide's model change keeps when the AI didn't rewrite it: title and up to 4 points. */
 export function contentFromTexts(texts: CopilotRequest["slides"][number]["texts"]): z.input<typeof SlideContent> {
   const title = texts.find((t) => t.role === "title")?.text ?? texts[0]?.text ?? "";
+  // Subtitles count as points too, so a slide's tagline isn't lost when it becomes a 3D scene.
   const bullets = texts
-    .filter((t) => t.role === "body" || t.role === "list")
+    .filter((t) => t.role === "subtitle" || t.role === "body" || t.role === "list")
     .flatMap((t) => t.text.split("\n"))
     .map((l) => l.trim())
     .filter(Boolean)
     .slice(0, 4)
     .map((l) => l.slice(0, 160));
-  return { title: title.slice(0, 120) || "Slide", ...(bullets.length ? { bullets } : {}) };
+  const eyebrow = texts.find((t) => t.role === "label")?.text.trim().slice(0, 60);
+  return { title: title.slice(0, 120) || "Slide", ...(eyebrow ? { eyebrow } : {}), ...(bullets.length ? { bullets } : {}) };
 }
 
 // --- Browser side: describe the deck --------------------------------------------

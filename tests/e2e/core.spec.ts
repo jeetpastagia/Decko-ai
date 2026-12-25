@@ -627,3 +627,36 @@ test("AI Critic: review the deck, open a fix in the Copilot; the editor fills th
   await expect(page.getByRole("region", { name: "Suggested changes" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("AI Redesign: upload a PowerPoint, keep its content, open the new design in the editor", async ({ page }) => {
+  const errors = trackErrors(page);
+  const { default: PptxGenJS } = await import("pptxgenjs");
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  pptx.title = "Reef Report";
+  pptx.addSlide().addText("Reef Report", { x: 0.5, y: 0.5, w: 12, h: 1, fontSize: 40 });
+  const list = pptx.addSlide();
+  list.addText("What we found", { x: 0.5, y: 0.3, w: 12, h: 1 });
+  list.addText(Array.from({ length: 8 }, (_, i) => ({ text: `Finding ${i + 1}`, options: { bullet: true, breakLine: true } })), { x: 0.5, y: 1.5, w: 12, h: 5 });
+  list.addNotes("Original presenter notes.");
+  const chart = pptx.addSlide();
+  chart.addText("Volunteers per month", { x: 0.5, y: 0.3, w: 12, h: 1 });
+  chart.addChart(pptx.ChartType.bar, [{ name: "Volunteers", labels: ["Jan", "Feb", "Mar"], values: [120, 140, 165] }], { x: 0.5, y: 1.4, w: 12, h: 5, barDir: "col" });
+  const buffer = Buffer.from((await pptx.write({ outputType: "arraybuffer" })) as ArrayBuffer);
+
+  await page.goto("/redesign");
+  await expect(page.getByRole("heading", { name: "Redesign a PowerPoint" })).toBeVisible();
+  await page.getByLabel("PowerPoint file").setInputFiles({ name: "reef.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer });
+  await expect(page.getByText("Found in reef.pptx")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Slides found" }).getByRole("listitem")).toHaveCount(3);
+  await page.getByLabel("3D WORLD").selectOption("orbit");
+  await page.getByRole("button", { name: "Redesign my deck" }).click();
+  await expect(page.getByRole("heading", { name: "Your deck is redesigned" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("1 chart with your exact numbers (editable)")).toBeVisible();
+  await page.getByRole("button", { name: "Open in the editor" }).click();
+  await page.waitForURL(/\/editor/);
+  await expect(page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: /^Slide \d+$/ })).toHaveCount(3);
+  await page.getByRole("navigation", { name: "Slides" }).getByRole("button", { name: "Slide 2", exact: true }).click();
+  await expect(page.getByLabel(/Speaker notes/i)).toHaveValue(/Original presenter notes\.[\s\S]*Finding 8/);
+  expect(errors).toEqual([]);
+});
