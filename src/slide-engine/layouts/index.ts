@@ -7,9 +7,25 @@ import { z } from "zod";
 import { chartTypes, diagramTypes, type ChartElement, type DiagramElement, type ImageElement, type Photo, type ShapeElement, type Slide, type SlideElement, type TableElement, type TextElement, type TextStyle } from "../schema";
 import { chartMatrix } from "../charts/data";
 
-export const layoutIds = ["title", "section", "bullets", "two-column", "photo", "quote", "stat", "chart", "diagram", "table", "closing"] as const;
+export const layoutIds = ["title", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "quote", "stat", "chart", "diagram", "table", "closing"] as const;
 export const LayoutId = z.enum(layoutIds);
 export type LayoutId = z.infer<typeof LayoutId>;
+
+/**
+ * One point on a structured slide (v4 Sprint 18): a short label and a full sentence,
+ * drawn as a card, a numbered row, a column or a term. `value` is a key number
+ * ("numbers" layout), only ever taken from the user's own input.
+ */
+export const SlideItem = z.object({
+  label: z.string().trim().max(60).optional(),
+  text: z.string().trim().max(220).optional(),
+  value: z.string().trim().max(16).optional()
+}).refine((it) => Boolean(it.label || it.text), "An item needs a label or text.");
+export type SlideItem = z.infer<typeof SlideItem>;
+
+/** Layouts that draw `items`, one container card per item (reading order = build order). */
+export const itemLayouts = ["cards", "agenda", "columns", "terms", "numbers"] as const;
+export const isItemLayout = (id: string): id is (typeof itemLayouts)[number] => (itemLayouts as readonly string[]).includes(id);
 
 /** Structured content a layout accepts. Limits keep text inside the canvas. */
 export const SlideContent = z.object({
@@ -40,7 +56,9 @@ export const SlideContent = z.object({
     items: z.array(z.object({ label: z.string().trim().min(1).max(80), detail: z.string().trim().max(160).optional() })).min(2).max(8)
   }).optional(),
   /** "table" layout: first row is the header. */
-  table: z.array(z.array(z.string().trim().max(120)).min(2).max(5)).min(2).max(8).optional()
+  table: z.array(z.array(z.string().trim().max(120)).min(2).max(5)).min(2).max(8).optional(),
+  /** Item layouts (cards, agenda, columns, terms, numbers). */
+  items: z.array(SlideItem).min(2).max(8).optional()
 });
 export type SlideContent = z.infer<typeof SlideContent>;
 
@@ -49,6 +67,8 @@ export type LayoutDefinition = {
   name: string;
   /** Guidance for the AI layout-selection step. */
   purpose: string;
+  /** false = only Decko's structure planner uses it (not offered to the AI). */
+  aiChoice?: boolean;
   build: (content: SlideContent, makeId: () => string, media?: LayoutMedia) => SlideElement[];
 };
 
@@ -140,12 +160,165 @@ function fitted(
   return text(makeId, content, box, role, { ...overrides, fontSize });
 }
 
-/** Shared top of the chart, diagram and table layouts. */
-const visualHeader = (id: () => string, c: SlideContent): SlideElement[] => [
-  ...eyebrow(id, c.eyebrow, 6),
-  fitted(id, c.title, { x: 8, y: 11, width: 84, height: 13 }, "title", { ...heading, fontSize: 38, verticalAlign: "bottom" }, 26)
+/**
+ * Shared top of content slides (v4 Sprint 18): a small label and the title at the
+ * top left, so the body gets most of the slide (owner's reference deck).
+ */
+const pageHeader = (id: () => string, c: SlideContent): SlideElement[] => [
+  ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: 6, y: 5.5, width: 70, height: 5 }, "label", { fontSize: 14, fontWeight: 700, colorToken: "accent", letterSpacing: 0.12 })] : []),
+  fitted(id, c.title, { x: 6, y: c.eyebrow ? 10 : 7, width: 88, height: c.eyebrow ? 12 : 14 }, "title", { ...heading, fontSize: 36, verticalAlign: "top" }, 24)
 ];
-const visualBox = { x: 8, y: 28, width: 84, height: 64 };
+/** Top of the body area under `pageHeader`. */
+const BODY_TOP = 26;
+const visualHeader = pageHeader;
+const visualBox = { x: 6, y: BODY_TOP + 1, width: 88, height: 65 };
+
+/** Words → items: "Label: text" (or "Label – text") is split; anything else is text only. */
+export function bulletsToItems(bullets: string[] | undefined): SlideItem[] {
+  return (bullets ?? []).map((b) => {
+    const m = /^(.{2,60}?)\s*(?::|\s[–—-])\s+(.{3,})$/.exec(b.trim());
+    return m ? { label: m[1].trim(), text: m[2].trim().slice(0, 220) } : { text: b.trim().slice(0, 220) };
+  }).filter((it) => it.label || it.text);
+}
+
+/** A layout's items: its own, or the bullets turned into items (layout switches keep the text). */
+const itemsOf = (c: SlideContent, max: number): SlideItem[] => (c.items?.length ? c.items : bulletsToItems(c.bullets)).slice(0, max);
+
+/** A circle (16:9: height = width × 16/9) with a number in it. */
+function badge(id: () => string, n: string, x: number, y: number, w: number): SlideElement[] {
+  const h = w * 16 / 9;
+  return [
+    shape(id, "ellipse", { x, y, width: w, height: h }, "accent"),
+    // No role: a badge is decoration, not content (slideToContent skips it).
+    text(id, n, { x, y, width: w, height: h }, undefined, { ...heading, fontSize: Math.round(w * 4), fontWeight: 800, colorToken: "onAccent", align: "center", verticalAlign: "middle", lineHeight: 1 })
+  ];
+}
+
+/** The container behind one item: its reading order is the build order (motion director). */
+const card = (id: () => string, box: { x: number; y: number; width: number; height: number }) => shape(id, "roundedRectangle", box, "surface");
+
+/** Rough height (% of slide) of `chars` characters at `size` in a box `width`% wide. */
+const textHeight = (chars: number, size: number, width: number, lineHeight = 1.4) =>
+  Math.max(1, Math.ceil((chars * 0.5 * size) / (width * 10))) * size * lineHeight / 5.4;
+
+/**
+ * Same size for the same kind of text on one slide: every label as small as the
+ * longest needs, every sentence likewise, so a grid looks even.
+ */
+function uniform(elements: SlideElement[]): SlideElement[] {
+  const smallest = new Map<string, number>();
+  for (const el of elements) if (el.type === "text" && el.role) smallest.set(el.role, Math.min(smallest.get(el.role) ?? Infinity, el.style.fontSize));
+  return elements.map((el) => (el.type === "text" && el.role ? { ...el, style: { ...el.style, fontSize: smallest.get(el.role)! } } : el));
+}
+
+/** Cards in a grid: 2–3 in a row, 4 as 2×2, 5–6 as 3×2. A number badge, a label and a sentence each. */
+function cardGrid(id: () => string, items: SlideItem[]): SlideElement[] {
+  const n = Math.max(1, items.length);
+  const cols = n <= 3 ? n : n === 4 ? 2 : 3;
+  const rows = Math.ceil(n / cols);
+  const gapX = 2.2, gapY = 3.6;
+  const w = (88 - gapX * (cols - 1)) / cols;
+  const tall = rows === 1;
+  // One row: as tall as the longest card needs (no big empty boxes), between 34% and 65%.
+  const longest = Math.max(0, ...items.map((it) => it.text?.length ?? 0));
+  const h = tall ? Math.min(65, Math.max(34, 26 + textHeight(longest, 19, w - 4))) : (65 - gapY * (rows - 1)) / rows;
+  return items.flatMap((it, i) => {
+    const x = 6 + (i % cols) * (w + gapX);
+    const y = BODY_TOP + 1 + Math.floor(i / cols) * (h + gapY);
+    const bw = tall ? 4.2 : 3.2;
+    const bh = bw * 16 / 9;
+    // One row of tall cards: badge above the label. Two rows: badge beside the label, so the text gets the room.
+    const labelBox = tall
+      ? { x: x + 2, y: y + 2.8 + bh + 2, width: w - 4, height: it.label ? 10 : 0 }
+      : { x: x + 2 + bw + 1.4, y: y + 2.2, width: w - 5.4 - bw, height: it.label ? Math.max(bh, 8.4) : 0 };
+    // Two-row grids: a long label may wrap to two lines beside the badge.
+    const textTop = tall ? labelBox.y + labelBox.height + (it.label ? 0.8 : 0) : y + 2.2 + Math.max(bh, 8.4) + 1.2;
+    return [
+      card(id, { x, y, width: w, height: h }),
+      ...badge(id, String(i + 1), x + 2, tall ? y + 2.8 : y + 2.2 + (Math.max(bh, 8.4) - bh) / 2, bw),
+      ...(it.label ? [fitted(id, it.label, labelBox, "subtitle", { ...heading, fontSize: tall ? 22 : 18, fontWeight: 700, verticalAlign: tall ? "top" : "middle" }, 12)] : []),
+      ...(it.text ? [fitted(id, it.text, { x: x + 2, y: textTop, width: w - 4, height: Math.max(4, y + h - 2.2 - textTop) }, "body", { fontSize: tall ? 19 : 16, colorToken: "muted", lineHeight: 1.4 }, 11)] : [])
+    ];
+  });
+}
+
+/** Numbered rows (1 column up to 4 items, 2 columns for 5–8): agenda, steps, objectives. */
+function numberedRows(id: () => string, items: SlideItem[]): SlideElement[] {
+  const n = Math.max(1, items.length);
+  const cols = n <= 4 ? 1 : 2;
+  const perCol = Math.ceil(n / cols);
+  const gap = 2.2;
+  const colW = cols === 1 ? 88 : 43;
+  const rowH = Math.min(18, (65 - gap * (perCol - 1)) / perCol);
+  return items.flatMap((it, i) => {
+    const col = Math.floor(i / perCol), row = i % perCol;
+    const x = 6 + col * (colW + 2);
+    const y = BODY_TOP + 1 + row * (rowH + gap);
+    const bh = Math.min(rowH - 3, 9);
+    const bw = bh * 9 / 16;
+    const tx = x + 2 + bw + 2.2, tw = colW - (tx - x) - 2;
+    const both = Boolean(it.label && it.text);
+    return [
+      card(id, { x, y, width: colW, height: rowH }),
+      ...badge(id, String(i + 1), x + 2, y + (rowH - bh) / 2, bw),
+      ...(it.label ? [fitted(id, it.label, { x: tx, y: y + (both ? 1.2 : 1), width: tw, height: both ? rowH * 0.4 : rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 700, verticalAlign: both ? "bottom" : "middle" }, 12)] : []),
+      ...(it.text ? [fitted(id, it.text, { x: tx, y: both ? y + 1.2 + rowH * 0.4 + 0.4 : y + 1, width: tw, height: both ? rowH * 0.6 - 2.6 : rowH - 2 }, "body", { fontSize: both ? 14 : 17, colorToken: both ? "muted" : "text", verticalAlign: both ? "top" : "middle", lineHeight: 1.35 }, 10)] : [])
+    ];
+  });
+}
+
+/** 2–4 tall columns, each with a coloured header bar (roles, pillars, phases). */
+function headerColumns(id: () => string, items: SlideItem[]): SlideElement[] {
+  const n = Math.max(1, items.length);
+  const gap = 2.2;
+  const w = (88 - gap * (n - 1)) / n;
+  const longest = Math.max(0, ...items.map((it) => it.text?.length ?? 0));
+  const h = Math.min(65, Math.max(36, 19 + textHeight(longest, n <= 2 ? 21 : 18, w - 4, 1.45)));
+  return items.flatMap((it, i) => {
+    const x = 6 + i * (w + gap);
+    const y = BODY_TOP + 1;
+    const fill = i % 2 === 0 ? "accent" : "accent2";
+    return [
+      card(id, { x, y, width: w, height: h }),
+      shape(id, "rectangle", { x, y, width: w, height: 11 }, fill),
+      fitted(id, it.label ?? String(i + 1), { x: x + 1.5, y: y + 0.8, width: w - 3, height: 9.4 }, "subtitle", { ...heading, fontSize: 21, fontWeight: 800, colorToken: "onAccent", align: "center", verticalAlign: "middle" }, 13),
+      ...(it.text ? [fitted(id, it.text, { x: x + 2, y: y + 14, width: w - 4, height: h - 17 }, "body", { fontSize: n <= 2 ? 21 : 18, lineHeight: 1.45 }, 11)] : [])
+    ];
+  });
+}
+
+/** Key terms: the term on the left, its meaning on the right, one row each. */
+function termRows(id: () => string, items: SlideItem[]): SlideElement[] {
+  const n = Math.max(1, items.length);
+  const gap = 1.8;
+  const rowH = Math.min(16, (65 - gap * (n - 1)) / n);
+  return items.flatMap((it, i) => {
+    const y = BODY_TOP + 1 + i * (rowH + gap);
+    return [
+      card(id, { x: 6, y, width: 88, height: rowH }),
+      shape(id, "rectangle", { x: 6, y, width: 0.7, height: rowH }, "accent"),
+      fitted(id, it.label ?? "", { x: 8.5, y: y + 1, width: 24, height: rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 800, colorToken: "accent", verticalAlign: "middle" }, 12),
+      fitted(id, it.text ?? "", { x: 34, y: y + 1, width: 58, height: rowH - 2 }, "body", { fontSize: 16, verticalAlign: "middle", lineHeight: 1.35 }, 10)
+    ];
+  });
+}
+
+/** 2–4 key numbers in cards: the number, what it is, one line of context. */
+function numberCards(id: () => string, items: SlideItem[]): SlideElement[] {
+  const n = Math.max(1, items.length);
+  const gap = 2.4;
+  const w = (88 - gap * (n - 1)) / n;
+  return items.flatMap((it, i) => {
+    const x = 6 + i * (w + gap);
+    const y = BODY_TOP + 5;
+    return [
+      card(id, { x, y, width: w, height: 58 }),
+      fitted(id, it.value ?? "", { x: x + 2, y: y + 5, width: w - 4, height: 20 }, "label", { ...heading, fontSize: n <= 2 ? 80 : 64, fontWeight: 800, colorToken: "accent", align: "center", verticalAlign: "middle", lineHeight: 1 }, 30),
+      ...(it.label ? [fitted(id, it.label, { x: x + 2, y: y + 27, width: w - 4, height: 9 }, "subtitle", { ...heading, fontSize: 20, fontWeight: 700, align: "center" }, 13)] : []),
+      ...(it.text ? [fitted(id, it.text, { x: x + 2.5, y: y + 37, width: w - 5, height: 18 }, "body", { fontSize: 15, colorToken: "muted", align: "center", lineHeight: 1.4 }, 10)] : [])
+    ];
+  });
+}
 
 function chartFromContent(id: () => string, c: SlideContent): ChartElement {
   const chart = c.chart ?? { type: "column" as const, categories: [], series: [] };
@@ -204,25 +377,56 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     name: "Title and bullets",
     purpose: "Explain one idea with 2–6 supporting points.",
     build: (c, id) => [
-      ...eyebrow(id, c.eyebrow, 9),
-      fitted(id, c.title, { x: 8, y: 16, width: 84, height: 18 }, "title", { ...heading, fontSize: 44, verticalAlign: "bottom" }, 30),
-      fitted(id, (c.bullets ?? []).join("\n"), { x: 8, y: 38, width: 82, height: 54 }, "body", { fontSize: 24, listStyle: "bullet", lineHeight: 1.45 }, 15)
+      ...pageHeader(id, c),
+      fitted(id, (c.bullets ?? itemsOf(c, 6).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""))).join("\n"), { x: 6, y: BODY_TOP + 2, width: 86, height: 64 }, "body", { fontSize: 23, listStyle: "bullet", lineHeight: 1.45 }, 14)
     ]
+  },
+  cards: {
+    id: "cards",
+    name: "Cards",
+    purpose: "3–6 parallel points (features, components, reasons, tips) as numbered cards. Needs \"items\": each a label (2–5 words) and text (one full sentence).",
+    build: (c, id) => [...pageHeader(id, c), ...uniform(cardGrid(id, itemsOf(c, 6)))]
+  },
+  agenda: {
+    id: "agenda",
+    name: "Numbered list",
+    purpose: "An agenda, ordered steps, objectives or a ranked list, 2–8 numbered rows. Needs \"items\": label (the point) and optional text (a short explanation).",
+    build: (c, id) => [...pageHeader(id, c), ...uniform(numberedRows(id, itemsOf(c, 8)))]
+  },
+  columns: {
+    id: "columns",
+    name: "Columns",
+    purpose: "2–4 groups side by side with a coloured header each (user roles, pillars, phases, departments). Needs \"items\": label (the header) and text (2–3 sentences).",
+    build: (c, id) => [...pageHeader(id, c), ...uniform(headerColumns(id, itemsOf(c, 4)))]
   },
   "two-column": {
     id: "two-column",
-    name: "Two columns",
-    purpose: "Compare two options, before/after, or pros/cons.",
-    build: (c, id) => [
-      ...eyebrow(id, c.eyebrow, 8),
-      fitted(id, c.title, { x: 8, y: 14, width: 84, height: 15 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 28),
-      shape(id, "roundedRectangle", { x: 8, y: 35, width: 40, height: 55 }, "surface"),
-      shape(id, "roundedRectangle", { x: 52, y: 35, width: 40, height: 55 }, "surface"),
-      text(id, c.leftHeading ?? "", { x: 11, y: 39, width: 34, height: 8 }, "subtitle", { ...heading, fontSize: 24, colorToken: "accent" }),
-      fitted(id, (c.leftBullets ?? []).join("\n"), { x: 11, y: 49, width: 34, height: 38 }, "body", { fontSize: 20, listStyle: "bullet" }, 13),
-      text(id, c.rightHeading ?? "", { x: 55, y: 39, width: 34, height: 8 }, "subtitle", { ...heading, fontSize: 24, colorToken: "accent2" }),
-      fitted(id, (c.rightBullets ?? []).join("\n"), { x: 55, y: 49, width: 34, height: 38 }, "body", { fontSize: 20, listStyle: "bullet" }, 13)
-    ]
+    name: "Two panels",
+    purpose: "Compare two sides: pros and cons, before and after, problem and solution, two options. Needs leftHeading/leftBullets and rightHeading/rightBullets.",
+    build: (c, id) => {
+      // Panels as tall as the longer list needs (34–65% of the slide), so short lists don't float in empty boxes.
+      const listHeight = (list: string[] | undefined) => (list ?? []).reduce((h, line) => h + textHeight(line.length + 3, 19, 36, 1.45) + 1.2, 0);
+      const h = Math.min(65, Math.max(34, 18 + Math.max(listHeight(c.leftBullets), listHeight(c.rightBullets))));
+      const side = (x: number, fill: "accent" | "accent2", headingText: string | undefined, list: string[] | undefined): SlideElement[] => [
+        card(id, { x, y: BODY_TOP + 1, width: 43, height: h }),
+        shape(id, "rectangle", { x, y: BODY_TOP + 1, width: 43, height: 10 }, fill),
+        fitted(id, headingText ?? "", { x: x + 2.5, y: BODY_TOP + 1.8, width: 38, height: 8.4 }, "subtitle", { ...heading, fontSize: 22, fontWeight: 800, colorToken: "onAccent", verticalAlign: "middle" }, 14),
+        fitted(id, (list ?? []).join("\n"), { x: x + 2.5, y: BODY_TOP + 14, width: 38, height: h - 16 }, "body", { fontSize: 19, listStyle: "bullet", lineHeight: 1.45 }, 12)
+      ];
+      return [...pageHeader(id, c), ...uniform([...side(6, "accent", c.leftHeading, c.leftBullets), ...side(51, "accent2", c.rightHeading, c.rightBullets)])];
+    }
+  },
+  terms: {
+    id: "terms",
+    name: "Key terms",
+    purpose: "Definitions for learners: 2–6 terms, each with its meaning in one clear sentence. Needs \"items\": label (the term) and text (the meaning).",
+    build: (c, id) => [...pageHeader(id, c), ...uniform(termRows(id, itemsOf(c, 6)))]
+  },
+  numbers: {
+    id: "numbers",
+    name: "Key numbers",
+    purpose: "2–4 key figures side by side. ONLY when every figure is given in the topic, outline or source files. Needs \"items\": value (the figure, e.g. \"62%\"), label and text.",
+    build: (c, id) => [...pageHeader(id, c), ...uniform(numberCards(id, itemsOf(c, 4)))]
   },
   photo: {
     id: "photo",
@@ -233,6 +437,18 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       fitted(id, c.title, { x: 6, y: 16, width: 46, height: 22 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 26),
       fitted(id, (c.bullets ?? []).join("\n"), { x: 6, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, 13),
       image(id, { x: 57, y: 0, width: 43, height: 100 }, c.imageQuery ?? c.title, media?.photo)
+    ]
+  },
+  "photo-left": {
+    id: "photo-left",
+    name: "Photo and text",
+    purpose: "Like the photo layout, with the photo on the left.",
+    aiChoice: false,
+    build: (c, id, media) => [
+      image(id, { x: 0, y: 0, width: 43, height: 100 }, c.imageQuery ?? c.title, media?.photo),
+      ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: 48, y: 10, width: 46, height: 6 }, "label", { fontSize: 14, fontWeight: 700, colorToken: "accent" })] : []),
+      fitted(id, c.title, { x: 48, y: 16, width: 46, height: 22 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 26),
+      fitted(id, (c.bullets ?? []).join("\n"), { x: 48, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, 13)
     ]
   },
   quote: {
@@ -312,7 +528,8 @@ export function slidePhoto(slide: Slide): Photo | undefined {
  * as extra bullets so nothing silently disappears.
  */
 export function slideToContent(slide: Slide): SlideContent {
-  const texts = slide.elements.filter((e): e is TextElement => e.type === "text" && e.content.trim() !== "");
+  const read = isItemLayout(slide.layoutId) ? readItems(slide) : undefined;
+  const texts = slide.elements.filter((e): e is TextElement => e.type === "text" && e.content.trim() !== "" && !read?.used.has(e.id));
   const lines = (value: string) => value.split("\n").map((l) => l.trim()).filter(Boolean);
   const content: SlideContent = { title: "" };
   const bodies: TextElement[] = [];
@@ -346,6 +563,11 @@ export function slideToContent(slide: Slide): SlideContent {
       content.bullets = bodies.flatMap((b) => lines(b.content));
   }
 
+  if (read?.items.length) {
+    content.items = read.items;
+    // Bullets too, so a switch to a bullet or photo layout keeps every point.
+    content.bullets = read.items.map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""));
+  }
   const visuals = visualContent(slide);
   const picture = slide.elements.find((e): e is ImageElement => e.type === "image");
   if (picture?.altText.trim()) content.imageQuery = picture.altText.trim();
@@ -368,8 +590,47 @@ export function slideToContent(slide: Slide): SlideContent {
     stat: cut(content.stat, 16),
     attribution: cut(content.attribution, 120),
     imageQuery: cut(content.imageQuery, 100),
+    ...(content.items && content.items.length >= 2 ? { items: content.items.slice(0, 8) } : {}),
     ...visuals
   };
+}
+
+const centerIn = (el: SlideElement, box: SlideElement) => {
+  const cx = el.x + el.width / 2, cy = el.y + el.height / 2;
+  return cx >= box.x && cx <= box.x + box.width && cy >= box.y && cy <= box.y + box.height;
+};
+
+/**
+ * The item containers of a slide (rounded cards) in reading order: rows for grids,
+ * columns first for a two-column numbered list. Shared with the motion director.
+ */
+export function itemContainers(slide: Pick<Slide, "elements" | "layoutId">): ShapeElement[] {
+  const cards = slide.elements.filter((e): e is ShapeElement => e.type === "shape" && e.shape === "roundedRectangle" && e.width < 95);
+  const byColumn = slide.layoutId === "agenda";
+  return [...cards].sort((a, b) => (byColumn ? a.x - b.x || a.y - b.y : Math.round(a.y) - Math.round(b.y) || a.x - b.x));
+}
+
+/** The elements that sit on a container (their centre is inside it). */
+export const elementsOn = (slide: Pick<Slide, "elements">, box: SlideElement) => slide.elements.filter((e) => e.id !== box.id && centerIn(e, box));
+
+/** Items back from an item layout: label (subtitle), text (body), value (label role) per card. */
+function readItems(slide: Slide): { items: SlideItem[]; used: Set<string> } {
+  const used = new Set<string>();
+  const items: SlideItem[] = [];
+  for (const box of itemContainers(slide)) {
+    const it: SlideItem = {};
+    for (const el of elementsOn(slide, box)) {
+      if (el.type !== "text") continue;
+      used.add(el.id);
+      const value = el.content.trim();
+      if (!value) continue;
+      if (el.role === "subtitle" && !it.label) it.label = value.slice(0, 60);
+      else if (el.role === "body" && !it.text) it.text = value.slice(0, 220);
+      else if (el.role === "label" && !it.value) it.value = value.slice(0, 16);
+    }
+    if (it.label || it.text) items.push(it);
+  }
+  return { items, used };
 }
 
 /** The slide's first chart, diagram and table as layout content (clipped to the content budgets). */

@@ -74,14 +74,15 @@ function defaultResponder(input: StructuredRequest): unknown {
       }
     };
   }
-  const layouts = ["title", "bullets", "two-column", "stat", "quote", "closing"];
+  // Content layouts the mock cycles through (v4 Sprint 18: structured layouts too).
+  const layouts = ["bullets", "cards", "two-column", "agenda", "stat", "quote"];
   return {
     slides: (user.writeSlides ?? []).map((slide) => slide.isThankYouSlide ? {
       layoutId: "closing",
       content: { title: "Thank you", subtitle: "Questions?" },
       speakerNotes: "Thank the audience and open the floor for questions."
     } : ({
-      layoutId: slide.isFirstSlide ? "title" : slide.isLastSlide ? "closing" : layouts[1 + ((slide.slideNumber - 2) % 4)],
+      layoutId: slide.isFirstSlide ? "title" : slide.isLastSlide ? "closing" : layouts[(slide.slideNumber - 2) % layouts.length],
       content: {
         title: slide.title,
         subtitle: "Sample content (mock provider)",
@@ -90,6 +91,7 @@ function defaultResponder(input: StructuredRequest): unknown {
         leftBullets: slide.keyPoints,
         rightHeading: "Option B",
         rightBullets: slide.keyPoints,
+        items: slide.keyPoints.map((point, i) => ({ label: `Point ${i + 1}`, text: point })),
         stat: "42%", // only kept when "42" is in the topic/outline
         attribution: "Mock provider"
       },

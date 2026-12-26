@@ -429,6 +429,13 @@ Source: docs/Decko_AI_V4_Intelligence_Update_Roadmap.pdf. An AI quality release 
 - **Benchmark:** `bench/prompts.json` (108 prompts: simple, detailed, school, college with fixed headings, hard rules incl. the PDF's GreenBox case, data, Hindi, Gujarati, audience/tone, sensitive study topics that must not be blocked, code, long, conflicting, source-only, research). `npm run bench:quality` (options in `tests/quality/run.quality.ts`).
 - **Owner actions:** D01 — in Supabase, turn on Authentication → Sign In / Providers → "Allow anonymous sign-ins" and run migration 0006 (also 0007, 0008 if not done). Then run the baseline benchmark (uses the free Gemini quota; best on a day the live site is quiet).
 
+### v4 Sprint 18 — deck structure (2026-12-26, branch `feat/s18-deck-structure`, ADR-042)
+- **New slide designs:** numbered cards, numbered list / agenda, columns with coloured headers, key terms, key numbers, photo on the left; "Two columns" became two panels with header bars. Titles sit compactly at the top left so the content gets the slide.
+- **The AI writes points as a short label plus a full sentence** and picks the design from the content's shape; plain bullet slides are limited.
+- **Structure planner (code):** at most one plain bullet slide in four, never the same design twice in a row (slides 2 and 3 always differ), photos alternate sides. Template decks keep their own order.
+- **Motion:** cards and rows appear one per click.
+- **Not yet (Sprint 19–20):** a code-slide design, more photo placements (background, banner), and checking that fixed headings are followed — measured by the benchmark already.
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).

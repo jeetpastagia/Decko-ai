@@ -78,7 +78,7 @@ describe("AI motion plan", () => {
     expect(MotionPlanRequest.safeParse(body).success).toBe(true);
     expect(body.slides).toHaveLength(3);
     const tc = body.slides[2];
-    expect(tc.elements.map((e) => e.kind)).toEqual(["title", "card", "card", "subtitle", "list", "subtitle", "list"]);
+    expect(tc.elements.map((e) => e.kind)).toEqual(["title", "card", "subtitle", "list", "card", "subtitle", "list"]);
     expect(tc.elements.find((e) => e.text === "Honeybees")?.side).toBe("right");
     expect(JSON.stringify(body)).not.toContain('"c1"'); // element ids stay in the browser
     expect(refs[2].ids.get("e1")).toBe(twoCol.elements.find((e) => e.type === "text" && e.role === "title")!.id);

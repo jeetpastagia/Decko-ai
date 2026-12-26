@@ -345,6 +345,17 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **D01 (guest outline asks for sign-in on the live site)** is configuration, not code: guests are Supabase anonymous users, which need "Allow anonymous sign-ins" and migration 0006 in the Supabase project.
 **Consequences:** `origin` is optional, so older decks stay valid (shown as "Your deck"). Prompts are unchanged (no `PROMPT_VERSION` bump). The first real benchmark run is the v4 baseline every later sprint is compared with.
 
+## ADR-042 — v4 Sprint 18: deck structure — structured layouts and a structure planner (2026-12-26)
+**Context:** the owner's main complaint about Decko's decks: a few fixed layouts, the photo always on the right, slides 2–3 alike, mostly plain bullet slides with big titles and little content. Reference: the owner's College Survival Kit deck (top-left titles, panels with header bars, numbered cards, numbered agenda, role columns, key-value rows, about 100 words a slide). The model stays on the free Gemini tier, so structure must not depend on the model's taste.
+**Decision:**
+- **Items** (`SlideContent.items`: label, text, optional value) are a new content shape: the AI writes points as a short label plus one full sentence. Bullets written as "Label: text" are turned into items, so layout switches keep every word.
+- **New layouts** (all built from existing element types, so the renderer, motion, editor and PowerPoint export need no new element code): `cards` (numbered cards, 2–3 in a row, 2×2 or 3×2), `agenda` (numbered rows, two columns from 5 items), `columns` (2–4 with coloured header bars), `terms` (term and meaning rows), `numbers` (2–4 key figures, only figures the user gave — same grounding rule as stat slides), `photo-left` (planner-only). `two-column` became two panels with header bars. Content slides share a compact top-left header (`pageHeader`), and one-row cards, columns and panels size to their content (no empty boxes). On one slide, every label and every sentence share one font size.
+- **Structure planner** (`lib/ai/structure.ts`, pure): after the AI writes the deck, code keeps at most one plain bullet slide in four (the rest become cards or a numbered list), never the same layout twice in a row, and alternates photo sides. It only changes layouts, never words. Decks made from a template keep the template's layouts.
+- **Fallbacks** (`fit-content.ts`): columns need a label and text per item (else cards); terms need meanings (else a numbered list); numbers need grounded figures (else cards without figures); any item layout with fewer than 2 points becomes bullets.
+- **Motion:** on item layouts, each card or row arrives on its own click with everything on it (grouped by the card it sits on). Panels arrive left then right.
+- **Prompt** (`PROMPT_VERSION` 2026-12-29.1): pick the layout from the content's shape, plain bullets for at most one in four content slides, keep listed headings in order, fuller item text.
+**Consequences:** existing saved decks keep their elements; new layouts apply to new slides, layout switches, templates and samples (bullets and two-column look different now). The editor's layout picker and Add slide menu list the new layouts automatically.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.
