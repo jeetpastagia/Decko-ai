@@ -409,6 +409,26 @@ v3 is **6 sprints** plus the final redesign. The owner chose to keep all of them
 - Version 3.0.0 (footer and Settings show "Version 3.0"). Release folder `version-released/v3`: release notes, Instagram post and Reel, LinkedIn post, captions, and the sources that make them (real app screens and footage of Decko's own sample deck).
 - After merging: tag `v3.0`. Next: v4, making the AI's content clearly better (fewer blocked prompts, stronger writing, code slides).
 
+## v4 "Intelligence" — plan (2026-12-26, ADR-041)
+Source: docs/Decko_AI_V4_Intelligence_Update_Roadmap.pdf. An AI quality release judged by release gates (PDF p6): 100% hard rules kept, 100% numbers kept, zero invented sources, ≥ 95% decks finished and rubric pass, ≥ 4/5 human rating, measured on 100+ prompts. Free Gemini tier only (owner's decision): quality comes from code around the model.
+
+| Sprint | Milestone | Work |
+|---|---|---|
+| 17 | A Baseline & unblock | Prompt rules (slide count, thank-you); D02, D03, D04, D08, D09, D11; Presenter view button; 108-prompt benchmark + scoring. D01 needs the Supabase setting. |
+| 18 | (new) Deck structure | About 30 layouts with variants (icon cards, steps, key numbers, agenda, key terms, quiz/recap, photo grid/background/banner/circle, code); a structure planner (no layout twice in a row, few plain bullet slides, varied openings); fuller slides; motion on by default. Reference: the owner's College Survival Kit deck (kept local, not committed). |
+| 19 | B Prompt intelligence | Structured brief (purpose, audience, hard rules, preferences); rule checker; fixed headings in order; exact numbers into charts; one clarifying question for conflicts; brief + outline review; source modes; Gemini safety settings and refusals with an alternative. |
+| 20 | C Content engine | Audience levels (school, college, business); sample decks shown to the model; code slides (monospace, syntax colours, PPTX); speaker notes; claim tracking; D05, D06, D07, D13. |
+| 21 | D Copilot & stability | Copilot scope safety; bounded validate-and-repair; staged progress, recovery; D10, D12, D14, D15; first-deck success metric. |
+| 22 | E Beta & release | Full benchmark + held-out prompts, blind comparison with other AI tools, human ratings, go/no-go (cut scope rather than add), `version-released/v4`. |
+| 4.1 | — | Live collaboration ("Can edit"), after the gates (PDF p9). |
+
+### v4 Sprint 17 — baseline and must-fix bugs (2026-12-26, branch `feat/s17-baseline`, ADR-041)
+- **Prompt rules:** "make 12 slides", "8–10 slides", "ten slides", "12 स्लाइड", "૭ સ્લાઇડ", "no thank-you slide" in the prompt now win over the length picker and checkbox; the create screen says "From your prompt: …".
+- **Fixes:** sample/template speaker view finds its deck (D03); "present from slide N" always starts at N, other open windows can't take over (D04); template decks no longer say "AI generated" (D11); Privacy and Terms pages, linked in the footer and sign-up (D09); Copilot explains sign-in before you ask and keeps your request (D02); browser-only mode warns before replacing the saved deck (D08).
+- **Presenter view** is a button next to Present in the editor and in each deck's ⋯ menu.
+- **Benchmark:** `bench/prompts.json` (108 prompts: simple, detailed, school, college with fixed headings, hard rules incl. the PDF's GreenBox case, data, Hindi, Gujarati, audience/tone, sensitive study topics that must not be blocked, code, long, conflicting, source-only, research). `npm run bench:quality` (options in `tests/quality/run.quality.ts`).
+- **Owner actions:** D01 — in Supabase, turn on Authentication → Sign In / Providers → "Allow anonymous sign-ins" and run migration 0006 (also 0007, 0008 if not done). Then run the baseline benchmark (uses the free Gemini quota; best on a day the live site is quiet).
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).

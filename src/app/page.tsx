@@ -1,5 +1,6 @@
 "use client";
 
+import { originBadge } from "@/features/presentations/origin";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -111,7 +112,7 @@ export default function Home() {
           ) : savedDeck ? (
             <>
               <section className="home-section-head"><div><h2>Pick up where you left off</h2><p>Your latest AI deck, saved in this browser.{auth.status === "signed-out" && <> <Link href="/login?mode=sign-up" className="link-grow font-semibold text-[var(--ed-accent)]">Create a free account</Link> to keep it safe and open it anywhere.</>}</p></div><Link className="view-all no-underline" href="/editor">Edit <ArrowRight size={14} className="nudge" /></Link></section>
-              <DeckPreview deck={savedDeck} badge="AI GENERATED" />
+              <DeckPreview deck={savedDeck} badge={originBadge(savedDeck)} />
             </>
           ) : (
             <div className="mt-8"><SampleGallery /></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CREATOR } from "./creator";
 import Link from "next/link";
 import { Instagram, Linkedin, Mail } from "lucide-react";
 import { useAuth } from "@/features/auth/useAuth";
@@ -9,13 +10,7 @@ import { FEEDBACK_URL } from "./links";
 const appVersion = (process.env.NEXT_PUBLIC_APP_VERSION ?? "").replace(/^(\d+\.\d+)\.0$/, "$1") || "3.0";
 
 /** Public contact details the owner chose to show (2026-12-25). Nothing else personal goes here. */
-export const CREATOR = {
-  name: "Jeet Pastagia",
-  linkedin: "https://www.linkedin.com/in/jeet-pastagia-575811393/",
-  instagram: "https://www.instagram.com/jeetpastagia/",
-  instagramWork: "https://www.instagram.com/built_by_jeet/",
-  email: "jeetpastagia@gmail.com"
-};
+export { CREATOR };
 
 const product: [string, string][] = [
   ["New presentation", "/create"],
@@ -73,7 +68,7 @@ export function SiteFooter() {
 
       <div className="site-footer-bottom">
         <span>© {year} Decko AI · Made by <a href={CREATOR.linkedin} {...external}>{CREATOR.name}</a></span>
-        <span>Ideas, beautifully presented. · Version {appVersion}</span>
+        <span><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · Ideas, beautifully presented. · Version {appVersion}</span>
       </div>
     </footer>
   );

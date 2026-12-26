@@ -740,3 +740,56 @@ test("My presentations: open from the menu, the browser deck is there; presenter
   await expect(speaker.getByText(/^2 of \d+$/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("v4 baseline: sample speaker view finds its deck (D03) and ?slide wins over other open windows (D04)", async ({ page, context }) => {
+  const errors = trackErrors(page);
+  // Another deck is already being presented in this browser, on slide 1.
+  const other = await context.newPage();
+  await other.goto("/present?sample=demo");
+  await expect(other.getByRole("status").filter({ hasText: /^Slide 1 of/ })).toBeAttached();
+
+  await page.goto("/present?sample=pitch&slide=4");
+  await expect(page.getByRole("status").filter({ hasText: /^Slide 4 of/ })).toBeAttached();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("status").filter({ hasText: /^Slide 4 of/ })).toBeAttached();
+  await expect(other.getByRole("status").filter({ hasText: /^Slide 1 of/ })).toBeAttached();
+
+  const speaker = await context.newPage();
+  await speaker.goto("/present/notes?sample=pitch");
+  await expect(speaker.getByRole("heading", { name: "Presenter view" })).toBeVisible();
+  await expect(speaker.getByText("No presentation found")).toHaveCount(0);
+  await expect(speaker.getByText(/^4 of \d+$/)).toBeVisible();
+  await speaker.getByRole("button", { name: /^Next/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Slide 5 of/ })).toBeAttached();
+  expect(errors).toEqual([]);
+});
+
+test("v4 baseline: privacy and terms pages are linked from the footer and sign-up", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await page.getByLabel("Site footer").getByRole("link", { name: "Privacy", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
+  await expect(page.getByText(/Google Gemini/).first()).toBeVisible();
+  await page.getByRole("link", { name: "Terms of use" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
+  await expect(page.getByText(/AI can be wrong/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("v4 baseline: the editor has a Presenter view button that opens notes and the slides", async ({ page, context }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  const popup = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Presenter view" }).click();
+  const speaker = await popup;
+  await expect(page).toHaveURL(/\/present\?slide=1/);
+  await expect(speaker.getByRole("heading", { name: "Presenter view" })).toBeVisible();
+  await expect(speaker.getByText(/^1 of \d+$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("v4 baseline: a slide count written in the prompt is shown as a rule", async ({ page }) => {
+  await page.goto("/create");
+  await page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i }).fill("Electric vehicles in India, 12 slides, no thank you slide");
+  await expect(page.getByText("From your prompt: exactly 12 slides, no thank-you slide.")).toBeVisible();
+});

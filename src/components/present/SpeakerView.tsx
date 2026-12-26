@@ -16,12 +16,12 @@ const label = "m-0 mb-2.5 text-[11px] font-bold uppercase tracking-[1.2px] text-
  * Presenter view (v3 redesign part 3, UI PDF p10): the current slide large, the next slide,
  * speaker notes, timer and clock. Stays in sync with the audience window (/present) of the same browser.
  */
-export function SpeakerView({ deck, exitHref = "/editor" }: { deck: PresentationDocument; /** Where "Exit" goes when this isn't a pop-up window. */ exitHref?: string }) {
+export function SpeakerView({ deck, exitHref = "/editor", source = "" }: { deck: PresentationDocument; /** deckSource() of this deck: syncs with its audience window. */ source?: string; /** Where "Exit" goes when this isn't a pop-up window. */ exitHref?: string }) {
   const total = deck.slides.length;
   const theme = deckTheme(deck);
   const steps = useMemo(() => stepsPerSlide(deck), [deck]);
   const style = deckStyle(deck);
-  const [state, dispatch] = usePresentation(steps, 0);
+  const [state, dispatch] = usePresentation(steps, 0, { syncKey: source || "local", follow: true });
   const [notesSize, setNotesSize] = useState(18);
   // Timer: accumulated ms while paused + start of the running stretch.
   const [timer, setTimer] = useState<{ base: number; since: number | null }>(() => ({ base: 0, since: Date.now() }));

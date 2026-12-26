@@ -12,7 +12,8 @@
     "test:watch": "node scripts/vitest.mjs",
     "check": "npm run typecheck && npm run lint && npm run test:ci && npm run build",
     "test:ci": "node scripts/vitest.mjs run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench:quality": "node scripts/vitest.mjs run --config vitest.quality.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CloudUpload, Copy, LayoutGrid, List, Loader2, MoreHorizontal, PencilLine, Play, Plus, Search, Star, Trash2 } from "lucide-react";
+import { deckSource, openSpeakerView } from "@/components/present/speaker-link";
+import { ArrowRight, CloudUpload, Copy, LayoutGrid, List, Loader2, MonitorPlay, MoreHorizontal, PencilLine, Play, Plus, Search, Star, Trash2 } from "lucide-react";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { getTheme } from "@/slide-engine/themes";
 import { Slide, type PresentationDocument } from "@/slide-engine/schema";
@@ -78,6 +79,7 @@ function CardMenu({ item, busy, onDuplicate, onDelete }: { item: CloudSummary; b
         <div role="menu" aria-label={item.title} className="lib-menu">
           <Link role="menuitem" href={`/editor?id=${item.id}`} className={menuItem}><PencilLine size={15} /> Open in editor</Link>
           <a role="menuitem" href={`/present?id=${item.id}`} className={menuItem}><Play size={15} /> Present</a>
+          <a role="menuitem" href={`/present?id=${item.id}`} className={menuItem} onClick={() => openSpeakerView(deckSource({ cloudId: item.id }))}><MonitorPlay size={15} /> Presenter view</a>
           <button role="menuitem" type="button" className={menuItem} onClick={() => { setOpen(false); onDuplicate(); }}><Copy size={15} /> Duplicate</button>
           <div className="my-1 h-px bg-[var(--ed-line-soft)]" />
           <button role="menuitem" type="button" className={`${menuItem} hover:text-[var(--ed-bad)]!`} onClick={() => { setOpen(false); onDelete(); }}><Trash2 size={15} /> Delete</button>
