@@ -7,6 +7,7 @@ import { directMotion } from "@/features/motion/director";
 import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { readPromptRules } from "@/features/generation/prompt-rules";
+import { planStructure } from "./structure";
 import { AIOutline, AISlide, AISlides, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
@@ -36,6 +37,9 @@ import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-con
  */
 export type PhotoFinder = (query: string) => Promise<Photo[]>;
 
+/** Layouts with a photo frame (right or left). */
+const isPhotoLayout = (id: LayoutId) => id === "photo" || id === "photo-left";
+
 /** Text-only fallback for a "photo" slide when no photo was found. */
 const withoutPhoto = (content: SlideContent): { layoutId: LayoutId; content: SlideContent } => ({ layoutId: "bullets", content: { ...content, imageQuery: undefined } });
 
@@ -45,7 +49,7 @@ const withoutPhoto = (content: SlideContent): { layoutId: LayoutId; content: Sli
  */
 async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }[], findPhotos?: PhotoFinder): Promise<(Photo | undefined)[]> {
   const candidates = await Promise.all(
-    planned.map((p) => (p.layoutId === "photo" && p.content.imageQuery && findPhotos ? findPhotos(p.content.imageQuery).catch(() => []) : Promise.resolve([])))
+    planned.map((p) => (isPhotoLayout(p.layoutId) && p.content.imageQuery && findPhotos ? findPhotos(p.content.imageQuery).catch(() => []) : Promise.resolve([])))
   );
   const used = new Set<string>();
   return candidates.map((list) => {
@@ -246,12 +250,14 @@ export async function generateDeck(
       return { ...fitted, speakerNotes: clip(raw.speakerNotes, 2000) ?? "", cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
-  const withPhotos = findPhotos ? choosePhotoSlides(planned) : planned;
+  const photoPlan = findPhotos ? choosePhotoSlides(planned) : planned;
+  // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18).
+  const withPhotos = template ? photoPlan : planStructure(photoPlan);
   const photos = await pickPhotos(withPhotos, findPhotos);
   const accessedAt = new Date().toISOString();
   const slides = withPhotos.map((p, i) => {
     const photo = photos[i];
-    const { layoutId, content } = p.layoutId === "photo" && !photo ? withoutPhoto(p.content) : p;
+    const { layoutId, content } = isPhotoLayout(p.layoutId) && !photo ? withoutPhoto(p.content) : p;
     return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
   });
   for (const slide of slides) slide.id = newId("sl");
@@ -323,7 +329,7 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
   const placed = fitPosition(result.slide.layoutId, fitContent(result.slide.content), input.index, total);
   let fitted = fitLayout(placed.layoutId, placed.content, input.index, sourceText);
   let photo: Photo | undefined;
-  if (fitted.layoutId === "photo") {
+  if (isPhotoLayout(fitted.layoutId)) {
     const query = fitted.content.imageQuery ?? "";
     // Same words as the photo already on the slide: leave the frame empty here and
     // the editor keeps the existing photo (replace_slide), saving a search.

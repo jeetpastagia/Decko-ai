@@ -3,7 +3,7 @@
  * Trims rather than rejects, and falls back to a safer layout when the chosen
  * one lacks the fields it needs.
  */
-import type { LayoutId, SlideContent } from "@/slide-engine/layouts";
+import { bulletsToItems, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 import type { AISlide } from "@/features/generation/schemas";
 
 /** Shorten at a word boundary and add an ellipsis. */
@@ -35,8 +35,16 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     stat: clip(raw.stat, 16),
     attribution: clip(raw.attribution, 120),
     imageQuery: clip(raw.imageQuery, 100),
+    ...fitItems(raw.items),
     ...fitVisuals(raw)
   };
+}
+
+function fitItems(raw: AISlide["content"]["items"]): Pick<SlideContent, "items"> {
+  const items = (raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, 220), value: clip(it.value, 16) }))
+    .filter((it) => it.label || it.text).slice(0, 8)
+    .map((it) => Object.fromEntries(Object.entries(it).filter(([, v]) => v)) as SlideItem);
+  return items.length >= 2 ? { items } : {};
 }
 
 /** Chart, diagram and table content clipped to the layout budgets; dropped when too thin to show. */
@@ -122,9 +130,38 @@ export function tidyEyebrow(layoutId: LayoutId, content: SlideContent): SlideCon
   return layoutId !== "section" && content.eyebrow && /^[\d\s.#-]+$/.test(content.eyebrow) ? { ...content, eyebrow: undefined } : content;
 }
 
+/** The slide's items, or its bullets as items. */
+const itemsFrom = (c: SlideContent): SlideItem[] => (c.items?.length ? c.items : bulletsToItems(c.bullets));
+const plain = (c: SlideContent): SlideContent => ({ ...c, chart: undefined, diagram: undefined, table: undefined });
+const withItems = (layoutId: LayoutId, c: SlideContent, items: SlideItem[]) => ({ layoutId, content: { ...plain(c), items } });
+
 /** Pick a layout that can actually show the content. */
 export function fitLayout(layoutId: LayoutId, content: SlideContent, index: number, sourceText = ""): { layoutId: LayoutId; content: SlideContent } {
   switch (layoutId) {
+    case "cards": {
+      const items = itemsFrom(content).slice(0, 6);
+      return items.length >= 2 ? withItems("cards", content, items) : { layoutId: "bullets", content };
+    }
+    case "agenda": {
+      const items = itemsFrom(content).slice(0, 8);
+      return items.length >= 2 ? withItems("agenda", content, items) : { layoutId: "bullets", content };
+    }
+    case "columns": {
+      const items = itemsFrom(content);
+      // Each column needs a header and something under it; otherwise cards show it better.
+      return items.length >= 2 && items.length <= 4 && items.every((it) => it.label && it.text) ? withItems("columns", content, items) : fitLayout("cards", content, index, sourceText);
+    }
+    case "terms": {
+      const items = itemsFrom(content).slice(0, 6);
+      return items.length >= 2 && items.every((it) => it.label && it.text) ? withItems("terms", content, items) : fitLayout("agenda", content, index, sourceText);
+    }
+    case "numbers": {
+      // Key numbers only when every figure is the user's own (same rule as stat slides).
+      const items = itemsFrom(content).slice(0, 4);
+      return items.length >= 2 && items.every((it) => isGroundedStat(it.value, sourceText))
+        ? withItems("numbers", content, items)
+        : fitLayout("cards", { ...content, items: items.map((it) => (it.label ? { label: it.label, ...(it.text ? { text: it.text } : {}) } : { text: it.text })) }, index, sourceText);
+    }
     case "stat":
       return isGroundedStat(content.stat, sourceText)
         ? { layoutId, content }
@@ -132,7 +169,9 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
     case "two-column":
       return content.leftBullets && content.rightBullets ? { layoutId, content } : { layoutId: "bullets", content: { ...content, bullets: content.bullets ?? [...(content.leftBullets ?? []), ...(content.rightBullets ?? [])] } };
     case "photo":
+    case "photo-left":
       // Needs words to search for and something to say beside the photo.
+      if (!content.bullets?.length && content.items?.length) content = { ...content, bullets: content.items.map((it) => it.text ?? it.label ?? "").filter(Boolean) };
       return content.imageQuery && content.bullets?.length
         ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 4) } }
         : { layoutId: "bullets", content };

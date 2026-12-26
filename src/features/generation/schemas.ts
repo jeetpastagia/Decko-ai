@@ -136,7 +136,9 @@ export const AISlide = z.object({
       note: z.string().optional()
     }).optional(),
     diagram: z.object({ type: z.enum(diagramTypes), items: z.array(z.object({ label: z.string(), detail: z.string().optional() })) }).optional(),
-    table: z.array(z.array(z.string())).optional()
+    table: z.array(z.array(z.string())).optional(),
+    /** cards, agenda, columns, terms, numbers (v4 Sprint 18). */
+    items: z.array(z.object({ label: z.string().optional(), text: z.string().optional(), value: z.string().optional() })).optional()
   }),
   speakerNotes: z.string().optional(),
   /** Numbers of the sources (from "sources") this slide's facts come from. */

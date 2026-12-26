@@ -7,6 +7,7 @@
  */
 import type { ElementBuild, MotionStyle, PresentationDocument, Slide, SlideElement } from "@/slide-engine/schema";
 import { listLines } from "./engine";
+import { elementsOn, isItemLayout, itemContainers } from "@/slide-engine/layouts";
 import { syncBuildsToNotes } from "./notes-sync";
 
 /** Stable keys so the same kind of element glides from slide to slide. */
@@ -39,8 +40,9 @@ function buildsFor(slide: Slide, style: MotionStyle): Map<string, ElementBuild> 
       // Left side first, then the right side (headings travel with their lists).
       const sides = slide.elements.filter((e) => e.type === "text" && (e.role === "subtitle" || e.role === "body"));
       for (const el of sides) builds.set(el.id, { step: el.x < 50 ? 1 : 2, effect });
-      const cards = slide.elements.filter((e) => e.type === "shape" && e.shape === "roundedRectangle");
-      for (const el of cards) builds.set(el.id, { step: el.x < 50 ? 1 : 2, effect: "fade" });
+      // Panels and their header bars arrive with their side.
+      const panels = slide.elements.filter((e) => e.type === "shape" && (e.shape === "roundedRectangle" || (e.shape === "rectangle" && e.y > 20 && e.height > 2)));
+      for (const el of panels) builds.set(el.id, { step: el.x < 50 ? 1 : 2, effect: "fade" });
       break;
     }
     case "stat": {
@@ -50,6 +52,14 @@ function buildsFor(slide: Slide, style: MotionStyle): Map<string, ElementBuild> 
       break;
     }
     default:
+      // Cards, numbered rows, columns, terms, key numbers (v4 Sprint 18): one item per click,
+      // each card arriving with everything on it.
+      if (isItemLayout(slide.layoutId)) {
+        itemContainers(slide).slice(0, 8).forEach((box, i) => {
+          builds.set(box.id, { step: i + 1, effect: "fade" });
+          for (const el of elementsOn(slide, box)) builds.set(el.id, { step: i + 1, effect });
+        });
+      }
       break; // title, section, quote, closing: shown at once.
   }
   return builds;
