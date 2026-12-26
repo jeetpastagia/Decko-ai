@@ -6,6 +6,7 @@
 import { directMotion } from "@/features/motion/director";
 import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
+import { readPromptRules } from "@/features/generation/prompt-rules";
 import { AIOutline, AISlide, AISlides, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
@@ -125,7 +126,10 @@ async function researchFor(provider: DeckoAIProvider, request: GenerationRequest
 const sourceList = (sources: ResearchSource[]) => sources.map((s) => ({ n: s.n, kind: s.kind, title: s.title }));
 
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = []): Promise<Outline> {
-  const range = outlineRange(request);
+  // Rules written in the prompt ("8 slides", "no thank-you slide") beat the picker settings.
+  const rules = readPromptRules(request.topic);
+  const thankYouSlide = rules.thankYouSlide ?? request.thankYouSlide;
+  const range = rules.slides ?? outlineRange({ ...request, thankYouSlide });
   const template = getTemplate(request.templateId);
   const { found, unavailable } = await researchFor(provider, request, timeoutMs);
   const webSources = found?.sources ?? [];
@@ -143,7 +147,7 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         language: request.language,
         slideCountRange: range,
         detail: request.detail,
-        endWithThankYouSlide: request.thankYouSlide,
+        endWithThankYouSlide: thankYouSlide,
         ...(template ? { templateStructure: templateStructure(template).map(({ position, role }) => ({ position, role })) } : {}),
         ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {}),
         ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {}),
@@ -160,7 +164,7 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
     title: clip(slide.title, 120) ?? "Untitled",
     purpose: clip(slide.purpose, 240) ?? "",
     keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 200)).filter((p): p is string => Boolean(p)).slice(0, 6),
-    ...(request.thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
+    ...(thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
   }));
   // The brief only matters when files were attached; otherwise it would just repeat the outline.
   const brief = attachments.length ? clip(raw.brief, 3000) : undefined;
@@ -264,6 +268,7 @@ export async function generateDeck(
     schemaVersion: SCHEMA_VERSION,
     id: newId("deck"),
     title: outline.title,
+    origin: "ai",
     aspectRatio: "16:9",
     themeId: getTheme(request.themeId ?? defaultThemeId).id,
     locale: request.language.toLowerCase().startsWith("en") ? "en" : request.language.slice(0, 35),
@@ -522,6 +527,7 @@ export async function redesignDeck(provider: DeckoAIProvider, input: RedesignReq
     schemaVersion: SCHEMA_VERSION,
     id: newId("deck"),
     title: input.deckTitle,
+    origin: "redesign",
     aspectRatio: "16:9",
     themeId: getTheme(input.themeId ?? defaultThemeId).id,
     locale: "en",

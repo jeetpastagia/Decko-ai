@@ -167,6 +167,7 @@ export function templateDeck(template: Template, { fresh = false }: { fresh?: bo
     schemaVersion: SCHEMA_VERSION,
     id: fresh ? newId("deck") : `template_${template.id}`,
     title: template.name,
+    origin: "template",
     aspectRatio: "16:9",
     themeId: template.themeId,
     locale: "en",

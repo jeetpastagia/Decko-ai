@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 import { DeckGate } from "./DeckGate";
-import { Presenter } from "./Presenter";
+import { deckSource, Presenter } from "./Presenter";
 import { SpeakerView } from "./SpeakerView";
 import { PrintDeck } from "./PrintDeck";
 import { samples, type SampleId } from "@/slide-engine/fixtures/sample-decks";
@@ -19,13 +19,18 @@ function BrowserOnly({ children }: { children: () => ReactNode }) {
 export function PresentRoute({ id, sample, template }: { id?: string; sample?: SampleId; template?: TemplateId }) {
   const found = sample && samples.find((s) => s.id === sample);
   const tpl = getTemplate(template);
-  if (tpl) return <BrowserOnly>{() => <Presenter deck={templateDeck(tpl)} exitTo="/templates" />}</BrowserOnly>;
-  if (found) return <BrowserOnly>{() => <Presenter deck={found.deck()} exitTo="/" />}</BrowserOnly>;
+  if (tpl) return <BrowserOnly>{() => <Presenter deck={templateDeck(tpl)} source={deckSource({ template: tpl.id })} exitTo="/templates" />}</BrowserOnly>;
+  if (found) return <BrowserOnly>{() => <Presenter deck={found.deck()} source={deckSource({ sample: found.id })} exitTo="/" />}</BrowserOnly>;
   return <DeckGate id={id} dark>{(deck) => <Presenter key={deck.id} deck={deck} cloudId={id} />}</DeckGate>;
 }
 
-export function SpeakerRoute({ id }: { id?: string }) {
-  return <DeckGate id={id} dark>{(deck) => <SpeakerView key={deck.id} deck={deck} exitHref={id ? `/editor?id=${encodeURIComponent(id)}` : "/editor"} />}</DeckGate>;
+/** The speaker's window loads the same deck as the audience window: account, sample, template or this browser. */
+export function SpeakerRoute({ id, sample, template }: { id?: string; sample?: SampleId; template?: TemplateId }) {
+  const found = sample && samples.find((s) => s.id === sample);
+  const tpl = getTemplate(template);
+  if (tpl) return <BrowserOnly>{() => <SpeakerView deck={templateDeck(tpl)} source={deckSource({ template: tpl.id })} exitHref="/templates" />}</BrowserOnly>;
+  if (found) return <BrowserOnly>{() => <SpeakerView deck={found.deck()} source={deckSource({ sample: found.id })} exitHref="/" />}</BrowserOnly>;
+  return <DeckGate id={id} dark>{(deck) => <SpeakerView key={deck.id} deck={deck} source={deckSource({ cloudId: id })} exitHref={id ? `/editor?id=${encodeURIComponent(id)}` : "/editor"} />}</DeckGate>;
 }
 
 export function PrintRoute({ id, autoPrint }: { id?: string; autoPrint: boolean }) {

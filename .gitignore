@@ -13,3 +13,6 @@ coverage
 next-env.d.ts
 .DS_Store
 .vercel
+
+# Quality benchmark runs (v4): local only
+bench/results

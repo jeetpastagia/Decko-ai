@@ -5,6 +5,7 @@ import { ArrowLeft, PencilLine, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/AppShell";
 import { DeckPreview } from "@/components/slides/DeckPreview";
 import { saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
+import { aiWrote, originBadge } from "@/features/presentations/origin";
 
 /** Shows the most recent generated deck (stored in this browser until Sprint 5). */
 export default function DeckPage() {
@@ -35,8 +36,8 @@ export default function DeckPage() {
         )}
         {deck && (
           <>
-            <DeckPreview deck={deck} badge="AI GENERATED" onThemeChange={changeTheme} />
-            <p className="mt-3 text-[11px] text-[var(--ed-muted)]">This is the latest deck saved in this browser. Open it in the editor to export, present, or save it to your account. AI-generated content may contain mistakes — review facts before presenting.</p>
+            <DeckPreview deck={deck} badge={originBadge(deck)} onThemeChange={changeTheme} />
+            <p className="mt-3 text-[11px] text-[var(--ed-muted)]">This is the latest deck saved in this browser. Open it in the editor to export, present, or save it to your account.{aiWrote(deck) ? " AI-generated content may contain mistakes — review facts before presenting." : ""}</p>
           </>
         )}
       </div>

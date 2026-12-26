@@ -11,6 +11,18 @@ import type { Operation } from "@/features/editing/operations";
 import { copilotInput, resolveCopilot, type CopilotChange, type CopilotPlan, type CopilotRefs, type CopilotScope } from "@/features/copilot/plan";
 import { GenerationClientError, requestCopilot, requestSlideRegeneration } from "@/features/generation/client";
 import { loadGenerationContext } from "@/features/presentations/local-store";
+import { useAuth } from "@/features/auth/useAuth";
+import { startGuest } from "@/features/auth/guest";
+import Link from "next/link";
+
+/** The Copilot request survives the sign-in detour (D02), in this tab only. */
+const COPILOT_DRAFT = "decko:copilot-draft";
+function readCopilotDraft(): string {
+  try { return typeof window === "undefined" ? "" : sessionStorage.getItem(COPILOT_DRAFT) ?? ""; } catch { return ""; }
+}
+function saveCopilotDraft(text: string) {
+  try { if (text.trim()) sessionStorage.setItem(COPILOT_DRAFT, text.slice(0, 500)); else sessionStorage.removeItem(COPILOT_DRAFT); } catch { /* storage blocked */ }
+}
 
 /**
  * AI tab (v3 Sprint 15, ADR-034): the AI Copilot. Opened by "AI assist" in the top
@@ -70,7 +82,12 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
   }, [doc.slides, slideIndex, selectedId]);
   const [scope, setScope] = useState<CopilotScope>(initialScope ?? "deck");
   const effectiveScope: CopilotScope = scope === "selection" && !selectedText ? "slide" : scope;
-  const [instruction, setInstruction] = useState(initialInstruction);
+  const [instruction, setInstruction] = useState(() => initialInstruction || readCopilotDraft());
+  const auth = useAuth();
+  // D02: say up front that AI needs a session, instead of failing after "Ask".
+  const needsSession = auth.status === "signed-out";
+  const [signInNeeded, setSignInNeeded] = useState(false);
+  useEffect(() => saveCopilotDraft(instruction), [instruction]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // "Refine with AI" opens this panel with a suggestion: put the cursor in it.
   useEffect(() => { if (initialInstruction) inputRef.current?.focus(); }, [initialInstruction]);
@@ -83,6 +100,13 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
   const abortRef = useRef<AbortController | null>(null);
 
   async function ask() {
+    if (needsSession) {
+      // A free guest session (no email) is enough; if guests are off, keep the request and offer sign-in.
+      setBusy(true);
+      const guest = await startGuest();
+      setBusy(false);
+      if (!guest.ok) { setSignInNeeded(true); return; }
+    }
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -95,6 +119,7 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
       const { body, refs } = copilotInput(doc, instruction, { scope: effectiveScope, slideIndex, selectedId, context });
       const plan = await requestCopilot(body, controller.signal);
       setResult({ plan, refs, chosen: new Set(plan.changes.map((_, i) => i)) });
+      saveCopilotDraft("");
       // Open the large preview straight away: the panel's pictures are small.
       setLarge(plan.changes.length ? 0 : null);
     } catch (e) {
@@ -117,6 +142,14 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
         <h3 id="copilot-heading" className="m-0 flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--ed-ink)]"><Sparkles size={14} className="text-[var(--ed-accent)]" /> AI Copilot</h3>
         <p className="m-0 mt-1 text-[11px] text-[var(--ed-muted)]">Say what should change. You see every change first; nothing changes until you apply it.</p>
       </div>
+
+      {needsSession && (
+        <p role="note" className="m-0 rounded-md bg-[var(--ed-accent-soft)] px-2 py-1.5 text-[11px] text-[var(--ed-accent-ink)]">
+          {signInNeeded
+            ? <>Sign in to use the Copilot. Your request is kept. <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/editor" : window.location.pathname + window.location.search)}`} className="font-semibold text-[var(--ed-accent)]">Sign in</Link></>
+            : <>AI needs a free session: &quot;Ask Copilot&quot; starts one as a guest (no email), or <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/editor" : window.location.pathname + window.location.search)}`} className="font-semibold text-[var(--ed-accent)]">sign in</Link>.</>}
+        </p>
+      )}
 
       <div role="radiogroup" aria-label="Change" className="grid grid-cols-3 gap-0.5 rounded-lg bg-[var(--ed-hover)] p-0.5">
         {(["deck", "slide", "selection"] as const).map((s) => {

@@ -153,6 +153,7 @@ export function LoginForm({ initialMode = "sign-in", next = "/", linkError = nul
           {busy && <Loader2 size={15} className="animate-spin" />}
           {mode === "sign-in" ? "Sign in" : mode === "sign-up" ? "Create account" : "Send reset link"}
         </button>
+        {mode === "sign-up" && <p className="m-0 text-center text-[11.5px] text-[var(--ed-faint)]">By creating an account you agree to the <Link href="/terms" className="font-semibold text-[var(--ed-accent)]">Terms</Link> and <Link href="/privacy" className="font-semibold text-[var(--ed-accent)]">Privacy</Link> policy.</p>}
       </form>
       {mode === "sign-in" && (
         <div className="mt-3 flex justify-end">

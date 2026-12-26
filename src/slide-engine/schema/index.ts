@@ -329,6 +329,8 @@ export const PresentationDocument = z.object({
   motion: DeckMotion.optional(),
   /** Brand Kit copy (v3 Sprint 14). Omitted = the theme as it is. */
   brand: Brand.optional(),
+  /** How the deck was made (v4, D11): drives the "AI generated" label. Omitted = unknown (older decks). */
+  origin: z.enum(["ai", "template", "redesign"]).optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });

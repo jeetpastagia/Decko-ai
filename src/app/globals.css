@@ -467,4 +467,8 @@
     .lift, .lift:hover, .choice, .choice:hover, .generate-button, .generate-button:hover, .new-deck-button, .new-deck-button:hover, .soft-button, .soft-button:hover, .zoom-media > *, .nudge, .nav-item svg { transition: none !important; transform: none !important; }
     .generate-button::after { display: none; }
   }
+
+  /* Privacy / Terms pages (v4 Sprint 17, D09). */
+  .legal-page a { color: var(--ed-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .legal-page strong { color: var(--ed-ink); }
 }

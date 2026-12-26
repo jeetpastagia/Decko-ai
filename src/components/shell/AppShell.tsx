@@ -13,7 +13,7 @@ import { SiteFooter } from "./SiteFooter";
 
 export { FEEDBACK_URL };
 
-type Page = "home" | "library" | "templates" | "brand" | "redesign" | "create" | "account" | "settings";
+type Page = "home" | "library" | "templates" | "brand" | "redesign" | "create" | "account" | "settings" | "legal";
 
 /**
  * The app's frame: the left menu (a drawer on phones) and the top bar.

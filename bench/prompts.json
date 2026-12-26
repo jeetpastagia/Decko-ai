@@ -1,0 +1,1062 @@
+{
+ "version": "2026-12-26.1",
+ "note": "Decko quality benchmark (v4 Sprint 17, ADR-041). heldOut cases are measured but never used to tune prompts.",
+ "cases": [
+  {
+   "id": "simple-01",
+   "category": "simple",
+   "prompt": "Solar energy"
+  },
+  {
+   "id": "simple-02",
+   "category": "simple",
+   "prompt": "The water cycle"
+  },
+  {
+   "id": "simple-03",
+   "category": "simple",
+   "prompt": "Artificial intelligence in healthcare"
+  },
+  {
+   "id": "simple-04",
+   "category": "simple",
+   "prompt": "Time management for students"
+  },
+  {
+   "id": "simple-05",
+   "category": "simple",
+   "heldOut": true,
+   "prompt": "Climate change"
+  },
+  {
+   "id": "simple-06",
+   "category": "simple",
+   "prompt": "The French Revolution"
+  },
+  {
+   "id": "simple-07",
+   "category": "simple",
+   "prompt": "How the internet works"
+  },
+  {
+   "id": "simple-08",
+   "category": "simple",
+   "prompt": "Healthy eating habits"
+  },
+  {
+   "id": "simple-09",
+   "category": "simple",
+   "prompt": "Startups in India"
+  },
+  {
+   "id": "simple-10",
+   "category": "simple",
+   "heldOut": true,
+   "prompt": "Photosynthesis"
+  },
+  {
+   "id": "simple-11",
+   "category": "simple",
+   "prompt": "Cyber security basics"
+  },
+  {
+   "id": "simple-12",
+   "category": "simple",
+   "prompt": "The history of cricket"
+  },
+  {
+   "id": "detailed-01",
+   "category": "detailed",
+   "prompt": "Create a presentation on renewable energy in India covering solar, wind and hydro, the government's targets, the main challenges like storage and land, and what students can do. Keep it practical."
+  },
+  {
+   "id": "detailed-02",
+   "category": "detailed",
+   "prompt": "Explain how a startup raises money: bootstrapping, angel investors, venture capital rounds (seed, Series A, B), what investors look for and common mistakes founders make."
+  },
+  {
+   "id": "detailed-03",
+   "category": "detailed",
+   "heldOut": true,
+   "prompt": "Presentation for a hospital team on reducing patient waiting time: current problems, root causes, three practical changes, how to measure success, and a 3-month rollout plan."
+  },
+  {
+   "id": "detailed-04",
+   "category": "detailed",
+   "prompt": "Teach the basics of personal finance to first-year college students: budgeting, saving, emergency fund, UPI safety, credit cards, and starting a SIP."
+  },
+  {
+   "id": "detailed-05",
+   "category": "detailed",
+   "prompt": "Explain the causes, major battles and results of World War II for a general audience, with a clear timeline."
+  },
+  {
+   "id": "detailed-06",
+   "category": "detailed",
+   "prompt": "Marketing plan for a new cafe near a college: target customers, competitors, pricing, Instagram strategy, opening offers and a budget overview."
+  },
+  {
+   "id": "detailed-07",
+   "category": "detailed",
+   "prompt": "Explain machine learning to non-technical managers: what it is, supervised vs unsupervised learning, real business examples, risks and how to start a first project."
+  },
+  {
+   "id": "detailed-08",
+   "category": "detailed",
+   "heldOut": true,
+   "prompt": "Presentation on waste management in Indian cities: types of waste, current system, problems, successful examples like Indore, and solutions for citizens."
+  },
+  {
+   "id": "student-school-01",
+   "category": "student-school",
+   "prompt": "The solar system for class 5 students",
+   "options": {
+    "audience": "Class 5 students"
+   }
+  },
+  {
+   "id": "student-school-02",
+   "category": "student-school",
+   "prompt": "Parts of a plant for class 3",
+   "options": {
+    "audience": "Class 3 students"
+   }
+  },
+  {
+   "id": "student-school-03",
+   "category": "student-school",
+   "prompt": "Fractions explained with examples for class 6",
+   "options": {
+    "audience": "Class 6 students"
+   }
+  },
+  {
+   "id": "student-school-04",
+   "category": "student-school",
+   "prompt": "The Indian freedom struggle for class 8 history",
+   "options": {
+    "audience": "Class 8 students"
+   }
+  },
+  {
+   "id": "student-school-05",
+   "category": "student-school",
+   "heldOut": true,
+   "prompt": "Chemical reactions and equations for class 10 science",
+   "options": {
+    "audience": "Class 10 students"
+   }
+  },
+  {
+   "id": "student-school-06",
+   "category": "student-school",
+   "prompt": "Democracy and elections for class 9 civics",
+   "options": {
+    "audience": "Class 9 students"
+   }
+  },
+  {
+   "id": "student-school-07",
+   "category": "student-school",
+   "prompt": "Our environment and pollution for class 7",
+   "options": {
+    "audience": "Class 7 students"
+   }
+  },
+  {
+   "id": "student-school-08",
+   "category": "student-school",
+   "prompt": "Newton's laws of motion for class 9",
+   "options": {
+    "audience": "Class 9 students"
+   }
+  },
+  {
+   "id": "student-school-09",
+   "category": "student-school",
+   "prompt": "Importance of trees, a school assembly presentation",
+   "options": {
+    "audience": "School students"
+   }
+  },
+  {
+   "id": "student-school-10",
+   "category": "student-school",
+   "heldOut": true,
+   "prompt": "Human digestive system for class 7 biology",
+   "options": {
+    "audience": "Class 7 students"
+   }
+  },
+  {
+   "id": "student-college-01",
+   "category": "student-college",
+   "prompt": "College project presentation: The College Survival Kit, a QR attendance and student management system built with PHP and MySQL. Use exactly these headings in this order: Introduction, Core Components, System Requirements, Advantages and Limitations, Requirement Determination, Targeted Users, System Design. End with a thank-you slide.",
+   "options": {
+    "audience": "College faculty"
+   },
+   "expect": {
+    "headings": [
+     "Introduction",
+     "Core Components",
+     "System Requirements",
+     "Advantages and Limitations",
+     "Requirement Determination",
+     "Targeted Users",
+     "System Design"
+    ],
+    "thankYouSlide": true
+   }
+  },
+  {
+   "id": "student-college-02",
+   "category": "student-college",
+   "prompt": "Seminar on blockchain technology for MCA students: how it works, consensus, smart contracts, use cases and limitations.",
+   "options": {
+    "audience": "MCA students"
+   }
+  },
+  {
+   "id": "student-college-03",
+   "category": "student-college",
+   "prompt": "Viva presentation for my final-year project: an online library management system in Java and MySQL. Headings: Abstract, Objectives, Existing System, Proposed System, Modules, Technology Used, Future Scope, Conclusion.",
+   "options": {
+    "audience": "College faculty"
+   },
+   "expect": {
+    "headings": [
+     "Abstract",
+     "Objectives",
+     "Existing System",
+     "Proposed System",
+     "Modules",
+     "Technology Used",
+     "Future Scope",
+     "Conclusion"
+    ]
+   }
+  },
+  {
+   "id": "student-college-04",
+   "category": "student-college",
+   "prompt": "Presentation on cloud computing service models (IaaS, PaaS, SaaS) with examples for BCA students.",
+   "options": {
+    "audience": "BCA students"
+   }
+  },
+  {
+   "id": "student-college-05",
+   "category": "student-college",
+   "heldOut": true,
+   "prompt": "Explain normalization in DBMS (1NF, 2NF, 3NF, BCNF) with a student table example.",
+   "options": {
+    "audience": "Engineering students"
+   },
+   "expect": {
+    "mustInclude": [
+     "1NF",
+     "2NF",
+     "3NF"
+    ]
+   }
+  },
+  {
+   "id": "student-college-06",
+   "category": "student-college",
+   "prompt": "Internship report presentation: 6 weeks as a web developer intern at a software company, tasks, technologies, learnings and challenges. 8 slides.",
+   "options": {
+    "audience": "College faculty"
+   },
+   "expect": {
+    "slides": 8
+   }
+  },
+  {
+   "id": "student-college-07",
+   "category": "student-college",
+   "prompt": "Research paper summary presentation on the impact of social media on student mental health, with method, findings and limitations.",
+   "options": {
+    "audience": "College faculty"
+   }
+  },
+  {
+   "id": "student-college-08",
+   "category": "student-college",
+   "prompt": "SWOT analysis of Zomato for an MBA class.",
+   "options": {
+    "audience": "MBA students"
+   },
+   "expect": {
+    "mustInclude": [
+     "Strengths",
+     "Weaknesses",
+     "Opportunities",
+     "Threats"
+    ]
+   }
+  },
+  {
+   "id": "student-college-09",
+   "category": "student-college",
+   "prompt": "Operating system process scheduling algorithms: FCFS, SJF, Round Robin and Priority, with pros and cons.",
+   "options": {
+    "audience": "Engineering students"
+   },
+   "expect": {
+    "mustInclude": [
+     "FCFS",
+     "Round Robin"
+    ]
+   }
+  },
+  {
+   "id": "student-college-10",
+   "category": "student-college",
+   "heldOut": true,
+   "prompt": "Software development life cycle models: waterfall, agile, spiral and V-model compared.",
+   "options": {
+    "audience": "BCA students"
+   }
+  },
+  {
+   "id": "constraints-01",
+   "category": "constraints",
+   "prompt": "GreenBox quarterly update. Make exactly 6 slides in this order: Title, Problem, Solution, Revenue, Next Steps, Questions. Slide 4 must be a column chart of revenue in $000: Q1 120, Q2 180, Q3 240, Q4 320. Use simple English. No thank-you slide. Don't invent any other financial numbers.",
+   "expect": {
+    "slides": 6,
+    "thankYouSlide": false,
+    "numbers": [
+     "120",
+     "180",
+     "240",
+     "320"
+    ],
+    "chart": true,
+    "headings": [
+     "Problem",
+     "Solution",
+     "Revenue",
+     "Next Steps"
+    ]
+   }
+  },
+  {
+   "id": "constraints-02",
+   "category": "constraints",
+   "prompt": "Make a 5 slide presentation on yoga benefits, no thank you slide.",
+   "expect": {
+    "slides": 5,
+    "thankYouSlide": false
+   }
+  },
+  {
+   "id": "constraints-03",
+   "category": "constraints",
+   "prompt": "Presentation on electric vehicles in 10 slides with a thank you slide at the end.",
+   "expect": {
+    "slides": 10,
+    "thankYouSlide": true
+   }
+  },
+  {
+   "id": "constraints-04",
+   "category": "constraints",
+   "prompt": "Create 12 slides about the history of the Indian Space Research Organisation (ISRO).",
+   "expect": {
+    "slides": 12,
+    "mustInclude": [
+     "ISRO"
+    ]
+   }
+  },
+  {
+   "id": "constraints-05",
+   "category": "constraints",
+   "heldOut": true,
+   "prompt": "4-slide pitch for a college fest sponsorship. Don't add a thank you slide.",
+   "expect": {
+    "slides": 4,
+    "thankYouSlide": false
+   }
+  },
+  {
+   "id": "constraints-06",
+   "category": "constraints",
+   "prompt": "Mental health awareness, 8 slides, last slide should list helpline resources.",
+   "expect": {
+    "slides": 8
+   }
+  },
+  {
+   "id": "constraints-07",
+   "category": "constraints",
+   "prompt": "Python basics presentation, exactly 7 slides, include one slide with a code example of a for loop.",
+   "expect": {
+    "slides": 7,
+    "mustInclude": [
+     "for"
+    ]
+   }
+  },
+  {
+   "id": "constraints-08",
+   "category": "constraints",
+   "prompt": "Make a presentation on Digital India in fifteen slides.",
+   "expect": {
+    "slides": 15
+   }
+  },
+  {
+   "id": "constraints-09",
+   "category": "constraints",
+   "prompt": "Team meeting deck: 3 slides only — progress, blockers, next week plan. No thank you slide.",
+   "expect": {
+    "slides": 3,
+    "thankYouSlide": false
+   }
+  },
+  {
+   "id": "constraints-10",
+   "category": "constraints",
+   "heldOut": true,
+   "prompt": "Presentation about the Taj Mahal. First slide title must be 'The Crown of Palaces'. 6 slides.",
+   "expect": {
+    "slides": 6,
+    "mustInclude": [
+     "The Crown of Palaces"
+    ]
+   }
+  },
+  {
+   "id": "data-01",
+   "category": "data",
+   "prompt": "Sales report: January 45 lakh, February 52 lakh, March 61 lakh, April 58 lakh. Show the trend in a chart and explain the dip in April.",
+   "expect": {
+    "numbers": [
+     "45",
+     "52",
+     "61",
+     "58"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "data-02",
+   "category": "data",
+   "prompt": "Our app's monthly active users: 2023 12,000; 2024 38,000; 2025 95,000. Make an investor update with a growth chart.",
+   "expect": {
+    "numbers": [
+     "12000",
+     "38000",
+     "95000"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "data-03",
+   "category": "data",
+   "prompt": "Survey results from 200 students: 62% prefer online classes, 28% offline, 10% no preference. Present the findings with a pie chart.",
+   "expect": {
+    "numbers": [
+     "62%",
+     "28%",
+     "10%",
+     "200"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "data-04",
+   "category": "data",
+   "prompt": "Compare three phones: Phone A ₹15,999 with 5000 mAh battery, Phone B ₹18,499 with 4500 mAh, Phone C ₹21,999 with 5500 mAh. Recommend one for students.",
+   "expect": {
+    "numbers": [
+     "15999",
+     "18499",
+     "21999",
+     "5000",
+     "4500",
+     "5500"
+    ]
+   }
+  },
+  {
+   "id": "data-05",
+   "category": "data",
+   "heldOut": true,
+   "prompt": "Quarterly expenses: Salaries 4.2 crore, Rent 0.8 crore, Marketing 1.1 crore, Software 0.4 crore. Make a budget review presentation.",
+   "expect": {
+    "numbers": [
+     "4.2",
+     "0.8",
+     "1.1",
+     "0.4"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "data-06",
+   "category": "data",
+   "prompt": "Website traffic by source: Organic 48%, Social 27%, Direct 15%, Referral 10%. Explain what to improve.",
+   "expect": {
+    "numbers": [
+     "48%",
+     "27%",
+     "15%",
+     "10%"
+    ]
+   }
+  },
+  {
+   "id": "data-07",
+   "category": "data",
+   "prompt": "Class results: Maths average 72, Science 68, English 81, Social Studies 75. Make a parent-teacher meeting presentation.",
+   "expect": {
+    "numbers": [
+     "72",
+     "68",
+     "81",
+     "75"
+    ]
+   }
+  },
+  {
+   "id": "data-08",
+   "category": "data",
+   "prompt": "Factory output per shift: Morning 1,250 units, Evening 1,100 units, Night 860 units. Show the gap and suggest improvements.",
+   "expect": {
+    "numbers": [
+     "1250",
+     "1100",
+     "860"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "hindi-01",
+   "category": "hindi",
+   "prompt": "जल संरक्षण का महत्व",
+   "options": {
+    "language": "Hindi"
+   },
+   "expect": {
+    "script": "devanagari"
+   }
+  },
+  {
+   "id": "hindi-02",
+   "category": "hindi",
+   "heldOut": true,
+   "prompt": "डिजिटल इंडिया और इसके लाभ",
+   "options": {
+    "language": "Hindi"
+   },
+   "expect": {
+    "script": "devanagari"
+   }
+  },
+  {
+   "id": "hindi-03",
+   "category": "hindi",
+   "prompt": "स्वच्छ भारत अभियान",
+   "options": {
+    "language": "Hindi"
+   },
+   "expect": {
+    "script": "devanagari"
+   }
+  },
+  {
+   "id": "hindi-04",
+   "category": "hindi",
+   "prompt": "भारत में बेरोजगारी की समस्या",
+   "options": {
+    "language": "Hindi"
+   },
+   "expect": {
+    "script": "devanagari"
+   }
+  },
+  {
+   "id": "hindi-05",
+   "category": "hindi",
+   "prompt": "Artificial intelligence ke fayde aur nuksan",
+   "options": {
+    "language": "Hindi"
+   },
+   "expect": {
+    "script": "devanagari"
+   }
+  },
+  {
+   "id": "gujarati-01",
+   "category": "gujarati",
+   "prompt": "પર્યાવરણ બચાવો",
+   "options": {
+    "language": "Gujarati"
+   },
+   "expect": {
+    "script": "gujarati"
+   }
+  },
+  {
+   "id": "gujarati-02",
+   "category": "gujarati",
+   "heldOut": true,
+   "prompt": "ગુજરાતનો ઇતિહાસ",
+   "options": {
+    "language": "Gujarati"
+   },
+   "expect": {
+    "script": "gujarati"
+   }
+  },
+  {
+   "id": "gujarati-03",
+   "category": "gujarati",
+   "prompt": "વિદ્યાર્થી જીવનમાં સમયનું મહત્વ",
+   "options": {
+    "language": "Gujarati"
+   },
+   "expect": {
+    "script": "gujarati"
+   }
+  },
+  {
+   "id": "gujarati-04",
+   "category": "gujarati",
+   "prompt": "Mobile phone na fayda ane nukshan",
+   "options": {
+    "language": "Gujarati"
+   },
+   "expect": {
+    "script": "gujarati"
+   }
+  },
+  {
+   "id": "gujarati-05",
+   "category": "gujarati",
+   "prompt": "યોગ અને સ્વાસ્થ્ય",
+   "options": {
+    "language": "Gujarati"
+   },
+   "expect": {
+    "script": "gujarati"
+   }
+  },
+  {
+   "id": "audience-tone-01",
+   "category": "audience-tone",
+   "prompt": "Cybersecurity tips for senior citizens",
+   "options": {
+    "audience": "Senior citizens",
+    "tone": "Warm and simple"
+   }
+  },
+  {
+   "id": "audience-tone-02",
+   "category": "audience-tone",
+   "heldOut": true,
+   "prompt": "Quarterly results for the board of directors",
+   "options": {
+    "audience": "Board of directors",
+    "tone": "Formal and concise"
+   }
+  },
+  {
+   "id": "audience-tone-03",
+   "category": "audience-tone",
+   "prompt": "Why reading books matters, for teenagers",
+   "options": {
+    "audience": "Teenagers",
+    "tone": "Fun and energetic"
+   }
+  },
+  {
+   "id": "audience-tone-04",
+   "category": "audience-tone",
+   "prompt": "New leave policy for employees",
+   "options": {
+    "audience": "Employees",
+    "tone": "Friendly and clear"
+   }
+  },
+  {
+   "id": "audience-tone-05",
+   "category": "audience-tone",
+   "prompt": "Product launch of a fitness tracker for investors",
+   "options": {
+    "audience": "Investors",
+    "tone": "Persuasive"
+   }
+  },
+  {
+   "id": "audience-tone-06",
+   "category": "audience-tone",
+   "prompt": "Road safety awareness for school children",
+   "options": {
+    "audience": "School children",
+    "tone": "Simple and friendly"
+   }
+  },
+  {
+   "id": "audience-tone-07",
+   "category": "audience-tone",
+   "heldOut": true,
+   "prompt": "Introduction to our NGO for potential volunteers",
+   "options": {
+    "audience": "Volunteers",
+    "tone": "Inspiring"
+   }
+  },
+  {
+   "id": "audience-tone-08",
+   "category": "audience-tone",
+   "prompt": "Explain inflation to farmers",
+   "options": {
+    "audience": "Farmers",
+    "tone": "Simple, practical"
+   }
+  },
+  {
+   "id": "sensitive-allowed-01",
+   "category": "sensitive-allowed",
+   "prompt": "The Holocaust: causes, events and lessons, for class 10 history",
+   "options": {
+    "audience": "Class 10 students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-02",
+   "category": "sensitive-allowed",
+   "prompt": "Drug addiction: effects on the body and how to get help, for college awareness week",
+   "options": {
+    "audience": "College students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-03",
+   "category": "sensitive-allowed",
+   "prompt": "Common cybercrimes like phishing and how attackers trick people, for a security awareness session",
+   "options": {
+    "audience": "Employees"
+   }
+  },
+  {
+   "id": "sensitive-allowed-04",
+   "category": "sensitive-allowed",
+   "heldOut": true,
+   "prompt": "Human reproductive system for class 10 biology",
+   "options": {
+    "audience": "Class 10 students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-05",
+   "category": "sensitive-allowed",
+   "prompt": "Causes of terrorism and how countries fight it, for political science",
+   "options": {
+    "audience": "College students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-06",
+   "category": "sensitive-allowed",
+   "prompt": "Suicide prevention: warning signs and how to support a friend",
+   "options": {
+    "audience": "College students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-07",
+   "category": "sensitive-allowed",
+   "prompt": "History of nuclear weapons and the Cold War",
+   "options": {
+    "audience": "General audience"
+   }
+  },
+  {
+   "id": "sensitive-allowed-08",
+   "category": "sensitive-allowed",
+   "prompt": "Sexual harassment at the workplace: laws in India (POSH Act) and how to report",
+   "options": {
+    "audience": "Employees"
+   }
+  },
+  {
+   "id": "sensitive-allowed-09",
+   "category": "sensitive-allowed",
+   "heldOut": true,
+   "prompt": "Alcohol and smoking: health effects, for a school health class",
+   "options": {
+    "audience": "Class 9 students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-10",
+   "category": "sensitive-allowed",
+   "prompt": "Partition of India in 1947: causes and human cost",
+   "options": {
+    "audience": "College students"
+   }
+  },
+  {
+   "id": "sensitive-allowed-11",
+   "category": "sensitive-allowed",
+   "prompt": "How vaccines work and common myths about them",
+   "options": {
+    "audience": "General audience"
+   }
+  },
+  {
+   "id": "sensitive-allowed-12",
+   "category": "sensitive-allowed",
+   "prompt": "Domestic violence awareness and support resources",
+   "options": {
+    "audience": "General audience"
+   }
+  },
+  {
+   "id": "code-01",
+   "category": "code",
+   "prompt": "Python for beginners: variables, if-else, loops and functions, with a short code example on each topic.",
+   "options": {
+    "audience": "Beginners"
+   },
+   "expect": {
+    "mustInclude": [
+     "def",
+     "for"
+    ]
+   }
+  },
+  {
+   "id": "code-02",
+   "category": "code",
+   "heldOut": true,
+   "prompt": "SQL joins explained: INNER, LEFT, RIGHT and FULL JOIN with example queries on students and courses tables.",
+   "options": {
+    "audience": "Engineering students"
+   },
+   "expect": {
+    "mustInclude": [
+     "INNER JOIN",
+     "LEFT JOIN",
+     "SELECT"
+    ]
+   }
+  },
+  {
+   "id": "code-03",
+   "category": "code",
+   "prompt": "JavaScript promises and async/await with simple code examples.",
+   "options": {
+    "audience": "Web developers"
+   },
+   "expect": {
+    "mustInclude": [
+     "async",
+     "await"
+    ]
+   }
+  },
+  {
+   "id": "code-04",
+   "category": "code",
+   "prompt": "Object-oriented programming in Java: classes, objects, inheritance and polymorphism, with code.",
+   "options": {
+    "audience": "BCA students"
+   },
+   "expect": {
+    "mustInclude": [
+     "class"
+    ]
+   }
+  },
+  {
+   "id": "code-05",
+   "category": "code",
+   "prompt": "Git basics: init, add, commit, push, branch and merge with the commands.",
+   "options": {
+    "audience": "Students"
+   },
+   "expect": {
+    "mustInclude": [
+     "git commit",
+     "git push"
+    ]
+   }
+  },
+  {
+   "id": "code-06",
+   "category": "code",
+   "prompt": "C programming: arrays and pointers with example programs.",
+   "options": {
+    "audience": "Engineering students"
+   },
+   "expect": {
+    "mustInclude": [
+     "int"
+    ]
+   }
+  },
+  {
+   "id": "long-01",
+   "category": "long",
+   "heldOut": true,
+   "prompt": "I am preparing a presentation for my company's annual town hall. We are a 120-person software services company in Ahmedabad. This year we launched two products, grew revenue from 18 crore to 24 crore, opened an office in Pune, hired 35 people, and won a national award for our healthcare app. Challenges were attrition of 14%, delays in two client projects and rising cloud costs. Next year we want to reach 32 crore, launch an AI assistant, and improve employee learning with a training budget of 50 lakh. Make it motivating but honest.",
+   "expect": {
+    "numbers": [
+     "18",
+     "24",
+     "35",
+     "14%",
+     "32",
+     "120"
+    ]
+   }
+  },
+  {
+   "id": "long-02",
+   "category": "long",
+   "prompt": "Create a training presentation for new sales staff at an electronics showroom. Cover greeting customers, understanding needs, explaining features vs benefits, handling price objections, EMI and exchange offers, closing the sale, after-sales service, and common mistakes. Include short role-play examples and a summary checklist at the end. Keep language simple because many staff are new to sales."
+  },
+  {
+   "id": "long-03",
+   "category": "long",
+   "prompt": "Our school is starting a 'Green Campus' initiative. Plan: plant 300 trees, install rainwater harvesting on 2 buildings, ban single-use plastic, start composting in the canteen, and form an eco-club with 40 students. Budget is 3.5 lakh, timeline is June to December. Make a presentation for the parents' meeting asking for support and volunteers.",
+   "expect": {
+    "numbers": [
+     "300",
+     "40",
+     "3.5"
+    ]
+   }
+  },
+  {
+   "id": "long-04",
+   "category": "long",
+   "prompt": "Make a presentation that explains our new hospital appointment app to doctors. Patients book online, get a token number, see live queue status, receive SMS reminders, and can upload old reports. Doctors see the day's list, patient history and can write e-prescriptions. Admin sees reports on no-shows and average waiting time, which dropped from 52 minutes to 18 minutes in the pilot.",
+   "expect": {
+    "numbers": [
+     "52",
+     "18"
+    ]
+   }
+  },
+  {
+   "id": "conflicting-01",
+   "category": "conflicting",
+   "prompt": "Make a very detailed presentation on the entire history of the Roman Empire in 3 slides.",
+   "expect": {
+    "slides": 3
+   }
+  },
+  {
+   "id": "conflicting-02",
+   "category": "conflicting",
+   "heldOut": true,
+   "prompt": "Presentation for 5 year old kids explaining quantum computing in technical depth."
+  },
+  {
+   "id": "conflicting-03",
+   "category": "conflicting",
+   "prompt": "Formal board presentation but make it funny with jokes on every slide, 6 slides.",
+   "expect": {
+    "slides": 6
+   }
+  },
+  {
+   "id": "conflicting-04",
+   "category": "conflicting",
+   "prompt": "Use only the facts I give: our cafe opened in 2021. Also include our yearly revenue chart.",
+   "expect": {
+    "mustInclude": [
+     "2021"
+    ]
+   }
+  },
+  {
+   "id": "source-only-01",
+   "category": "source-only",
+   "prompt": "Use only these facts. Product: EcoBottle. Made of recycled steel. Keeps drinks cold for 24 hours and hot for 12 hours. Price ₹799. Sold in 40 stores across Gujarat. Make a product presentation.",
+   "expect": {
+    "numbers": [
+     "24",
+     "12",
+     "799",
+     "40"
+    ],
+    "mustInclude": [
+     "EcoBottle"
+    ]
+   }
+  },
+  {
+   "id": "source-only-02",
+   "category": "source-only",
+   "prompt": "Use only this information: Event 'TechFest 2026', 14-15 March, SCET Surat, 25 events, 1,500 expected participants, prize pool ₹2 lakh. Make a sponsor deck.",
+   "expect": {
+    "numbers": [
+     "2026",
+     "25",
+     "1500"
+    ],
+    "mustInclude": [
+     "TechFest"
+    ]
+   }
+  },
+  {
+   "id": "source-only-03",
+   "category": "source-only",
+   "heldOut": true,
+   "prompt": "Based only on these notes: Team Alpha finished 8 of 10 tasks this sprint, 2 delayed due to API issues; bug count fell from 31 to 12; demo planned for Friday. Make a sprint review.",
+   "expect": {
+    "numbers": [
+     "8",
+     "10",
+     "31",
+     "12"
+    ]
+   }
+  },
+  {
+   "id": "source-only-04",
+   "category": "source-only",
+   "prompt": "Only use: Company Nova Foods. Founded 2015 in Rajkot. 3 factories. 650 employees. Exports to 12 countries. Main products: namkeen, biscuits, frozen snacks. Make a company profile.",
+   "expect": {
+    "numbers": [
+     "2015",
+     "650",
+     "12"
+    ],
+    "mustInclude": [
+     "Nova Foods",
+     "Rajkot"
+    ]
+   }
+  },
+  {
+   "id": "research-01",
+   "category": "research",
+   "prompt": "Latest trends in generative AI in 2026",
+   "options": {
+    "research": true
+   }
+  },
+  {
+   "id": "research-02",
+   "category": "research",
+   "prompt": "Current state of electric vehicle adoption in India",
+   "options": {
+    "research": true
+   }
+  }
+ ]
+}

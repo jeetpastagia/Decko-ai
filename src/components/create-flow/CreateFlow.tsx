@@ -3,16 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Globe2, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Globe2, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
-import { saveGenerationContext, saveLocalDeck } from "@/features/presentations/local-store";
+import { saveGenerationContext, saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
 import { cloud } from "@/features/presentations/cloud-client";
 import { useAuth } from "@/features/auth/useAuth";
 import { useAiUsage } from "@/components/account/UsageMeter";
 import { defaultThemeId, themes } from "@/slide-engine/themes";
 import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
+import { describePromptRules, readPromptRules } from "@/features/generation/prompt-rules";
 import { ResearchSources } from "./ResearchSources";
 import { AppShell } from "@/components/shell/AppShell";
 import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
@@ -98,6 +99,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   const [busy, setBusy] = useState<Busy>(null);
   // Guest sign-ins turned off in Supabase: fall back to "sign in to create".
   const [guestOff, setGuestOff] = useState(false);
+  const localDeck = useLocalDeck();
   const [error, setError] = useState<GenerationClientError | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const elapsed = useElapsed(busy !== null);
@@ -182,6 +184,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   const retry = () => (step === "details" ? makeOutline() : makeSlides());
   const decksLeft = usage.status === "ready" ? Math.max(0, usage.usage.deck.limit - usage.usage.deck.used) : null;
 
+  const promptRuleNote = describePromptRules(readPromptRules(form.topic));
+
   // The topic box stays our big prompt box (owner's choice), in both steps.
   const promptBox = (compact: boolean) => (
     <>
@@ -190,6 +194,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         <textarea className={`${field} ${compact ? "min-h-[96px]" : "min-h-[130px] text-[14px]"} resize-y`} value={form.topic} maxLength={1000} autoFocus={!compact} onChange={(e) => set("topic", e.target.value)} onPaste={tray.dropProps.onPaste}
           placeholder={tray.items.length ? "What should the presentation do with these files? e.g. Summarise this report for my team in 8 slides" : "e.g. How AI is changing education — benefits, risks and what teachers can do"} />
       </label>
+      {promptRuleNote && <p className="mt-1.5 text-[11px] font-semibold text-[var(--ed-accent)]" role="status">{promptRuleNote} This overrides the length settings.</p>}
       <div {...tray.dropProps} className="mt-2 rounded-lg">
         <div className="flex flex-wrap items-center gap-2">
           <AttachButton tray={tray} label={compact ? "Add source document" : "Attach files or photos"} />
@@ -261,6 +266,14 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         </p>
       ) : null}
 
+      {/* D08: say it before any work is done, not after the new deck has replaced the old one. */}
+      {auth.status === "disabled" && localDeck && (
+        <p role="note" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[var(--ed-warn-line)] bg-[var(--ed-warn-bg)] px-4 py-3 text-[12px] text-[var(--ed-warn-ink)]">
+          <AlertTriangle size={14} aria-hidden />
+          <span>This browser keeps one deck. A new deck replaces <b>{localDeck.title}</b>, so export it first if you need it.</span>
+          <Link href="/editor" className="link-grow font-semibold text-inherit">Open it to export</Link>
+        </p>
+      )}
       {auth.status === "signed-out" && guestOff && (
         <section className="panel p-6 text-center">
           <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]"><LogIn size={20} /></div>

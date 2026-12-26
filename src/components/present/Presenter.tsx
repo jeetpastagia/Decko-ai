@@ -8,6 +8,9 @@ import { keyToAction, startIndexFromSearch } from "@/features/present/state";
 import { browserMotionTier, stepsPerSlide, worldActive } from "@/features/motion/engine";
 import { MotionStage } from "./MotionStage";
 import { usePresentation } from "./usePresentation";
+import { deckSource, openSpeakerView } from "./speaker-link";
+
+export { deckSource, openSpeakerView };
 import type { WorldStageProps } from "./WorldStage";
 
 /** Flat stage used while the 3D code downloads, or if it can't load. */
@@ -20,17 +23,12 @@ const WorldStage = lazy(() => import("./WorldStage").catch(() => ({ default: Fla
 const IDLE_MS = 2500;
 const controlBtn = "grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent text-white/85 transition-colors hover:bg-white/15 hover:text-white";
 
-/** Opens the speaker's window (notes, next slide, timer). */
-export function openSpeakerView(cloudId?: string) {
-  const url = cloudId ? `/present/notes?id=${encodeURIComponent(cloudId)}` : "/present/notes";
-  window.open(url, "decko-speaker-view", "popup,width=1200,height=760");
-}
 
 /**
  * Audience view: one slide, scaled to fill the screen. Keyboard, click and
  * on-screen controls; F for full screen, S for speaker view, Esc to exit.
  */
-export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck: PresentationDocument; cloudId?: string; /** Where Esc goes (samples go back to Home). */ exitTo?: string; /** Off for shared links: viewers have no notes. */ speakerView?: boolean }) {
+export function Presenter({ deck, cloudId, source = deckSource({ cloudId }), exitTo, speakerView = true }: { deck: PresentationDocument; cloudId?: string; /** deckSource() of this deck, for the speaker window. */ source?: string; /** Where Esc goes (samples go back to Home). */ exitTo?: string; /** Off for shared links: viewers have no notes. */ speakerView?: boolean }) {
   const exitHref = exitTo ?? (cloudId ? `/editor?id=${encodeURIComponent(cloudId)}` : "/editor");
   const total = deck.slides.length;
   const theme = deckTheme(deck);
@@ -42,7 +40,7 @@ export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck:
   const [initialIndex] = useState(() => startIndexFromSearch(window.location.search, total));
   const steps = useMemo(() => stepsPerSlide(deck), [deck]);
   const [tier] = useState(browserMotionTier);
-  const [state, dispatch] = usePresentation(steps, initialIndex);
+  const [state, dispatch] = usePresentation(steps, initialIndex, { syncKey: source || "local" });
   const [idle, setIdle] = useState(false);
   const [hint, setHint] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
@@ -74,7 +72,7 @@ export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck:
       const action = keyToAction(e.key);
       if (action) { e.preventDefault(); dispatch(action); return; }
       if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
-      else if (speakerView && (e.key === "s" || e.key === "S")) { e.preventDefault(); openSpeakerView(cloudId); }
+      else if (speakerView && (e.key === "s" || e.key === "S")) { e.preventDefault(); openSpeakerView(source); }
       else if (e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); exit(); }
     };
     window.addEventListener("keydown", onKey);
@@ -163,7 +161,7 @@ export function Presenter({ deck, cloudId, exitTo, speakerView = true }: { deck:
         </span>
         <button type="button" className={controlBtn} aria-label="Next slide" onClick={() => dispatch({ type: "next" })}><ChevronRight size={18} /></button>
         <span className="mx-1 h-5 w-px bg-white/15" />
-        {speakerView && <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(cloudId)}><NotebookText size={16} /></button>}
+        {speakerView && <button type="button" className={controlBtn} aria-label="Open speaker view (S)" title="Speaker view: notes, next slide, timer (S)" onClick={() => openSpeakerView(source)}><NotebookText size={16} /></button>}
         <button type="button" className={controlBtn} aria-label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen}>{fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
         <button type="button" className={controlBtn} aria-label="Exit presentation (Esc)" onClick={exit}><X size={16} /></button>
       </div>

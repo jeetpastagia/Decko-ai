@@ -1,8 +1,9 @@
 "use client";
 
+import { deckSource, openSpeakerView } from "@/components/present/speaker-link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, Download, ImageIcon, Loader2, Minus, Pencil, Play, Redo2, Share2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, Download, ImageIcon, Loader2, Minus, MonitorPlay, Pencil, Play, Redo2, Share2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation, type PhotoChoice } from "@/features/editing/operations";
 import { checkDeck, insideSlide, matchingFont, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
@@ -164,6 +165,14 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     window.location.assign(href);
   }
 
+  /** Presenter view: the speaker window (notes, next slide, timer) plus the audience view from this slide. */
+  async function presenterView() {
+    // Open the pop-up first, inside the click, so the browser doesn't block it.
+    openSpeakerView(deckSource({ cloudId: cloudId ?? undefined }));
+    await persistence.saveNow();
+    window.location.assign(new URL(`/present?slide=${index + 1}${idQuery}`, window.location.href).href);
+  }
+
   /** Motion preview: start one slide earlier so this slide's transition plays. */
   async function previewMotion() {
     await persistence.saveNow();
@@ -279,6 +288,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           </button>
           <a href={`/present?slide=${index + 1}${idQuery}`} onClick={present} title="Present from this slide (opens full screen view)"
             className="flex h-8 items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-white no-underline hover:bg-[var(--ed-accent-hover)]"><Play size={13} /> Present</a>
+          <button type="button" onClick={() => void presenterView()} aria-label="Presenter view" title="Presenter view: your notes, next slide and timer in a second window, the slides full screen here"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"><MonitorPlay size={13} /> <span className="hidden xl:inline">Presenter view</span></button>
           <button type="button" onClick={() => setShareTab("share")} title="Share a view-only link"
             className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"><Share2 size={13} /> <span className="max-sm:sr-only">Share</span></button>
           <button type="button" onClick={() => setShareTab("export")} aria-haspopup="dialog" title="Download as PowerPoint, PDF or pictures"
