@@ -8,7 +8,7 @@ import type { Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
 import { snapMove, snapResize, type Guide } from "@/features/editing/snapping";
-import { withGroup } from "@/features/editing/arrange";
+import { clickTarget, elementsInBox, withGroup } from "@/features/editing/arrange";
 
 type Props = {
   slide: Slide;
@@ -25,6 +25,11 @@ type Props = {
   onRefine?: (el: SlideElement) => void;
   onDuplicate?: (el: SlideElement) => void;
 };
+
+/** A selection box dragged on the background (slide %); a click without moving selects `clickId`. */
+type BoxDrag = { x0: number; y0: number; x1: number; y1: number; rect: DOMRect; moved: boolean; add: boolean; clickId?: string };
+
+const isBackground = (el: SlideElement) => el.width >= 99 && el.height >= 99;
 
 type Drag = { kind: "move" | "resize" | "rotate"; id: string; startX: number; startY: number; orig: SlideElement; rect: DOMRect; /** move: every selected element at drag start */ group: SlideElement[] };
 
@@ -48,6 +53,19 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
   const dragRef = useRef<Drag | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
+  const boxRef = useRef<BoxDrag | null>(null);
+  const [box, setBox] = useState<BoxDrag | null>(null);
+  // A box focused by a click must not re-select itself (the click may have picked the photo under a wash).
+  const pointerFocusRef = useRef(false);
+
+  function startBox(event: PointerEvent, clickId?: string) {
+    if (event.button !== 0 || !surfaceRef.current) return;
+    const rect = surfaceRef.current.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    boxRef.current = { x0: x, y0: y, x1: x, y1: y, rect, moved: false, add: event.shiftKey || event.ctrlKey || event.metaKey, clickId };
+  }
 
   // Leave text-editing mode when the slide or selection changes.
   const editing = editingId && editingId === selectedId ? (slide.elements.find((e) => e.id === editingId) as TextElement | undefined) : undefined;
@@ -55,6 +73,17 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
   function startDrag(event: PointerEvent, el: SlideElement, kind: Drag["kind"]) {
     if (event.button !== 0 || !surfaceRef.current) return;
     event.stopPropagation();
+    pointerFocusRef.current = true;
+    if (kind === "move") {
+      // A wash over a photo hands the click to the photo; a full-slide background
+      // selects on click and starts a selection box on drag.
+      el = clickTarget(slide.elements, el);
+      if (isBackground(el) && !editing) {
+        if (!event.shiftKey && !event.ctrlKey && !event.metaKey) onSelectIds([]);
+        startBox(event, el.id);
+        return;
+      }
+    }
     const ids = withGroup(slide.elements, el.id);
     if (kind === "move" && (event.shiftKey || event.ctrlKey || event.metaKey)) {
       // Add to / remove from the selection; no drag.
@@ -72,6 +101,14 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
   }
 
   function onPointerMove(event: PointerEvent) {
+    const b = boxRef.current;
+    if (b) {
+      b.x1 = Math.min(Math.max(((event.clientX - b.rect.left) / b.rect.width) * 100, 0), 100);
+      b.y1 = Math.min(Math.max(((event.clientY - b.rect.top) / b.rect.height) * 100, 0), 100);
+      if (Math.abs(b.x1 - b.x0) > 0.8 || Math.abs(b.y1 - b.y0) > 0.8) b.moved = true;
+      if (b.moved) setBox({ ...b });
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
     const dx = ((event.clientX - drag.startX) / drag.rect.width) * 100;
@@ -116,6 +153,19 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
   }
 
   const endDrag = () => {
+    pointerFocusRef.current = false;
+    const b = boxRef.current;
+    if (b) {
+      boxRef.current = null;
+      setBox(null);
+      if (b.moved) {
+        const caught = elementsInBox(slide.elements, { x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), width: Math.abs(b.x1 - b.x0), height: Math.abs(b.y1 - b.y0) });
+        onSelectIds(b.add ? [...new Set([...selectedIds, ...caught])] : caught);
+      } else if (b.clickId) {
+        const ids = withGroup(slide.elements, b.clickId);
+        onSelectIds(b.add ? [...new Set([...selectedIds, ...ids])] : ids);
+      }
+    }
     dragRef.current = null;
     setGuides([]);
   };
@@ -123,8 +173,10 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
   function onBoxKeyDown(event: KeyboardEvent, el: SlideElement) {
     if (editing) return;
     const step = event.shiftKey ? 2 : 0.5;
-    const many = selectedIds.length > 1 && selectedIds.includes(el.id);
+    // The keys act on the selection (which may be the photo under a clicked wash).
+    const many = selectedIds.length > 1 || (selectedIds.length === 1 && !selectedIds.includes(el.id));
     const targets = many ? slide.elements.filter((e) => selectedIds.includes(e.id)) : [el];
+    if (!targets.length) return;
     const nudge = (dx: number, dy: number) => {
       // Keep the selection's shape at the slide edges instead of squashing it.
       const minX = Math.min(...targets.map((e) => e.x)), maxX = Math.max(...targets.map((e) => e.x + e.width));
@@ -168,7 +220,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
     <div className="relative w-full" onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
       {/* Hide the rendered copy of the element being edited in place. */}
       {editing && SAFE_ID.test(editing.id) && <style>{`[data-canvas] [data-element-id="${editing.id}"]{visibility:hidden}`}</style>}
-      <div data-canvas ref={surfaceRef} className="relative overflow-hidden rounded-lg shadow-[0_8px_30px_#1b173c26] ring-1 ring-[var(--ed-line)]" onPointerDown={() => { onSelect(null); setEditingId(null); }}>
+      <div data-canvas ref={surfaceRef} className="relative overflow-hidden rounded-lg shadow-[0_8px_30px_#1b173c26] ring-1 ring-[var(--ed-line)]" onPointerDown={(e) => { onSelect(null); setEditingId(null); startBox(e); }}>
         <ModelMode mode="live"><SlideRenderer slide={slide} theme={theme} label={`Slide ${slideIndex + 1} of ${total} (editing)`} /></ModelMode>
         <div className="absolute inset-0" style={{ ...themeVariables(theme), containerType: "inline-size" }}>
           {slide.elements.map((el, i) => {
@@ -183,7 +235,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
                 aria-pressed={selected}
                 onPointerDown={(e) => startDrag(e, el, "move")}
                 onDoubleClick={() => el.type === "text" && setEditingId(el.id)}
-                onFocus={() => { if (!selectedIds.includes(el.id)) onSelectIds(withGroup(slide.elements, el.id)); }}
+                onFocus={() => { if (pointerFocusRef.current) { pointerFocusRef.current = false; return; } if (!selectedIds.includes(el.id)) onSelectIds(withGroup(slide.elements, el.id)); }}
                 onKeyDown={(e) => onBoxKeyDown(e, el)}
                 title={overflowing ? "Text doesn't fit this box" : undefined}
                 className={`absolute ${overflowing ? "outline-2 outline-offset-1 outline-dashed outline-[#e0455f]" : "outline-none"} ${selected ? "ring-2 ring-[var(--ed-accent)]" : "hover:ring-1 hover:ring-[var(--ed-accent)]/60 focus-visible:ring-2 focus-visible:ring-[var(--ed-accent)]"} ${el.locked ? "cursor-default" : "cursor-move"}`}
@@ -203,6 +255,11 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
               </div>
             );
           })}
+
+          {box && (
+            <div aria-hidden data-select-box className="pointer-events-none absolute rounded-sm border border-[var(--ed-accent)] bg-[var(--ed-accent)]/10"
+              style={{ left: `${Math.min(box.x0, box.x1)}%`, top: `${Math.min(box.y0, box.y1)}%`, width: `${Math.abs(box.x1 - box.x0)}%`, height: `${Math.abs(box.y1 - box.y0)}%`, zIndex: 2001 }} />
+          )}
 
           {guides.map((g) => (
             <div key={`${g.axis}${g.position}`} aria-hidden data-snap-guide={g.axis}

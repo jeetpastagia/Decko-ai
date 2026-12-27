@@ -410,6 +410,21 @@ function sizeToFit(content: string, width: number, height: number, base: number,
   return min;
 }
 
+/**
+ * Size for a big capitalised word or two in a narrow box (a section break's label):
+ * as large as 96, but small enough that the longest word never breaks mid-word
+ * ("ORIGI / NS") and every line fits the box's height.
+ */
+/** The smallest readable size (the health check flags anything below it). */
+const MIN_TEXT = 14;
+
+export function bigWordSize(content: string, width: number, height: number): number {
+  const glyph = 0.78; // wide capitals at weight 800
+  const longest = Math.max(1, ...content.split(/\s+/).map((w) => w.length));
+  const byWord = Math.floor((width * 10) / (longest * glyph));
+  return Math.max(MIN_TEXT, Math.min(byWord, sizeToFit(content, width, height, 96, MIN_TEXT, 1.1, glyph)));
+}
+
 /** Bullets in one column, or two side by side from 4 points (so text stays large). */
 function bulletColumns(id: () => string, bullets: string[], box: { x: number; y: number; width: number; height: number }, overrides: Partial<TextStyle> = {}): SlideElement[] {
   const style = { fontSize: 21, listStyle: "bullet" as const, lineHeight: 1.4, ...overrides };
@@ -462,8 +477,8 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     purpose: "Introduce a new part of the story.",
     build: (c, id) => [
       shape(id, "rectangle", { x: 0, y: 0, width: 38, height: 100 }, "surface"),
-      text(id, c.eyebrow ?? "", { x: 6, y: 34, width: 28, height: 30 }, "label", { ...heading, fontSize: 96, colorToken: "accent" }),
-      fitted(id, c.title, { x: 44, y: 30, width: 50, height: 26 }, "title", { ...heading, fontSize: 48, verticalAlign: "bottom" }, 32),
+      text(id, c.eyebrow ?? "", { x: 6, y: 34, width: 28, height: 30 }, "label", { ...heading, fontSize: bigWordSize(c.eyebrow ?? "", 28, 30), colorToken: "accent" }),
+      fitted(id, c.title, { x: 44, y: 20, width: 50, height: 36 }, "title", { ...heading, fontSize: 48, verticalAlign: "bottom" }, 32),
       ...(c.subtitle ? [fitted(id, c.subtitle, { x: 44, y: 59, width: 48, height: 24 }, "subtitle", { fontSize: 22, colorToken: "muted" }, 16)] : [])
     ]
   },
