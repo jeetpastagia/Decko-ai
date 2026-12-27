@@ -13,14 +13,16 @@ import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
 import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
-import { agendaFromTitles, coverFor, ensureVisual, visualFor } from "./visuals";
+import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
 import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, repairSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { inspectPlanned, moveExtraToNotes, REPAIRABLE, repairLayouts, wordBudget, type RepairSlide } from "./repair";
+import { fits, fitScore } from "@/features/quality/inspect";
 import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
 import { modelCatalog } from "@/features/models/catalog";
 import { AICritique, cleanCritique, Critique, type CritiqueRequest } from "@/features/critic/review";
@@ -31,14 +33,39 @@ import { researchTopic } from "./research";
 import { documentSources, type ResearchSource } from "@/features/research/sources";
 import { buildSourcesSlides } from "@/features/research/slide";
 import type { SourceReference } from "@/slide-engine/schema";
-import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-content";
+import { clip, fitContent, fitLayout, fitPosition, overLimitText, tidyEyebrow } from "./fit-content";
 
 /**
  * Finds stock photos for a few search words (best first). Injected so the
  * orchestrator stays provider-agnostic and testable; omitted = no photos, and
  * "photo" slides fall back to a text layout.
  */
-export type PhotoFinder = (query: string) => Promise<Photo[]>;
+export type PhotoFinder = (query: string, opts?: { orientation?: "landscape" | "portrait" | "squarish" }) => Promise<(Photo & { alt?: string })[]>;
+
+/** The photo shape a frame needs: wide frames get landscape photos, side frames portrait. */
+export function orientationFor(layoutId: LayoutId): "landscape" | "portrait" | "squarish" {
+  if (layoutId === "cover-photo" || layoutId === "photo-banner" || layoutId === "photo-background") return "landscape";
+  if (layoutId === "cover-split") return "squarish";
+  return "portrait";
+}
+
+const STOP = new Set(["the", "and", "for", "with", "from", "that", "this", "into", "your", "their", "about", "how", "what", "are", "was", "has", "its", "our", "you"]);
+const wordsOf = (text: string) => new Set((text.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !STOP.has(w)));
+
+/**
+ * Relevance of a photo to its slide (v4 Sprint 19C): how many of the photo's described
+ * words appear in the slide's words (its search words count double) and the deck's title.
+ * The search engine's order breaks ties, so a photo without a description still works.
+ */
+export function photoRelevance(alt: string | undefined, slide: SlideContent, deckTitle = ""): number {
+  if (!alt) return 0;
+  const a = wordsOf(alt);
+  const hit = (set: Set<string>) => [...set].filter((w) => a.has(w) || [...a].some((x) => x.length > 4 && w.length > 4 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))))).length;
+  const text = [slide.title, slide.subtitle, ...(slide.bullets ?? []), ...(slide.items ?? []).flatMap((it) => [it.label, it.text])].filter(Boolean).join(" ");
+  return hit(wordsOf(slide.imageQuery ?? "")) * 2 + hit(wordsOf(text)) + hit(wordsOf(deckTitle)) * 0.5;
+}
+
+const asPhoto = (p: Photo & { alt?: string }): Photo => ({ provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl, ...(p.color ? { color: p.color } : {}) });
 
 /** Text-only fallback for a photo slide when no photo was found: covers become the typographic cover. */
 const withoutPhoto = (content: SlideContent, layoutId?: LayoutId): { layoutId: LayoutId; content: SlideContent } =>
@@ -48,15 +75,17 @@ const withoutPhoto = (content: SlideContent, layoutId?: LayoutId): { layoutId: L
  * Picks a photo for every "photo" slide. Searches run in parallel; then each
  * slide takes its best result not already used on an earlier slide.
  */
-async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }[], findPhotos?: PhotoFinder): Promise<(Photo | undefined)[]> {
+async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }[], findPhotos?: PhotoFinder, deckTitle = ""): Promise<(Photo | undefined)[]> {
   const candidates = await Promise.all(
-    planned.map((p) => (isPhotoLayout(p.layoutId) && p.content.imageQuery && findPhotos ? findPhotos(p.content.imageQuery).catch(() => []) : Promise.resolve([])))
+    planned.map((p) => (isPhotoLayout(p.layoutId) && p.content.imageQuery && findPhotos ? findPhotos(p.content.imageQuery, { orientation: orientationFor(p.layoutId) }).catch(() => []) : Promise.resolve([])))
   );
   const used = new Set<string>();
-  return candidates.map((list) => {
-    const photo = list.find((c) => !used.has(c.id)) ?? list[0];
+  return candidates.map((list, i) => {
+    // The most relevant unused photo; the search order breaks ties.
+    const ranked = list.map((c, k) => ({ c, score: photoRelevance(c.alt, planned[i].content, deckTitle) - k * 0.01 })).sort((a, b) => b.score - a.score);
+    const photo = ranked.find(({ c }) => !used.has(c.id))?.c ?? list[0];
     if (photo) used.add(photo.id);
-    return photo;
+    return photo ? asPhoto(photo) : undefined;
   });
 }
 
@@ -130,6 +159,19 @@ async function researchFor(provider: DeckoAIProvider, request: GenerationRequest
 /** How sources are listed for the AI: number, kind and title only. */
 const sourceList = (sources: ResearchSource[]) => sources.map((s) => ({ n: s.n, kind: s.kind, title: s.title }));
 
+const AGENDA_TITLE = /\b(agenda|overview|contents|outline|roadmap|what we('ll| will) cover|today)\b/i;
+
+/**
+ * Decks of 10+ slides get an agenda as slide 2 when the model wrote none and there is
+ * room in the range. English only for now (the heading is not translated).
+ */
+export function withAgenda(slides: OutlineSlide[], max: number, language: string): OutlineSlide[] {
+  if (slides.length < 10 || slides.length >= max || !/^en/i.test(language)) return slides;
+  if (slides.slice(1, 3).some((s) => AGENDA_TITLE.test(s.title))) return slides;
+  const following = slides.slice(1).filter((s) => s.kind !== "thank-you").map((s) => s.title).slice(0, 6);
+  return [slides[0], { title: "Agenda", purpose: "What this talk covers, in order.", keyPoints: following }, ...slides.slice(1)];
+}
+
 export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = []): Promise<Outline> {
   // Rules written in the prompt ("8 slides", "no thank-you slide") beat the picker settings.
   const rules = readPromptRules(request.topic);
@@ -177,7 +219,9 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
     ...(thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
   }));
   // Headings the user fixed win over the model's titles (v4 Sprint 19A).
-  const slides = rules.headings ? lockHeadings(written, rules.headings) : written;
+  const locked = rules.headings ? lockHeadings(written, rules.headings) : written;
+  // A long talk opens with an agenda (v4 Sprint 19C): added by code when the model left it out.
+  const slides = rules.slides || rules.headings || template ? locked : withAgenda(locked, range.max, request.language);
   const plan = cleanPlan(raw.plan);
   // The brief only matters when files were attached; otherwise it would just repeat the outline.
   const brief = attachments.length ? clip(raw.brief, 3000) : undefined;
@@ -251,7 +295,9 @@ export async function generateDeck(
   );
 
   // Text the user wrote or approved: the only place a big-number stat may come from.
-  const sourceText = [request.topic, outline.title, outline.brief ?? "", outline.research?.brief ?? "", ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])].join("\n");
+  const sourceText = [request.topic, outline.title, outline.brief ?? "", outline.research?.brief ?? "", ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints]),
+    // Research sources may be named in a chart's note.
+    ...(outline.sources ?? []).flatMap((s) => [s.title, s.publisher ?? ""])].join("\n");
 
   // Slides map to positions by order. A missing slide falls back to the approved outline.
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>
@@ -262,7 +308,10 @@ export async function generateDeck(
       const raw = mapStrings(given, fixDoubledWords);
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       const fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
-      return { ...fitted, speakerNotes: clip(raw.speakerNotes, 2000) ?? "", cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
+      // Text the content limits shorten is kept, in full, in the notes (never lost silently).
+      const longer = overLimitText(raw.content);
+      const notes = [clip(raw.speakerNotes, 2000) ?? "", ...longer.map((t) => `Full point: ${t}`)].filter(Boolean).join("\n");
+      return { ...fitted, speakerNotes: notes.slice(0, 4000), cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
   // Charts the user gave numbers for are drawn with exactly those numbers.
@@ -271,9 +320,11 @@ export async function generateDeck(
   // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18)
   // and picks visuals from the content's shape, a cover and an agenda (Sprint 19B).
   const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
-  const photos = await pickPhotos(withPhotos, findPhotos);
+  const photos = await pickPhotos(withPhotos, findPhotos, outline.title);
+  // Render → Inspect → Repair → Validate before the deck is delivered (Sprint 19C).
+  const checked = await repairDeck(provider, withPhotos.map((p, i) => (isPhotoLayout(p.layoutId) && !photos[i] ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p)), photos, timeoutMs);
   const accessedAt = new Date().toISOString();
-  const slides = withPhotos.map((p, i) => {
+  const slides = checked.map((p, i) => {
     const photo = photos[i];
     const { layoutId, content } = isPhotoLayout(p.layoutId) && !photo ? withoutPhoto(p.content, p.layoutId) : p;
     return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
@@ -308,6 +359,85 @@ export async function generateDeck(
   return valid.data;
 }
 
+/** Code-only repair for one slide (regenerate, Copilot): a roomier layout, then extra points into the notes. */
+function fitSlide(p: RepairSlide, photo?: Photo): RepairSlide {
+  const [switched] = repairLayouts([p], [photo]).slides;
+  return fits(inspectPlanned(switched, photo)) ? switched : moveExtraToNotes(switched, photo).slide;
+}
+
+/** The AI repair's answer: shorter text for the slides that did not fit. */
+const AIRepair = z.object({
+  slides: z.array(z.object({ slide: z.number().int(), content: AISlide.shape.content.partial(), notesAddition: z.string().optional() })).max(12)
+});
+
+/** Puts an AI repair's shorter text into a slide; charts, numbers, photos and values stay. */
+function mergeRepair<T extends RepairSlide>(p: T, fix: z.infer<typeof AIRepair>["slides"][number]): T {
+  const changed: Partial<SlideContent> = {};
+  for (const key of REPAIRABLE) {
+    const v = fix.content[key];
+    if (v === undefined || (Array.isArray(v) && !v.length) || (typeof v === "string" && !v.trim())) continue;
+    if (key === "items") {
+      const old = p.content.items ?? [];
+      changed.items = (v as SlideContent["items"])!.map((it, k) => ({ ...old[k], ...it }));
+    } else (changed as Record<string, unknown>)[key] = v;
+  }
+  const content = fitContent(mapStrings({ ...p.content, ...changed }, fixDoubledWords) as SlideContent);
+  const extra = clip(fix.notesAddition, 1500);
+  return { ...p, content, speakerNotes: extra ? `${p.speakerNotes.trim()}\n${extra}`.trim() : p.speakerNotes };
+}
+
+/**
+ * Repair (ADR-045): roomier layouts in code; then one bounded AI call shortens the
+ * slides that still do not fit (at most 8, one request per deck); then whatever still
+ * does not fit moves into the speaker notes. Validate = the same inspection again.
+ * Logs counts only, never content.
+ */
+export async function repairDeck<T extends RepairSlide>(provider: DeckoAIProvider, planned: T[], photos: (Photo | undefined)[], timeoutMs: number): Promise<T[]> {
+  const layout = repairLayouts(planned, photos);
+  let slides = planned.map((p, i) => ({ ...p, layoutId: layout.slides[i].layoutId }));
+  let shortened = 0;
+  if (layout.failing.length) {
+    const batch = layout.failing.slice(0, 8);
+    try {
+      const answer = await callValidated(provider, {
+        task: "slide_repair",
+        system: repairSystemPrompt,
+        user: {
+          slides: batch.map((i) => {
+            const c = slides[i].content;
+            const points = (c.items?.length ?? 0) || (c.bullets?.length ?? 0) || 4;
+            return { slide: i + 1, layoutId: slides[i].layoutId, budget: wordBudget(slides[i].layoutId, points), content: Object.fromEntries(REPAIRABLE.filter((k) => c[k] !== undefined).map((k) => [k, c[k]])) };
+          })
+        },
+        timeoutMs: Math.min(timeoutMs, 45_000)
+      }, AIRepair);
+      for (const fix of answer.slides) {
+        const i = fix.slide - 1;
+        if (!batch.includes(i)) continue;
+        const merged = mergeRepair(slides[i], fix);
+        if (fitScore(inspectPlanned(merged, photos[i])) < fitScore(inspectPlanned(slides[i], photos[i]))) {
+          slides[i] = merged;
+          shortened++;
+        }
+      }
+    } catch (error) {
+      // The repair is a bonus: a failed call leaves the code repairs in place.
+      console.warn(`[ai] task=slide_repair failed code=${error instanceof AIError ? error.code : "unknown"}`);
+    }
+  }
+  let moved = 0;
+  let remaining = 0;
+  slides = slides.map((p, i) => {
+    if (fits(inspectPlanned(p, photos[i]))) return p;
+    const r = moveExtraToNotes(p, photos[i]);
+    moved += r.moved;
+    if (!fits(inspectPlanned(r.slide, photos[i]))) remaining++;
+    return { ...p, ...r.slide };
+  });
+  console.info(`[ai] task=quality slides=${planned.length} switched=${layout.switched.length} shortened=${shortened} movedToNotes=${moved} remaining=${remaining}`);
+  return slides;
+}
+
 /**
  * Code's design pass over a written deck (not for templates): visuals from the content's
  * shape, the structure rules, at least one visual in longer decks, an agenda that lists
@@ -317,7 +447,7 @@ export function designDeck<T extends { layoutId: LayoutId; content: SlideContent
   const titles = outline.slides.map((s) => s.title);
   const lastIsThanks = outline.slides.at(-1)?.kind === "thank-you";
   const shaped = planned.map((p, i) => (i === 0 || i === planned.length - 1 ? p : visualFor(p)));
-  const out = ensureVisual(planStructure(agendaFromTitles(shaped, titles, lastIsThanks)));
+  const out = ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks))));
   const cover = out[0];
   if (photos && cover?.layoutId === "title" && cover.content.imageQuery) {
     out[0] = { ...cover, layoutId: coverFor(outline.plan?.deckType) };
@@ -374,7 +504,8 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
       if (!photo) fitted = withoutPhoto(fitted.content, fitted.layoutId);
     }
   }
-  const slide = buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] }, photo ? { photo } : undefined);
+  const checked = fitSlide({ ...fitted, speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "" }, photo);
+  const slide = buildSlide(checked.layoutId, tidyEyebrow(checked.layoutId, checked.content), () => newId("el"), { speakerNotes: checked.speakerNotes, sources: [] }, photo ? { photo } : undefined);
   slide.id = newId("sl");
   return slide;
 }
@@ -400,7 +531,7 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
   const total = input.slides.length;
   // Text already in the deck (and the instruction): the only place chart and stat numbers may come from.
   const sourceText = [input.context.topic, input.deckTitle, input.instruction,
-    ...input.slides.flatMap((s) => [...s.texts.map((t) => t.text), ...(s.data?.chart?.series.flatMap((x) => x.values.map(String)) ?? []), ...(s.data?.table?.flat() ?? [])])]
+    ...input.slides.flatMap((s) => [...s.texts.map((t) => t.text), s.notes ?? "", ...(s.data?.chart?.series.flatMap((x) => x.values.map(String)) ?? []), ...(s.data?.table?.flat() ?? [])])]
     .join("\n");
 
   const build = async (change: CleanChange): Promise<Slide | undefined> => {
@@ -433,8 +564,8 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
         if (!photo) fitted = withoutPhoto(fitted.content, fitted.layoutId);
       }
     }
-    const notes = clip(change.newSlide.speakerNotes, 2000) ?? described?.notes ?? "";
-    return buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: notes, sources: [] }, photo ? { photo } : undefined);
+    const checked = fitSlide({ ...fitted, speakerNotes: clip(change.newSlide.speakerNotes, 2000) ?? described?.notes ?? "" }, photo);
+    return buildSlide(checked.layoutId, tidyEyebrow(checked.layoutId, checked.content), () => newId("el"), { speakerNotes: checked.speakerNotes, sources: [] }, photo ? { photo } : undefined);
   };
 
   const changes = await Promise.all(plan.changes.map(async (change) => {

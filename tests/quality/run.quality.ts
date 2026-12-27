@@ -22,6 +22,8 @@ import { AIError } from "@/lib/ai/types";
 import { PROMPT_VERSION } from "@/lib/ai/prompts";
 import { reportMarkdown, scoreCase, summarize, type BenchCase, type BenchOutcome, type CaseScore } from "@/lib/bench/score";
 
+// Under the test runner Next skips .env.local on purpose; the benchmark needs it (real keys).
+try { process.loadEnvFile(join(process.cwd(), ".env.local")); } catch { /* no .env.local: mock or env vars */ }
 nextEnv.loadEnvConfig(process.cwd());
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -76,7 +78,7 @@ it("quality benchmark", async () => {
     const outcome = await runCase(test, env.AI_TIMEOUT_MS);
     const score = scoreCase(test, outcome);
     scores.push(score);
-    if (outcome.status === "ok") decks[test.id] = { outline: outcome.outline, layouts: outcome.deck.slides.map((s) => s.layoutId) };
+    if (outcome.status === "ok") decks[test.id] = { outline: outcome.outline, layouts: outcome.deck.slides.map((s) => s.layoutId), deck: outcome.deck };
     const failed = score.checks.filter((c) => !c.pass).map((c) => c.name);
     console.log(`[bench] ${i + 1}/${cases.length} ${test.id} ${score.status} ${(score.ms / 1000).toFixed(1)}s${failed.length ? ` ✗ ${failed.join(", ")}` : " ✓"}`);
     if (gap && i < cases.length - 1) await sleep(gap);

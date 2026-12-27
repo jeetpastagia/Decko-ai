@@ -116,10 +116,11 @@ export function trackDownload(photoId: string): void {
  * Photo finder for the AI pipeline: best few results for each slide's words.
  * Never throws: no photos → the slide falls back to a text layout.
  */
-export async function findSlidePhotos(query: string): Promise<Photo[]> {
+export async function findSlidePhotos(query: string, opts: { orientation?: Orientation } = {}): Promise<(Photo & { alt?: string })[]> {
   try {
-    const { photos } = await searchPhotos(query, { perPage: 5, orientation: "portrait" });
-    return photos.map((p): Photo => ({ provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl, ...(p.color ? { color: p.color } : {}) }));
+    // Several results, so the pipeline can choose by relevance (v4 Sprint 19C); the frame's shape decides the orientation.
+    const { photos } = await searchPhotos(query, { perPage: 8, orientation: opts.orientation ?? "portrait" });
+    return photos.map((p) => ({ provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl, ...(p.color ? { color: p.color } : {}), ...(p.alt ? { alt: p.alt } : {}) }));
   } catch (error) {
     console.warn(`[photos] search failed reason=${error instanceof PhotosUnavailableError ? error.reason : "unknown"}`);
     return [];

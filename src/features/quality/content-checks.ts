@@ -5,7 +5,8 @@
  */
 
 /** "the the", "is is" — the same word twice in a row (any script). Numbers are left alone ("10 10"). */
-const DOUBLED = /(?<![\p{L}\p{N}])(\p{L}+)(\s+)\1(?![\p{L}\p{N}])/giu;
+// Same line only: a label and a title, or two list lines, that start with the same word are not a typo (v4 Sprint 19C).
+const DOUBLED = /(?<![\p{L}\p{N}])(\p{L}+)([^\S\n]+)\1(?![\p{L}\p{N}])/giu;
 
 /** Removes doubled words. "Had had" and "that that" can be correct English, so they stay. */
 export function fixDoubledWords(text: string): string {
@@ -72,4 +73,29 @@ export function mapStrings<T>(value: T, fix: (s: string) => string): T {
   if (Array.isArray(value)) return value.map((v) => mapStrings(v, fix)) as T;
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapStrings(v, fix)])) as T;
   return value;
+}
+
+/** The first plausible year (1000–2099) in a text, or undefined. */
+export function firstYear(text: string): number | undefined {
+  const m = text.match(/\b(1[0-9]{3}|20[0-9]{2})s?\b/);
+  return m ? Number(m[1]) : undefined;
+}
+
+/**
+ * A chronological deck (v4 Sprint 19C): at least 4 slides carry a year and most of them
+ * run forward. Returns slide index → the earlier slide it jumps back from, for slides whose
+ * year goes backwards. Decks that are not chronological return nothing.
+ */
+export function yearsOutOfOrder(slideTexts: string[]): Map<number, { from: number; year: number; before: number }> {
+  const dated = slideTexts.map((t, i) => ({ i, year: firstYear(t) })).filter((d): d is { i: number; year: number } => d.year !== undefined);
+  const out = new Map<number, { from: number; year: number; before: number }>();
+  if (dated.length < 4) return out;
+  const steps = dated.slice(1).map((d, k) => d.year - dated[k].year);
+  if (steps.filter((s) => s >= 0).length / steps.length < 0.7) return out;
+  let latest = dated[0];
+  for (const d of dated.slice(1)) {
+    if (d.year < latest.year - 1) out.set(d.i, { from: latest.i, year: d.year, before: latest.year });
+    else latest = d;
+  }
+  return out;
 }

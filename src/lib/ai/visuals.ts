@@ -10,6 +10,7 @@
  */
 import { bulletsToItems, isItemLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 import type { DeckPlan } from "@/features/generation/schemas";
+import { firstYear } from "@/features/quality/content-checks";
 
 type Planned = { layoutId: LayoutId; content: SlideContent };
 
@@ -43,24 +44,49 @@ function short(text: string, max: number): string {
 }
 
 const startOf = (it: SlideItem) => (it.label ?? it.text ?? "").trim();
+/** A year anywhere in the point ("launched in 1986"), not just at its start. */
+const yearIn = (it: SlideItem) => firstYear(`${it.label ?? ""} ${it.text ?? ""}`);
+const halfDated = (items: SlideItem[]) => items.filter((it) => yearIn(it) !== undefined).length >= Math.ceil(items.length / 2);
 const mostly = (items: SlideItem[], test: (it: SlideItem) => boolean) => items.filter(test).length >= Math.ceil(items.length * 0.75);
 
-function asDiagram(p: Planned, type: "timeline" | "process" | "comparison", items: SlideItem[]): Planned {
+/** Sentences a redraw leaves off the slide go into the speaker notes, so nothing is lost. */
+function keepInNotes<T extends Planned>(p: T, lines: string[]): T {
+  const kept = lines.map((l) => l.trim()).filter(Boolean);
+  if (!kept.length || !("speakerNotes" in p)) return p;
+  const notes = String((p as { speakerNotes?: unknown }).speakerNotes ?? "").trim();
+  return { ...p, speakerNotes: [notes, ...kept].filter(Boolean).join("\n") };
+}
+
+function asDiagram<T extends Planned>(p: T, type: "timeline" | "process" | "comparison", items: SlideItem[]): T {
+  // Timeline nodes hold a name and a date: the full sentences stay in the notes.
+  const dropped = type === "timeline" ? items.map((it) => [it.label, it.text].filter(Boolean).join(": ")).filter((l) => l.length > 80) : [];
   const nodes = items.map((it) => {
     if (type === "timeline") {
       // Timeline: the date on top (detail), what happened below (label).
-      const date = (it.label ?? it.text ?? "").match(DATE)?.[0] ?? it.label ?? "";
+      const lead = (it.label ?? it.text ?? "").match(DATE)?.[0];
+      if (!lead && it.label && yearIn(it) !== undefined) {
+        // "Official Adoption" + "On January 1, 1983, ARPANET switched…": the name, dated by its year.
+        return { label: short(it.label, 80), detail: String(yearIn(it)) };
+      }
+      const date = lead ?? it.label ?? "";
       const rest = it.label && DATE.test(it.label) ? it.text ?? it.label : (it.text ?? "").replace(DATE, "").replace(/^[\s:–—-]+/u, "");
       return { label: short(rest || date, 80), detail: short(date, 40) };
     }
     const label = it.label ?? short(it.text ?? "", 60);
     return { label: short(label, 80), ...(it.label && it.text ? { detail: short(it.text, 160) } : {}) };
   });
-  return { ...p, layoutId: "diagram", content: { ...p.content, bullets: undefined, items: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type, items: nodes } } };
+  return keepInNotes({ ...p, layoutId: "diagram", content: { ...p.content, bullets: undefined, items: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type, items: nodes } } }, dropped);
 }
 
 /** The visual a slide's content asks for, or the slide unchanged. */
 export function visualFor<T extends Planned>(p: T): T {
+  // A "process" whose steps are mostly dated events is a timeline (sorted by year).
+  const d = p.content.diagram;
+  const steps = d?.items.map((it) => ({ label: it.label, text: it.detail })) ?? [];
+  if (p.layoutId === "diagram" && d?.type === "process" && steps.length >= 3 && halfDated(steps)) {
+    const items = [...steps].sort((a, b) => (yearIn(a) ?? 0) - (yearIn(b) ?? 0));
+    return keepInNotes({ ...p, content: { ...p.content, diagram: { ...d, type: "timeline", items: items.map((it) => ({ label: it.label, detail: String(yearIn(it) ?? "") })) } } }, items.map((it) => `${it.label}: ${it.text ?? ""}`));
+  }
   if (!REDRAWABLE.has(p.layoutId)) return p;
   const items = itemsOf(p);
   const n = items.length;
@@ -85,10 +111,10 @@ export function ensureVisual<T extends Planned>(planned: T[]): T[] {
   if (planned.length < 8 || planned.some((p) => VISUAL.has(p.layoutId))) return planned;
   const middle = (planned.length - 1) / 2;
   const inner = planned.map((_, i) => i).filter((i) => i > 0 && i < planned.length - 1).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
-  const fits = (i: number): "process" | "comparison" | undefined => {
+  const fits = (i: number): "process" | "comparison" | "timeline" | undefined => {
     const p = planned[i];
     const items = itemsOf(p);
-    if (p.layoutId === "agenda" && items.length >= 3 && items.length <= 6) return "process";
+    if (p.layoutId === "agenda" && items.length >= 3 && items.length <= 6) return halfDated(items) ? "timeline" : "process";
     if ((p.layoutId === "two-column" || p.layoutId === "columns" || p.layoutId === "cards") && items.length >= 2 && items.length <= 4 && items.every((it) => it.label)) return "comparison";
     return undefined;
   };
@@ -106,7 +132,7 @@ export function ensureVisual<T extends Planned>(planned: T[]): T[] {
 export function agendaFromTitles<T extends Planned>(planned: T[], titles: string[], skipLast: boolean): T[] {
   if (planned.length < 10 || planned.length < 3) return planned;
   const second = planned[1];
-  if (!/\b(?:agenda|overview|contents|outline|what\s+we(?:'|’)ll\s+cover|roadmap\s+for\s+today|today(?:'|’)s\s+plan)\b/i.test(second.content.title)) return planned;
+  if (!isAgendaSlide(second)) return planned;
   const following = titles.slice(2, skipLast ? -1 : undefined).slice(0, 8).map((t) => ({ label: short(t, 60) }));
   if (following.length < 2) return planned;
   const out = [...planned];
@@ -118,4 +144,50 @@ export function agendaFromTitles<T extends Planned>(planned: T[], titles: string
 export function coverFor(deckType: DeckPlan["deckType"] | undefined): LayoutId {
   if (deckType === "business" || deckType === "pitch" || deckType === "report" || deckType === "academic") return "cover-split";
   return "cover-photo";
+}
+
+/** An overview slide: its title (or its small label) says agenda, overview, roadmap, "what we will cover"… */
+const AGENDA = /\b(?:agenda|overview|contents|outline|roadmap|what\s+we(?:'|’|\s+wi)ll\s+cover|what\s+we\s+will\s+cover|today(?:'|’)s\s+plan|plan\s+for\s+today)\b/i;
+export const isAgendaSlide = (p: Planned) => AGENDA.test(p.content.title) || AGENDA.test(p.content.eyebrow ?? "");
+/** A recap slide: summary, recap, review, key takeaways, looking back… */
+const RECAP = /\b(?:summary|recap|review|key\s+takeaways|takeaways|looking\s+back|in\s+short|evolution|milestones|conclusion)\b/i;
+
+/** Titles plus points of a slide, for finding its year. */
+const slideText = (p: Planned) => [p.content.title, p.content.subtitle, ...(p.content.bullets ?? []), ...(p.content.items ?? []).flatMap((it) => [it.label, it.text]), ...(p.content.diagram?.items ?? []).flatMap((it) => [it.label, it.detail])].filter(Boolean).join(" ");
+
+/**
+ * A deck that moves through time (4+ slides with a year, mostly forward) shows its
+ * history as a timeline (v4 Sprint 19C): the slide whose points are dated becomes one,
+ * or else the agenda becomes a timeline of the slides that follow, each with its year.
+ */
+export function ensureTimeline<T extends Planned>(planned: T[]): T[] {
+  if (planned.some((p) => p.content.diagram?.type === "timeline" && p.layoutId === "diagram")) return planned;
+  const years = planned.map((p, i) => (i === 0 ? undefined : firstYear(slideText(p))));
+  const dated = years.map((y, i) => ({ y, i })).filter((d): d is { y: number; i: number } => d.y !== undefined);
+  if (dated.length < 4) return planned;
+  const forward = dated.slice(1).filter((d, k) => d.y >= dated[k].y).length;
+  if (forward / (dated.length - 1) < 0.7) return planned;
+  const out = [...planned];
+  const pick = out.findIndex((p, i) => i > 0 && i < out.length - 1 && REDRAWABLE.has(p.layoutId) && p.layoutId !== "two-column" && itemsOf(p).length >= 3 && itemsOf(p).length <= 8 && halfDated(itemsOf(p)));
+  if (pick > 0) {
+    out[pick] = asDiagram(out[pick], "timeline", itemsOf(out[pick])) as T;
+    return out;
+  }
+  // The agenda becomes a timeline of the slides that follow; else a recap slide, of the slides before it.
+  const asTimeline = (at: number, from: { y: number; i: number }[]) => {
+    const nodes = from.slice(0, 8).map((d) => ({ label: short(planned[d.i].content.title, 60), detail: String(d.y) }));
+    const was = out[at];
+    out[at] = keepInNotes({ ...was, layoutId: "diagram", content: { ...was.content, items: undefined, bullets: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type: "timeline", items: nodes } } },
+      itemsOf(was).map((it) => [it.label, it.text].filter(Boolean).join(": ")));
+  };
+  const agenda = out.findIndex((p, i) => i > 0 && i < 3 && REDRAWABLE.has(p.layoutId) && isAgendaSlide(p));
+  const later = dated.filter((d) => d.i > agenda);
+  if (agenda > 0 && later.length >= 3) {
+    asTimeline(agenda, later);
+    return out;
+  }
+  const recap = out.findIndex((p, i) => i > 2 && i < out.length - 1 && REDRAWABLE.has(p.layoutId) && RECAP.test(p.content.title));
+  const before = dated.filter((d) => d.i < recap);
+  if (recap > 0 && before.length >= 3) asTimeline(recap, before);
+  return out;
 }

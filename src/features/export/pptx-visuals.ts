@@ -86,6 +86,10 @@ export type PlannedDiagram = {
   kind: "diagram";
   boxes: (Box & { label: string; detail?: string; fill: string; color: string; shape: "roundRect" | "ellipse" | "chevron" | "homePlate" })[];
   connectors: { x1: number; y1: number; x2: number; y2: number; arrow: boolean; color: string }[];
+  /** Plain text under shapes (a process step's sentence), so sentences never squeeze into a chevron. */
+  captions: (Box & { text: string })[];
+  captionColor: string;
+  captionSize: number;
   fontFace: string;
   fontSize: number;
 };
@@ -97,9 +101,11 @@ export function planDiagram(el: DiagramElement, b: Box, theme: Theme): PlannedDi
   const muted = hex(theme.colors.muted);
   const boxes: PlannedDiagram["boxes"] = [];
   const connectors: PlannedDiagram["connectors"] = [];
+  const captions: PlannedDiagram["captions"] = [];
+  let captionSize = 14;
   const put = (i: number, fx: number, fy: number, fw: number, fh: number, fill: string, shape: PlannedDiagram["boxes"][number]["shape"] = "roundRect", detail = nodes[i]?.detail) => {
     if (!nodes[i]) return;
-    boxes.push({ x: r3(b.x + fx * b.w), y: r3(b.y + fy * b.h), w: r3(fw * b.w), h: r3(fh * b.h), label: nodes[i].label, detail, fill: hex(fill), color: hex(readableOn(fill)), shape });
+    boxes.push({ x: r3(b.x + fx * b.w), y: r3(b.y + fy * b.h), w: r3(fw * b.w), h: r3(fh * b.h), label: nodes[i].label, detail: detail || undefined, fill: hex(fill), color: hex(readableOn(fill)), shape });
   };
   const n = nodes.length;
   switch (el.diagramType) {
@@ -112,9 +118,24 @@ export function planDiagram(el: DiagramElement, b: Box, theme: Theme): PlannedDi
       break;
     }
     case "process": {
+      const k = Math.min(8, n);
+      const fill = (i: number) => mix(colors[0], colors[1], k > 1 ? i / (k - 1) : 0);
+      const shape = (i: number): "homePlate" | "chevron" => (i === 0 ? "homePlate" : "chevron");
+      if (nodes.slice(0, k).some((x) => x.detail)) {
+        // Same as on screen: the step's name in a chevron, its sentence below as text.
+        const band = Math.min(0.4, ((k <= 4 ? 0.07 : 0.06) * 13.333) / b.h);
+        captionSize = k <= 4 ? 14 : k <= 6 ? 12 : 11;
+        const capH = Math.min(1 - band - 0.06, ((captionSize / 72) * 1.35 * 6) / b.h);
+        const top = Math.max(0, (1 - band - 0.06 - capH) / 2);
+        for (let i = 0; i < k; i++) {
+          put(i, i / k, top, 1 / k - 0.005, band, fill(i), shape(i), "");
+          captions.push({ x: r3(b.x + (i / k) * b.w + 0.06), y: r3(b.y + (top + band + 0.06) * b.h), w: r3((1 / k - 0.005) * b.w - 0.12), h: r3(capH * b.h), text: nodes[i].detail ?? "" });
+        }
+        break;
+      }
       // Same cap as on screen: chevrons at most 15% of the slide width tall (13.333 in wide).
       const fh = Math.min(0.8, (0.15 * 13.333) / b.h);
-      for (let i = 0; i < Math.min(8, n); i++) put(i, i / n, (1 - fh) / 2, 1 / n - 0.005, fh, mix(colors[0], colors[1], n > 1 ? i / (n - 1) : 0), i === 0 ? "homePlate" : "chevron");
+      for (let i = 0; i < k; i++) put(i, i / n, (1 - fh) / 2, 1 / n - 0.005, fh, fill(i), shape(i));
       break;
     }
     case "timeline": {
@@ -161,5 +182,5 @@ export function planDiagram(el: DiagramElement, b: Box, theme: Theme): PlannedDi
       break;
     }
   }
-  return { kind: "diagram", boxes, connectors, fontFace: theme.fonts.body.pptx, fontSize: Math.max(9, Math.min(16, 15 - Math.max(0, n - 4))) };
+  return { kind: "diagram", boxes, connectors, captions, captionColor: hex(theme.colors.text), captionSize, fontFace: theme.fonts.body.pptx, fontSize: Math.max(9, Math.min(16, 15 - Math.max(0, n - 4))) };
 }

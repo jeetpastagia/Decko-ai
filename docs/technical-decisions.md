@@ -376,6 +376,21 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Prompt** `PROMPT_VERSION` 2026-12-31.1: cover label, promise and photo words; story arcs per deck type; agenda for 10+ slides; visual variety.
 **Consequences:** new decks look more varied; existing decks keep their elements. The typographic `title` layout changed look for new slides, templates and layout switches. Photo covers need the Unsplash key (live site has it); without photos decks get the typographic cover.
 
+## ADR-045 — v4 Sprint 19C: Render → Inspect → Repair → Validate, text floors, timelines (2026-12-27)
+**Context:** the reviewer's second review (deck "History of the Internet"): process chevrons with whole sentences (broken words, cut off in the app, spilling out in PowerPoint), body text 13–15 pt, notes of 22–44 words, years everywhere but no timeline, no agenda, an invented chart source in Copilot. The reviewer asked for engine-level fixes, no per-deck or per-topic rules, and an automatic quality pipeline before delivery and export.
+**Decision:**
+- **Text floors in the layouts:** body text never shrinks below `BODY_MIN` = 16 units (≈ 15.4–16 pt), card labels below `LABEL_MIN` = 15; `fitted` and cover titles are capped by `wordFitSize` so the longest word always fits the box width (no mid-word breaks). `estimateTextHeight` exposes the layouts' text estimate.
+- **Inspect** (`features/quality/inspect.ts`, pure): estimated overflow, broken words, small body text per built slide; `notesProblem` (short < 40, long > 120 words, repeating the slide). Shared by the server and the Check tab (new kinds `broken_word`, `small_body_text`, `notes_short`, `notes_long`, `notes_repeat`, `out_of_order`).
+- **Repair** (`lib/ai/repair.ts` + `repairDeck` in the orchestrator): (1) code — the first roomier layout for the same content (`ROOMIER`, never the neighbour's layout); (2) one bounded AI call (`slide_repair`, ≤ 8 slides, per-layout word budget, fields merged back, charts/numbers/photos untouched, cut text returned as notes); (3) code — remaining points move into the speaker notes ("Also: …"), at least two stay. **Validate** = the same inspection; counts are logged, never content. Regenerate and Copilot slides get steps 1 and 3 (no extra AI call).
+- **Process diagrams** with sentences: names in the chevrons, sentences below as text, in the app (`DiagramView`) and in PowerPoint (`PlannedDiagram.captions`).
+- **Timelines:** a "process" whose steps are mostly dated becomes a timeline (sorted, sentences kept in notes); a deck whose slides move forward through 4+ years gets one timeline (`ensureTimeline`: the dated slide, or the agenda as a timeline of the following slides). Health check flags a year that jumps back in a chronological deck.
+- **Agenda:** English outlines of 10+ slides without one get "Agenda" as slide 2 when the range allows (`withAgenda`); fixed counts, headings and templates are left alone.
+- **Photos:** search orientation follows the frame (`orientationFor`), 8 candidates, ranked by `photoRelevance` (description vs slide words, search words double, deck title half) instead of taking the first hit.
+- **Sources:** `groundedNote` replaces a chart note that names a source absent from the user's text/deck with "Source: your prompt"; Copilot prompt rule added.
+- **Prompt** `PROMPT_VERSION` 2027-01-02.1: shorter on-slide sentences (depth to notes), notes 60–110 words with opening, explanation, example, link; history decks get a timeline and chronological order.
+- **Export dialog** names the deck's fonts that PowerPoint may lack, with a Google Fonts link (pptxgenjs cannot embed fonts).
+**Consequences:** generation may add one AI call (only when slides still don't fit). Old decks are unchanged until re-laid out; their small text now shows as Check-tab tips. Agenda insertion is English-only.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.

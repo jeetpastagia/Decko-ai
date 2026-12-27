@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, FileImage, FileText, Link2, Loader2, Presentation, Share2, X } from "lucide-react";
 import type { PresentationDocument } from "@/slide-engine/schema";
+import { getTheme } from "@/slide-engine/themes";
 import { createShare, getShare, shareUrl, stopShare } from "@/features/presentations/sharing";
 
 /**
@@ -73,6 +74,18 @@ export function ShareExportDialog(props: Props) {
   );
 }
 
+/** Fonts PowerPoint has on almost every computer; others must be installed for the exact look. */
+const SYSTEM_FONTS = new Set(["Arial", "Calibri", "Georgia", "Consolas", "Segoe UI", "Segoe Print", "Times New Roman", "Verdana"]);
+
+/** The deck's fonts that PowerPoint will replace unless they are installed (v4 Sprint 19C). */
+export function fontsToInstall(doc: PresentationDocument): string[] {
+  const used = new Set<string>();
+  const theme = getTheme(doc.themeId);
+  used.add(theme.fonts.heading.pptx);
+  used.add(theme.fonts.body.pptx);
+  return [...used].filter((f) => !SYSTEM_FONTS.has(f));
+}
+
 function ExportTab({ doc, slideIndex, problemCount, onReview, prepare, printQuery, onClose }: Props) {
   const [format, setFormat] = useState<Format>("pptx");
   const [range, setRange] = useState<"all" | "current">("all");
@@ -136,6 +149,14 @@ function ExportTab({ doc, slideIndex, problemCount, onReview, prepare, printQuer
           <label className={`flex items-center gap-1.5 ${pdf ? "opacity-50" : ""}`}><input type="radio" name="export-range" disabled={pdf} checked={range === "current" && !pdf} onChange={() => setRange("current")} className="accent-[var(--ed-accent)]" /> Current slide ({slideIndex + 1})</label>
         </div>
       </div>
+      {format === "pptx" && fontsToInstall(doc).length > 0 && (
+        <p className="m-0 text-[11px] text-[var(--ed-muted)]">
+          This deck uses {fontsToInstall(doc).join(" and ")}. If PowerPoint doesn&apos;t have {fontsToInstall(doc).length > 1 ? "them" : "it"}, it swaps in another font and text can wrap differently.{" "}
+          {fontsToInstall(doc).map((f, i) => (
+            <span key={f}>{i > 0 && " · "}<a href={`https://fonts.google.com/specimen/${encodeURIComponent(f).replace(/%20/g, "+")}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--ed-accent)] underline">Get {f} free</a></span>
+          ))}
+        </p>
+      )}
       {format === "pptx" && (
         <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} className="accent-[var(--ed-accent)]" /> Include speaker notes</label>
       )}

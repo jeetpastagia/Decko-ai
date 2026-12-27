@@ -146,6 +146,29 @@ export function fitFontSize(
   return opts.min;
 }
 
+/** Smallest body text a layout may shrink to (about 16 pt in PowerPoint; v4 Sprint 19C). */
+export const BODY_MIN = 16;
+/** Smallest size for a short bold label or heading inside a card. */
+export const LABEL_MIN = 15;
+
+/**
+ * Estimated height (in slide-height %) of text at a size, the same estimate the
+ * layouts use to fit text. The quality check (Inspect) uses it on built slides.
+ */
+export function estimateTextHeight(content: string, box: { width: number }, size: number, opts: { lineHeight: number; list?: boolean; glyph?: number }): number {
+  const glyph = opts.glyph ?? 0.5;
+  const parts = opts.list ? content.split("\n").filter((l) => l.trim()) : content.split("\n");
+  const usable = box.width * 10 - (opts.list ? size * 1.25 : 0);
+  const lines = parts.reduce((sum, part) => sum + Math.max(1, Math.ceil((part.length * glyph * size) / usable)), 0);
+  return (lines * size * opts.lineHeight + (opts.list ? parts.length * size * 0.35 : 0)) / 5.625;
+}
+
+/** Largest size at which the longest word still fits the box's width (so no word breaks in the middle). */
+export function wordFitSize(content: string, width: number, glyph: number): number {
+  const longest = Math.max(1, ...content.split(/\s+/).map((w) => w.length));
+  return Math.floor((width * 10 * 0.95) / (longest * glyph));
+}
+
 /** A text element whose font size shrinks (down to `min`) to fit its box. */
 function fitted(
   makeId: () => string,
@@ -163,7 +186,9 @@ function fitted(
     list: Boolean(overrides.listStyle && overrides.listStyle !== "none"),
     glyph: isHeading ? 0.56 : 0.5
   });
-  return text(makeId, content, box, role, { ...overrides, fontSize });
+  // Never so large that a long word breaks mid-word ("technolo / gy").
+  const wordCap = wordFitSize(content, box.width - (overrides.listStyle && overrides.listStyle !== "none" ? 3 : 0), isHeading ? 0.62 : 0.55);
+  return text(makeId, content, box, role, { ...overrides, fontSize: Math.max(Math.min(fontSize, wordCap), Math.min(min, overrides.fontSize)) });
 }
 
 /**
@@ -196,7 +221,7 @@ function badge(id: () => string, n: string, x: number, y: number, w: number): Sl
   return [
     shape(id, "ellipse", { x, y, width: w, height: h }, "accent"),
     // No role: a badge is decoration, not content (slideToContent skips it).
-    text(id, n, { x, y, width: w, height: h }, undefined, { ...heading, fontSize: Math.round(w * 4), fontWeight: 800, colorToken: "onAccent", align: "center", verticalAlign: "middle", lineHeight: 1 })
+    text(id, n, { x, y, width: w, height: h }, undefined, { ...heading, fontSize: Math.max(15, Math.round(w * 4.6)), fontWeight: 800, colorToken: "onAccent", align: "center", verticalAlign: "middle", lineHeight: 1 })
   ];
 }
 
@@ -227,7 +252,8 @@ function cardGrid(id: () => string, items: SlideItem[]): SlideElement[] {
   const tall = rows === 1;
   // One row: as tall as the longest card needs (no big empty boxes), between 34% and 65%.
   const longest = Math.max(0, ...items.map((it) => it.text?.length ?? 0));
-  const h = tall ? Math.min(65, Math.max(34, 26 + textHeight(longest, 19, w - 4))) : (65 - gapY * (rows - 1)) / rows;
+  // (+4: room so the last line never touches the card edge, also in PowerPoint.)
+  const h = tall ? Math.min(65, Math.max(34, 30 + textHeight(longest, 19, w - 4))) : (65 - gapY * (rows - 1)) / rows;
   return items.flatMap((it, i) => {
     const x = 6 + (i % cols) * (w + gapX);
     const y = BODY_TOP + 1 + Math.floor(i / cols) * (h + gapY);
@@ -242,8 +268,8 @@ function cardGrid(id: () => string, items: SlideItem[]): SlideElement[] {
     return [
       card(id, { x, y, width: w, height: h }),
       ...badge(id, String(i + 1), x + 2, tall ? y + 2.8 : y + 2.2 + (Math.max(bh, 8.4) - bh) / 2, bw),
-      ...(it.label ? [fitted(id, it.label, labelBox, "subtitle", { ...heading, fontSize: tall ? 22 : 18, fontWeight: 700, verticalAlign: tall ? "top" : "middle" }, 12)] : []),
-      ...(it.text ? [fitted(id, it.text, { x: x + 2, y: textTop, width: w - 4, height: Math.max(4, y + h - 2.2 - textTop) }, "body", { fontSize: tall ? 19 : 16, colorToken: "muted", lineHeight: 1.4 }, 11)] : [])
+      ...(it.label ? [fitted(id, it.label, labelBox, "subtitle", { ...heading, fontSize: tall ? 22 : 19, fontWeight: 700, verticalAlign: tall ? "top" : "middle" }, LABEL_MIN)] : []),
+      ...(it.text ? [fitted(id, it.text, { x: x + 2, y: textTop, width: w - 4, height: Math.max(4, y + h - 2.2 - textTop) }, "body", { fontSize: tall ? 19 : 17, colorToken: "muted", lineHeight: 1.4 }, BODY_MIN)] : [])
     ];
   });
 }
@@ -267,8 +293,8 @@ function numberedRows(id: () => string, items: SlideItem[]): SlideElement[] {
     return [
       card(id, { x, y, width: colW, height: rowH }),
       ...badge(id, String(i + 1), x + 2, y + (rowH - bh) / 2, bw),
-      ...(it.label ? [fitted(id, it.label, { x: tx, y: y + (both ? 1.2 : 1), width: tw, height: both ? rowH * 0.4 : rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 700, verticalAlign: both ? "bottom" : "middle" }, 12)] : []),
-      ...(it.text ? [fitted(id, it.text, { x: tx, y: both ? y + 1.2 + rowH * 0.4 + 0.4 : y + 1, width: tw, height: both ? rowH * 0.6 - 2.6 : rowH - 2 }, "body", { fontSize: both ? 14 : 17, colorToken: both ? "muted" : "text", verticalAlign: both ? "top" : "middle", lineHeight: 1.35 }, 10)] : [])
+      ...(it.label ? [fitted(id, it.label, { x: tx, y: y + (both ? 1.2 : 1), width: tw, height: both ? rowH * 0.4 : rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 700, verticalAlign: both ? "bottom" : "middle" }, LABEL_MIN)] : []),
+      ...(it.text ? [fitted(id, it.text, { x: tx, y: both ? y + 1.2 + rowH * 0.4 + 0.4 : y + 1, width: tw, height: both ? rowH * 0.6 - 2.6 : rowH - 2 }, "body", { fontSize: 17, colorToken: both ? "muted" : "text", verticalAlign: both ? "top" : "middle", lineHeight: 1.3 }, BODY_MIN)] : [])
     ];
   });
 }
@@ -287,8 +313,8 @@ function headerColumns(id: () => string, items: SlideItem[]): SlideElement[] {
     return [
       card(id, { x, y, width: w, height: h }),
       shape(id, "rectangle", { x, y, width: w, height: 11 }, fill),
-      fitted(id, it.label ?? String(i + 1), { x: x + 1.5, y: y + 0.8, width: w - 3, height: 9.4 }, "subtitle", { ...heading, fontSize: 21, fontWeight: 800, colorToken: "onAccent", align: "center", verticalAlign: "middle" }, 13),
-      ...(it.text ? [fitted(id, it.text, { x: x + 2, y: y + 14, width: w - 4, height: h - 17 }, "body", { fontSize: n <= 2 ? 21 : 18, lineHeight: 1.45 }, 11)] : [])
+      fitted(id, it.label ?? String(i + 1), { x: x + 1.5, y: y + 0.8, width: w - 3, height: 9.4 }, "subtitle", { ...heading, fontSize: 21, fontWeight: 800, colorToken: "onAccent", align: "center", verticalAlign: "middle" }, LABEL_MIN),
+      ...(it.text ? [fitted(id, it.text, { x: x + 2, y: y + 14, width: w - 4, height: h - 17 }, "body", { fontSize: n <= 2 ? 21 : 18, lineHeight: 1.4 }, BODY_MIN)] : [])
     ];
   });
 }
@@ -303,8 +329,8 @@ function termRows(id: () => string, items: SlideItem[]): SlideElement[] {
     return [
       card(id, { x: 6, y, width: 88, height: rowH }),
       shape(id, "rectangle", { x: 6, y, width: 0.7, height: rowH }, "accent"),
-      fitted(id, it.label ?? "", { x: 8.5, y: y + 1, width: 24, height: rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 800, colorToken: "accent", verticalAlign: "middle" }, 12),
-      fitted(id, it.text ?? "", { x: 34, y: y + 1, width: 58, height: rowH - 2 }, "body", { fontSize: 16, verticalAlign: "middle", lineHeight: 1.35 }, 10)
+      fitted(id, it.label ?? "", { x: 8.5, y: y + 1, width: 24, height: rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 800, colorToken: "accent", verticalAlign: "middle" }, LABEL_MIN),
+      fitted(id, it.text ?? "", { x: 34, y: y + 1, width: 58, height: rowH - 2 }, "body", { fontSize: 17, verticalAlign: "middle", lineHeight: 1.3 }, BODY_MIN)
     ];
   });
 }
@@ -320,8 +346,8 @@ function numberCards(id: () => string, items: SlideItem[]): SlideElement[] {
     return [
       card(id, { x, y, width: w, height: 58 }),
       fitted(id, it.value ?? "", { x: x + 2, y: y + 5, width: w - 4, height: 20 }, "label", { ...heading, fontSize: n <= 2 ? 80 : 64, fontWeight: 800, colorToken: "accent", align: "center", verticalAlign: "middle", lineHeight: 1 }, 30),
-      ...(it.label ? [fitted(id, it.label, { x: x + 2, y: y + 27, width: w - 4, height: 9 }, "subtitle", { ...heading, fontSize: 20, fontWeight: 700, align: "center" }, 13)] : []),
-      ...(it.text ? [fitted(id, it.text, { x: x + 2.5, y: y + 37, width: w - 5, height: 18 }, "body", { fontSize: 15, colorToken: "muted", align: "center", lineHeight: 1.4 }, 10)] : [])
+      ...(it.label ? [fitted(id, it.label, { x: x + 2, y: y + 27, width: w - 4, height: 9 }, "subtitle", { ...heading, fontSize: 20, fontWeight: 700, align: "center" }, LABEL_MIN)] : []),
+      ...(it.text ? [fitted(id, it.text, { x: x + 2.5, y: y + 37, width: w - 5, height: 18 }, "body", { fontSize: 17, colorToken: "muted", align: "center", lineHeight: 1.35 }, BODY_MIN)] : [])
     ];
   });
 }
@@ -374,7 +400,8 @@ function coverStack(id: () => string, c: SlideContent, area: { x: number; width:
   const subY = area.bottom - subH;
   const gap = sub ? 2.5 : 0;
   const titleRoom = subY - gap - (area.top + 11);
-  const titleSize = sizeToFit(c.title, area.width, titleRoom, area.base, 34, 1.1, 0.6);
+  // Never so large that a long word breaks mid-word.
+  const titleSize = Math.min(sizeToFit(c.title, area.width, titleRoom, area.base, 34, 1.1, 0.6), Math.max(28, wordFitSize(c.title, area.width, 0.62)));
   const titleH = Math.min(titleRoom, wrappedHeight(c.title, titleSize, area.width, 1.1, 0.6) + 1);
   const titleY = subY - gap - titleH;
   const barY = titleY - 3.4;
@@ -410,15 +437,30 @@ function sizeToFit(content: string, width: number, height: number, base: number,
   return min;
 }
 
+/**
+ * Size for a big capitalised word or two in a narrow box (a section break's label):
+ * as large as 96, but small enough that the longest word never breaks mid-word
+ * ("ORIGI / NS") and every line fits the box's height.
+ */
+/** The smallest readable size (the health check flags anything below it). */
+const MIN_TEXT = 14;
+
+export function bigWordSize(content: string, width: number, height: number): number {
+  const glyph = 0.78; // wide capitals at weight 800
+  const longest = Math.max(1, ...content.split(/\s+/).map((w) => w.length));
+  const byWord = Math.floor((width * 10) / (longest * glyph));
+  return Math.max(MIN_TEXT, Math.min(byWord, sizeToFit(content, width, height, 96, MIN_TEXT, 1.1, glyph)));
+}
+
 /** Bullets in one column, or two side by side from 4 points (so text stays large). */
 function bulletColumns(id: () => string, bullets: string[], box: { x: number; y: number; width: number; height: number }, overrides: Partial<TextStyle> = {}): SlideElement[] {
   const style = { fontSize: 21, listStyle: "bullet" as const, lineHeight: 1.4, ...overrides };
-  if (bullets.length < 4) return bullets.length ? [fitted(id, bullets.join("\n"), box, "body", style, 15)] : [];
+  if (bullets.length < 4) return bullets.length ? [fitted(id, bullets.join("\n"), box, "body", style, BODY_MIN)] : [];
   const half = Math.ceil(bullets.length / 2);
   const w = (box.width - 4) / 2;
   return uniform([
-    fitted(id, bullets.slice(0, half).join("\n"), { ...box, width: w }, "body", { ...style, fontSize: 19 }, 15),
-    fitted(id, bullets.slice(half).join("\n"), { ...box, x: box.x + w + 4, width: w }, "body", { ...style, fontSize: 19 }, 15)
+    fitted(id, bullets.slice(0, half).join("\n"), { ...box, width: w }, "body", { ...style, fontSize: 19 }, BODY_MIN),
+    fitted(id, bullets.slice(half).join("\n"), { ...box, x: box.x + w + 4, width: w }, "body", { ...style, fontSize: 19 }, BODY_MIN)
   ]);
 }
 
@@ -462,8 +504,8 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     purpose: "Introduce a new part of the story.",
     build: (c, id) => [
       shape(id, "rectangle", { x: 0, y: 0, width: 38, height: 100 }, "surface"),
-      text(id, c.eyebrow ?? "", { x: 6, y: 34, width: 28, height: 30 }, "label", { ...heading, fontSize: 96, colorToken: "accent" }),
-      fitted(id, c.title, { x: 44, y: 30, width: 50, height: 26 }, "title", { ...heading, fontSize: 48, verticalAlign: "bottom" }, 32),
+      text(id, c.eyebrow ?? "", { x: 6, y: 34, width: 28, height: 30 }, "label", { ...heading, fontSize: bigWordSize(c.eyebrow ?? "", 28, 30), colorToken: "accent" }),
+      fitted(id, c.title, { x: 44, y: 20, width: 50, height: 36 }, "title", { ...heading, fontSize: 48, verticalAlign: "bottom" }, 32),
       ...(c.subtitle ? [fitted(id, c.subtitle, { x: 44, y: 59, width: 48, height: 24 }, "subtitle", { fontSize: 22, colorToken: "muted" }, 16)] : [])
     ]
   },
@@ -473,7 +515,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     purpose: "Explain one idea with 2–6 supporting points.",
     build: (c, id) => [
       ...pageHeader(id, c),
-      fitted(id, (c.bullets ?? itemsOf(c, 6).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""))).join("\n"), { x: 6, y: BODY_TOP + 2, width: 86, height: 64 }, "body", { fontSize: 23, listStyle: "bullet", lineHeight: 1.45 }, 14)
+      fitted(id, (c.bullets ?? itemsOf(c, 6).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""))).join("\n"), { x: 6, y: BODY_TOP + 2, width: 86, height: 64 }, "body", { fontSize: 23, listStyle: "bullet", lineHeight: 1.45 }, BODY_MIN)
     ]
   },
   cards: {
@@ -505,8 +547,8 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       const side = (x: number, fill: "accent" | "accent2", headingText: string | undefined, list: string[] | undefined): SlideElement[] => [
         card(id, { x, y: BODY_TOP + 1, width: 43, height: h }),
         shape(id, "rectangle", { x, y: BODY_TOP + 1, width: 43, height: 10 }, fill),
-        fitted(id, headingText ?? "", { x: x + 2.5, y: BODY_TOP + 1.8, width: 38, height: 8.4 }, "subtitle", { ...heading, fontSize: 22, fontWeight: 800, colorToken: "onAccent", verticalAlign: "middle" }, 14),
-        fitted(id, (list ?? []).join("\n"), { x: x + 2.5, y: BODY_TOP + 14, width: 38, height: h - 16 }, "body", { fontSize: 19, listStyle: "bullet", lineHeight: 1.45 }, 12)
+        fitted(id, headingText ?? "", { x: x + 2.5, y: BODY_TOP + 1.8, width: 38, height: 8.4 }, "subtitle", { ...heading, fontSize: 22, fontWeight: 800, colorToken: "onAccent", verticalAlign: "middle" }, LABEL_MIN),
+        fitted(id, (list ?? []).join("\n"), { x: x + 2.5, y: BODY_TOP + 14, width: 38, height: h - 16 }, "body", { fontSize: 19, listStyle: "bullet", lineHeight: 1.45 }, BODY_MIN)
       ];
       return [...pageHeader(id, c), ...uniform([...side(6, "accent", c.leftHeading, c.leftBullets), ...side(51, "accent2", c.rightHeading, c.rightBullets)])];
     }
@@ -530,7 +572,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     build: (c, id, media) => [
       ...eyebrow(id, c.eyebrow, 10),
       fitted(id, c.title, { x: 6, y: 16, width: 46, height: 22 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 26),
-      fitted(id, (c.bullets ?? []).join("\n"), { x: 6, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, 13),
+      fitted(id, (c.bullets ?? []).join("\n"), { x: 6, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, BODY_MIN),
       image(id, { x: 57, y: 0, width: 43, height: 100 }, c.imageQuery ?? c.title, media?.photo)
     ]
   },
@@ -543,7 +585,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       image(id, { x: 0, y: 0, width: 43, height: 100 }, c.imageQuery ?? c.title, media?.photo),
       ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: 48, y: 10, width: 46, height: 6 }, "label", { fontSize: 14, fontWeight: 700, colorToken: "accent" })] : []),
       fitted(id, c.title, { x: 48, y: 16, width: 46, height: 22 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 26),
-      fitted(id, (c.bullets ?? []).join("\n"), { x: 48, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, 13)
+      fitted(id, (c.bullets ?? []).join("\n"), { x: 48, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, BODY_MIN)
     ]
   },
   "photo-banner": {
@@ -589,7 +631,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       ...eyebrow(id, c.eyebrow, 12),
       text(id, c.stat ?? "", { x: 8, y: 20, width: 46, height: 40 }, "title", { ...heading, fontSize: 130, colorToken: "accent", verticalAlign: "middle" }),
       fitted(id, c.title, { x: 56, y: 24, width: 36, height: 22 }, "subtitle", { ...heading, fontSize: 32, verticalAlign: "bottom" }, 22),
-      ...(c.subtitle ? [fitted(id, c.subtitle, { x: 56, y: 50, width: 36, height: 38 }, "body", { fontSize: 20, colorToken: "muted" }, 14)] : [])
+      ...(c.subtitle ? [fitted(id, c.subtitle, { x: 56, y: 50, width: 36, height: 38 }, "body", { fontSize: 20, colorToken: "muted" }, BODY_MIN)] : [])
     ]
   },
   chart: {

@@ -413,7 +413,16 @@ function LayoutPicker({ slide, theme, dispatch }: { slide: Slide; theme: Theme; 
   const previews = useMemo(() => {
     const content = slideToContent(slide);
     const photo = slidePhoto(slide);
-    return Object.values(layouts).map((l) => ({ id: l.id, name: l.name, slide: buildSlide(l.id, content, sequentialIds(`p-${l.id}-`), undefined, photo ? { photo } : undefined) }));
+    // No photo yet: the preview shows a soft colour block where the photo will go
+    // (one is found when the layout is chosen), not a dashed "empty frame".
+    const tint = (el: SlideElement): SlideElement =>
+      el.type === "image" && !el.photo && !el.upload
+        ? { id: el.id, type: "shape", shape: "rectangle", x: el.x, y: el.y, width: el.width, height: el.height, fillToken: "accent", opacity: 0.35 }
+        : el;
+    return Object.values(layouts).map((l) => {
+      const built = buildSlide(l.id, content, sequentialIds(`p-${l.id}-`), undefined, photo ? { photo } : undefined);
+      return { id: l.id, name: l.name, slide: { ...built, elements: built.elements.map(tint) } };
+    });
   }, [slide]);
   const [finding, setFinding] = useState<string | null>(null);
   // A photo layout chosen for a slide without a photo gets one found from its words,

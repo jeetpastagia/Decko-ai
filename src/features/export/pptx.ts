@@ -21,6 +21,16 @@ export const SLIDE_H_IN = 7.5;
 const PT_PER_UNIT = 0.96; // 960 pt slide width / 1000
 /** CSS line-height is a multiple of the font size; PowerPoint's "single" spacing is ~1.2×. */
 const PPT_SINGLE_LINE = 1.2;
+/**
+ * PowerPoint's "single" line is the font's own height (ascent + descent), not a fixed 1.2×.
+ * With the fixed value, DM Sans lines came out about 8% taller than on screen and long card
+ * text ran past the card (v4 Sprint 19C). Values from each font's metrics.
+ */
+const PPT_LINE: Record<string, number> = {
+  "DM Sans": 1.302, Manrope: 1.366, Inter: 1.21, Poppins: 1.5, Montserrat: 1.219, "Space Grotesk": 1.276,
+  Georgia: 1.136, "Playfair Display": 1.333, Lora: 1.28, Merriweather: 1.257, Consolas: 1.17, Calibri: 1.22
+};
+export const pptSingleLine = (fontFace: string) => PPT_LINE[fontFace] ?? PPT_SINGLE_LINE;
 
 /** rotate: degrees clockwise, as in the editor (v3 Sprint 13). Charts, tables and diagrams export straight. */
 type Box = { x: number; y: number; w: number; h: number; rotate?: number };
@@ -113,11 +123,12 @@ function planText(el: TextElement, theme: Theme): PlannedText {
   } else {
     runs = content.split("\n").map((text) => ({ text }));
   }
+  const fontFace = s.customFont ? fonts[s.customFont].pptx : theme.fonts[s.fontFamilyToken].pptx;
   return {
     kind: "text",
     ...box(el),
     runs,
-    fontFace: s.customFont ? fonts[s.customFont].pptx : theme.fonts[s.fontFamilyToken].pptx,
+    fontFace,
     fontSize,
     color: hex(s.customColor ?? theme.colors[s.colorToken]),
     bold: s.fontWeight >= 600,
@@ -125,7 +136,8 @@ function planText(el: TextElement, theme: Theme): PlannedText {
     underline: Boolean(s.underline),
     align: s.align,
     valign: s.verticalAlign,
-    lineSpacingMultiple: round((s.lineHeight ?? 1.3) / PPT_SINGLE_LINE, 2),
+    // At least 0.9: if PowerPoint swaps in another font (deck font not installed), tighter spacing overlaps lines.
+    lineSpacingMultiple: Math.max(0.9, round((s.lineHeight ?? 1.3) / pptSingleLine(fontFace), 2)),
     charSpacing: s.letterSpacing ? round(s.letterSpacing * fontSize, 1) : undefined,
     paraSpaceAfter: isListStyle(listStyle) ? round(fontSize * 0.35, 1) : undefined,
     ...(el.href ? { href: el.href } : {})
@@ -272,6 +284,9 @@ export async function buildPptx(doc: PresentationDocument) {
             [{ text: bx.label, options: { bold: true, breakLine: Boolean(bx.detail) } }, ...(bx.detail ? [{ text: bx.detail, options: { fontSize: Math.max(8, item.fontSize - 2) } }] : [])],
             { x: bx.x, y: bx.y, w: bx.w, h: bx.h, shape: bx.shape, fill: { color: bx.fill }, color: bx.color, fontFace: item.fontFace, fontSize: item.fontSize, align: "center", valign: "middle", margin: 4, fit: "shrink", rectRadius: bx.shape === "roundRect" ? 0.12 : undefined }
           );
+        }
+        for (const cap of item.captions) {
+          if (cap.text) slide.addText(cap.text, { x: cap.x, y: cap.y, w: cap.w, h: cap.h, color: item.captionColor, fontFace: item.fontFace, fontSize: item.captionSize, align: "left", valign: "top", margin: 0, lineSpacingMultiple: round(1.35 / pptSingleLine(item.fontFace), 2) });
         }
         continue;
       }

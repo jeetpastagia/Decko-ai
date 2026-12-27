@@ -3,11 +3,12 @@
  * fix before presenting or exporting. Pure function: the editor measures text
  * overflow in the browser and passes the result in.
  */
-import { doubledWords, fillerPhrases, overclaims, repeatedSentences } from "./content-checks";
+import { doubledWords, fillerPhrases, overclaims, repeatedSentences, yearsOutOfOrder } from "./content-checks";
 import type { ImageElement, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { fonts, type FontId } from "@/slide-engine/fonts";
+import { brokenWordIds, notesProblem, smallBodyIds } from "./inspect";
 
 export type IssueSeverity = "error" | "warning" | "tip";
 export type IssueKind =
@@ -17,7 +18,9 @@ export type IssueKind =
   // v3 Sprint 16 part 2: a figure or strong claim with no source on the slide.
   | "unsourced_claim"
   // v4 Sprint 19A: writing checks (content-checks.ts).
-  | "doubled_word" | "filler_phrase" | "overclaim" | "repeated_sentence";
+  | "doubled_word" | "filler_phrase" | "overclaim" | "repeated_sentence"
+  // v4 Sprint 19C: text fitting and speaker notes (inspect.ts), years out of order.
+  | "broken_word" | "small_body_text" | "notes_short" | "notes_long" | "notes_repeat" | "out_of_order";
 export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font" | "remove_doubled_word";
 
 export type Issue = {
@@ -180,6 +183,9 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
   // Later slide → the earlier slide it repeats a sentence from.
   const repeats = new Map(repeatedSentences(doc.slides.map((s) => s.elements.filter((e): e is TextElement => e.type === "text").map((e) => e.content).join("\n"))).map(([a, b]) => [b, a]));
 
+  // Slide titles carry the story's dates; a history deck that jumps back is flagged.
+  const backwards = yearsOutOfOrder(doc.slides.map((s) => s.elements.filter((e): e is TextElement => e.type === "text" && e.role === "title").map((e) => e.content).join(" ")));
+
   doc.slides.forEach((slide, slideIndex) => {
     const add = (issue: Omit<Issue, "id" | "slideId" | "slideIndex">) =>
       issues.push({ ...issue, id: `${issue.kind}:${slide.id}:${issue.elementId ?? ""}`, slideId: slide.id, slideIndex });
@@ -263,7 +269,22 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
     const repeat = repeats.get(slideIndex);
     if (repeat !== undefined) add({ kind: "repeated_sentence", severity: "tip", message: `Says nearly the same thing as slide ${repeat + 1}. Cut one, or make this slide add something new.` });
 
+    for (const id of brokenWordIds(slide).slice(0, 1)) {
+      add({ kind: "broken_word", severity: "warning", elementId: id, message: "A long word breaks in the middle in this box. Make the text smaller or the box wider, or switch layout.", fix: "shrink_text" });
+    }
+    for (const id of smallBodyIds(slide).slice(0, 1)) {
+      add({ kind: "small_body_text", severity: "tip", elementId: id, message: "Body text is under about 16 pt — hard to read from the back of a room. Shorten it or switch to a roomier layout." });
+    }
+    const back = backwards.get(slideIndex);
+    if (back) add({ kind: "out_of_order", severity: "tip", message: `Goes back to ${back.year} after slide ${back.from + 1} (${back.before}). Is the order right for the story?` });
     if (!slide.speakerNotes.trim()) add({ kind: "missing_notes", severity: "tip", message: "No speaker notes yet." });
+    else {
+      const notes = notesProblem(slide);
+      const content = slideIndex > 0 && !NO_SOURCE_LAYOUTS.has(slide.layoutId) && slide.layoutId !== "section";
+      if (notes === "short" && content) add({ kind: "notes_short", severity: "tip", message: "Speaker notes are short. Aim for 40–120 words: an opening line, the explanation, an example and a link to the next slide." });
+      if (notes === "long") add({ kind: "notes_long", severity: "tip", message: "Speaker notes are over 120 words — hard to use while presenting. Keep the key points." });
+      if (notes === "repeat") add({ kind: "notes_repeat", severity: "tip", message: "Speaker notes mostly repeat the slide. Add what you'll say beyond it: an example, a reason, a story." });
+    }
 
     if (!slide.sources.length && slideIndex > 0 && !NO_SOURCE_LAYOUTS.has(slide.layoutId)) {
       const claim = texts.map((t) => ({ t, found: findClaim(t.content) })).find((c) => c.found);
