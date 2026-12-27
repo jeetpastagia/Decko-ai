@@ -114,9 +114,8 @@ export function agendaFromTitles<T extends Planned>(planned: T[], titles: string
   return out;
 }
 
-/** The cover design for a deck type: business decks split, academic decks stay typographic, others go full photo. */
+/** The cover design for a deck type: business and academic decks put the photo beside the title, others go full photo. */
 export function coverFor(deckType: DeckPlan["deckType"] | undefined): LayoutId {
-  if (deckType === "business" || deckType === "pitch" || deckType === "report") return "cover-split";
-  if (deckType === "academic") return "title";
+  if (deckType === "business" || deckType === "pitch" || deckType === "report" || deckType === "academic") return "cover-split";
   return "cover-photo";
 }

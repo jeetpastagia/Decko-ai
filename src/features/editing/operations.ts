@@ -48,7 +48,7 @@ export type Operation =
   | { type: "duplicate_slide"; slideId: string }
   | { type: "delete_slide"; slideId: string }
   | { type: "reorder_slide"; slideId: string; targetIndex: number }
-  | { type: "change_layout"; slideId: string; layoutId: LayoutId }
+  | { type: "change_layout"; slideId: string; layoutId: LayoutId; /** A photo found for a new photo frame (the slide had none). */ photo?: Photo }
   | { type: "replace_slide"; slideId: string; slide: Slide }
   | { type: "update_notes"; slideId: string; speakerNotes: string }
   /** The slide's sources (v3 Sprint 16 part 2). */
@@ -345,8 +345,9 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
     case "change_layout":
       return withSlide(doc, op.slideId, (slide) => {
         if (slide.layoutId === op.layoutId) return slide;
-        // A photo travels with the slide into the "photo" layout.
-        const photo = slidePhoto(slide);
+        // A photo travels with the slide into a photo layout; a slide without one takes the photo found for it.
+        const given = op.photo ? Photo.safeParse(op.photo) : undefined;
+        const photo = slidePhoto(slide) ?? (given?.success ? given.data : undefined);
         const rebuilt = buildSlide(op.layoutId, slideToContent(slide), () => newId("el"), undefined, photo ? { photo } : undefined);
         // Keep identity, notes and sources; only geometry/text boxes change.
         return { ...rebuilt, elements: carryVisuals(slide, rebuilt.elements), id: slide.id, speakerNotes: slide.speakerNotes, sources: slide.sources };
