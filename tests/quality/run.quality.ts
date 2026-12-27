@@ -76,7 +76,7 @@ it("quality benchmark", async () => {
     const outcome = await runCase(test, env.AI_TIMEOUT_MS);
     const score = scoreCase(test, outcome);
     scores.push(score);
-    if (outcome.status === "ok") decks[test.id] = { outline: outcome.outline, layouts: outcome.deck.slides.map((s) => s.layoutId) };
+    if (outcome.status === "ok") decks[test.id] = { outline: outcome.outline, layouts: outcome.deck.slides.map((s) => s.layoutId), deck: outcome.deck };
     const failed = score.checks.filter((c) => !c.pass).map((c) => c.name);
     console.log(`[bench] ${i + 1}/${cases.length} ${test.id} ${score.status} ${(score.ms / 1000).toFixed(1)}s${failed.length ? ` ✗ ${failed.join(", ")}` : " ✓"}`);
     if (gap && i < cases.length - 1) await sleep(gap);
