@@ -22,9 +22,15 @@ export type LayoutId = z.infer<typeof LayoutId>;
  * drawn as a card, a numbered row, a column or a term. `value` is a key number
  * ("numbers" layout), only ever taken from the user's own input.
  */
+/**
+ * Longest text a point may hold (v4 Sprint 20A): generous on purpose — content is never
+ * cut to fit a box; the layout makes room (or the user adjusts it).
+ */
+export const TEXT_MAX = { bullet: 240, side: 200, item: 320, diagramDetail: 300 } as const;
+
 export const SlideItem = z.object({
   label: z.string().trim().max(60).optional(),
-  text: z.string().trim().max(220).optional(),
+  text: z.string().trim().max(TEXT_MAX.item).optional(),
   value: z.string().trim().max(16).optional()
 }).refine((it) => Boolean(it.label || it.text), "An item needs a label or text.");
 export type SlideItem = z.infer<typeof SlideItem>;
@@ -38,11 +44,11 @@ export const SlideContent = z.object({
   eyebrow: z.string().trim().max(60).optional(),
   title: z.string().trim().min(1).max(120),
   subtitle: z.string().trim().max(240).optional(),
-  bullets: z.array(z.string().trim().min(1).max(160)).max(6).optional(),
+  bullets: z.array(z.string().trim().min(1).max(TEXT_MAX.bullet)).max(6).optional(),
   leftHeading: z.string().trim().max(60).optional(),
-  leftBullets: z.array(z.string().trim().min(1).max(120)).max(5).optional(),
+  leftBullets: z.array(z.string().trim().min(1).max(TEXT_MAX.side)).max(5).optional(),
   rightHeading: z.string().trim().max(60).optional(),
-  rightBullets: z.array(z.string().trim().min(1).max(120)).max(5).optional(),
+  rightBullets: z.array(z.string().trim().min(1).max(TEXT_MAX.side)).max(5).optional(),
   stat: z.string().trim().max(16).optional(),
   attribution: z.string().trim().max(120).optional(),
   /** "photo" layout: what the photo should show, in a few English words (used to search stock photos). */
@@ -59,7 +65,7 @@ export const SlideContent = z.object({
   /** "diagram" layout: steps, phases, quadrants or people. Org charts: item 1 leads, the rest report to it. */
   diagram: z.object({
     type: z.enum(diagramTypes),
-    items: z.array(z.object({ label: z.string().trim().min(1).max(80), detail: z.string().trim().max(160).optional() })).min(2).max(8)
+    items: z.array(z.object({ label: z.string().trim().min(1).max(80), detail: z.string().trim().max(TEXT_MAX.diagramDetail).optional() })).min(2).max(8)
   }).optional(),
   /** "table" layout: first row is the header. */
   table: z.array(z.array(z.string().trim().max(120)).min(2).max(5)).min(2).max(8).optional(),
@@ -208,7 +214,7 @@ const visualBox = { x: 6, y: BODY_TOP + 1, width: 88, height: 65 };
 export function bulletsToItems(bullets: string[] | undefined): SlideItem[] {
   return (bullets ?? []).map((b) => {
     const m = /^(.{2,60}?)\s*(?::|\s[–—-])\s+(.{3,})$/.exec(b.trim());
-    return m ? { label: m[1].trim(), text: m[2].trim().slice(0, 220) } : { text: b.trim().slice(0, 220) };
+    return m ? { label: m[1].trim(), text: m[2].trim().slice(0, TEXT_MAX.item) } : { text: b.trim().slice(0, TEXT_MAX.item) };
   }).filter((it) => it.label || it.text);
 }
 
@@ -812,7 +818,7 @@ function visualContent(slide: Slide): Pick<SlideContent, "chart" | "diagram" | "
     }
   }
   const diagram = slide.elements.find((e): e is DiagramElement => e.type === "diagram");
-  const items = diagram?.nodes.filter((n) => n.label.trim()).slice(0, 8).map((n) => ({ label: n.label.trim().slice(0, 80), ...(n.detail?.trim() ? { detail: n.detail.trim().slice(0, 160) } : {}) }));
+  const items = diagram?.nodes.filter((n) => n.label.trim()).slice(0, 8).map((n) => ({ label: n.label.trim().slice(0, 80), ...(n.detail?.trim() ? { detail: n.detail.trim().slice(0, TEXT_MAX.diagramDetail) } : {}) }));
   if (diagram && items && items.length >= 2) out.diagram = { type: diagram.diagramType, items };
   const table = slide.elements.find((e): e is TableElement => e.type === "table");
   if (table && table.rows.length >= 2 && table.rows[0].length >= 2) out.table = table.rows.slice(0, 8).map((r) => r.slice(0, 5).map((c) => c.trim().slice(0, 120)));

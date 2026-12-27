@@ -8,7 +8,7 @@ import type { ImageElement, PresentationDocument, ShapeElement, Slide, SlideElem
 import type { Theme } from "@/slide-engine/themes";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { fonts, type FontId } from "@/slide-engine/fonts";
-import { brokenWordIds, notesProblem, smallBodyIds } from "./inspect";
+import { brokenWordIds, isThinSlide, notesProblem, smallBodyIds } from "./inspect";
 
 export type IssueSeverity = "error" | "warning" | "tip";
 export type IssueKind =
@@ -20,7 +20,7 @@ export type IssueKind =
   // v4 Sprint 19A: writing checks (content-checks.ts).
   | "doubled_word" | "filler_phrase" | "overclaim" | "repeated_sentence"
   // v4 Sprint 19C: text fitting and speaker notes (inspect.ts), years out of order.
-  | "broken_word" | "small_body_text" | "notes_short" | "notes_long" | "notes_repeat" | "out_of_order";
+  | "broken_word" | "small_body_text" | "notes_short" | "notes_long" | "notes_repeat" | "out_of_order" | "thin_slide";
 export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font" | "remove_doubled_word";
 
 export type Issue = {
@@ -273,7 +273,10 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
       add({ kind: "broken_word", severity: "warning", elementId: id, message: "A long word breaks in the middle in this box. Make the text smaller or the box wider, or switch layout.", fix: "shrink_text" });
     }
     for (const id of smallBodyIds(slide).slice(0, 1)) {
-      add({ kind: "small_body_text", severity: "tip", elementId: id, message: "Body text is under about 16 pt — hard to read from the back of a room. Shorten it or switch to a roomier layout." });
+      add({ kind: "small_body_text", severity: "tip", elementId: id, message: "Body text is under about 16 pt — hard to read from the back of a room. Make the box bigger or switch to a roomier layout." });
+    }
+    if (slideIndex > 0 && slideIndex < doc.slides.length - 1 && isThinSlide(slide)) {
+      add({ kind: "thin_slide", severity: "warning", message: "This slide has very little on it. Add the points it should teach, or regenerate it." });
     }
     const back = backwards.get(slideIndex);
     if (back) add({ kind: "out_of_order", severity: "tip", message: `Goes back to ${back.year} after slide ${back.from + 1} (${back.before}). Is the order right for the story?` });

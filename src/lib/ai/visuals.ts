@@ -8,7 +8,7 @@
  *  - the opening slide gets a cover design that suits the deck type.
  * Words are never changed, only how they are drawn.
  */
-import { bulletsToItems, isItemLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, isItemLayout, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 import type { DeckPlan } from "@/features/generation/schemas";
 import { firstYear } from "@/features/quality/content-checks";
 
@@ -46,7 +46,10 @@ function short(text: string, max: number): string {
 const startOf = (it: SlideItem) => (it.label ?? it.text ?? "").trim();
 /** A year anywhere in the point ("launched in 1986"), not just at its start. */
 const yearIn = (it: SlideItem) => firstYear(`${it.label ?? ""} ${it.text ?? ""}`);
-const halfDated = (items: SlideItem[]) => items.filter((it) => yearIn(it) !== undefined).length >= Math.ceil(items.length / 2);
+/** Every point has a year: only then is a list a timeline (an undated step has no place on it). */
+const allDated = (items: SlideItem[]) => items.length > 0 && items.every((it) => yearIn(it) !== undefined);
+/** A timeline point's second line: its date, then its explanation (drawn as a caption). */
+const withDate = (date: string, text?: string) => (text?.trim() ? `${date} · ${text.trim()}` : date).slice(0, TEXT_MAX.diagramDetail);
 const mostly = (items: SlideItem[], test: (it: SlideItem) => boolean) => items.filter(test).length >= Math.ceil(items.length * 0.75);
 
 /** Sentences a redraw leaves off the slide go into the speaker notes, so nothing is lost. */
@@ -58,24 +61,25 @@ function keepInNotes<T extends Planned>(p: T, lines: string[]): T {
 }
 
 function asDiagram<T extends Planned>(p: T, type: "timeline" | "process" | "comparison", items: SlideItem[]): T {
-  // Timeline nodes hold a name and a date: the full sentences stay in the notes.
-  const dropped = type === "timeline" ? items.map((it) => [it.label, it.text].filter(Boolean).join(": ")).filter((l) => l.length > 80) : [];
+  // Every point keeps its whole text on the slide (v4 Sprint 20A): the name in the shape,
+  // the explanation as its caption; a timeline point also shows its date.
   const nodes = items.map((it) => {
     if (type === "timeline") {
-      // Timeline: the date on top (detail), what happened below (label).
       const lead = (it.label ?? it.text ?? "").match(DATE)?.[0];
       if (!lead && it.label && yearIn(it) !== undefined) {
-        // "Official Adoption" + "On January 1, 1983, ARPANET switched…": the name, dated by its year.
-        return { label: short(it.label, 80), detail: String(yearIn(it)) };
+        // "Official Adoption" + "On January 1, 1983, ARPANET switched…": the name, its year, the sentence.
+        return { label: short(it.label, 80), detail: withDate(String(yearIn(it)), it.text) };
       }
-      const date = lead ?? it.label ?? "";
-      const rest = it.label && DATE.test(it.label) ? it.text ?? it.label : (it.text ?? "").replace(DATE, "").replace(/^[\s:–—-]+/u, "");
-      return { label: short(rest || date, 80), detail: short(date, 40) };
+      const year = yearIn(it);
+      const date = lead ?? (it.label && !year ? it.label : year !== undefined ? String(year) : it.label ?? "");
+      const rest = it.label && DATE.test(it.label) ? it.text ?? "" : (it.text ?? "").replace(DATE, "").replace(/^[\s:–—-]+/u, "");
+      // A short event is the point's name; a long one is its caption under the date.
+      return rest.length <= 80 && rest ? { label: rest, detail: short(date, 40) } : { label: short(date, 80), ...(rest ? { detail: rest.slice(0, TEXT_MAX.diagramDetail) } : {}) };
     }
     const label = it.label ?? short(it.text ?? "", 60);
-    return { label: short(label, 80), ...(it.label && it.text ? { detail: short(it.text, 160) } : {}) };
+    return { label: short(label, 80), ...(it.label && it.text ? { detail: it.text.slice(0, TEXT_MAX.diagramDetail) } : {}) };
   });
-  return keepInNotes({ ...p, layoutId: "diagram", content: { ...p.content, bullets: undefined, items: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type, items: nodes } } }, dropped);
+  return { ...p, layoutId: "diagram", content: { ...p.content, bullets: undefined, items: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type, items: nodes } } };
 }
 
 /** The visual a slide's content asks for, or the slide unchanged. */
@@ -83,9 +87,9 @@ export function visualFor<T extends Planned>(p: T): T {
   // A "process" whose steps are mostly dated events is a timeline (sorted by year).
   const d = p.content.diagram;
   const steps = d?.items.map((it) => ({ label: it.label, text: it.detail })) ?? [];
-  if (p.layoutId === "diagram" && d?.type === "process" && steps.length >= 3 && halfDated(steps)) {
+  if (p.layoutId === "diagram" && d?.type === "process" && steps.length >= 3 && allDated(steps)) {
     const items = [...steps].sort((a, b) => (yearIn(a) ?? 0) - (yearIn(b) ?? 0));
-    return keepInNotes({ ...p, content: { ...p.content, diagram: { ...d, type: "timeline", items: items.map((it) => ({ label: it.label, detail: String(yearIn(it) ?? "") })) } } }, items.map((it) => `${it.label}: ${it.text ?? ""}`));
+    return { ...p, content: { ...p.content, diagram: { ...d, type: "timeline", items: items.map((it) => ({ label: it.label, detail: withDate(String(yearIn(it)), it.text) })) } } };
   }
   if (!REDRAWABLE.has(p.layoutId)) return p;
   const items = itemsOf(p);
@@ -114,7 +118,7 @@ export function ensureVisual<T extends Planned>(planned: T[]): T[] {
   const fits = (i: number): "process" | "comparison" | "timeline" | undefined => {
     const p = planned[i];
     const items = itemsOf(p);
-    if (p.layoutId === "agenda" && items.length >= 3 && items.length <= 6) return halfDated(items) ? "timeline" : "process";
+    if (p.layoutId === "agenda" && items.length >= 3 && items.length <= 6) return allDated(items) ? "timeline" : "process";
     if ((p.layoutId === "two-column" || p.layoutId === "columns" || p.layoutId === "cards") && items.length >= 2 && items.length <= 4 && items.every((it) => it.label)) return "comparison";
     return undefined;
   };
@@ -149,8 +153,6 @@ export function coverFor(deckType: DeckPlan["deckType"] | undefined): LayoutId {
 /** An overview slide: its title (or its small label) says agenda, overview, roadmap, "what we will cover"… */
 const AGENDA = /\b(?:agenda|overview|contents|outline|roadmap|what\s+we(?:'|’|\s+wi)ll\s+cover|what\s+we\s+will\s+cover|today(?:'|’)s\s+plan|plan\s+for\s+today)\b/i;
 export const isAgendaSlide = (p: Planned) => AGENDA.test(p.content.title) || AGENDA.test(p.content.eyebrow ?? "");
-/** A recap slide: summary, recap, review, key takeaways, looking back… */
-const RECAP = /\b(?:summary|recap|review|key\s+takeaways|takeaways|looking\s+back|in\s+short|evolution|milestones|conclusion)\b/i;
 
 /** Titles plus points of a slide, for finding its year. */
 const slideText = (p: Planned) => [p.content.title, p.content.subtitle, ...(p.content.bullets ?? []), ...(p.content.items ?? []).flatMap((it) => [it.label, it.text]), ...(p.content.diagram?.items ?? []).flatMap((it) => [it.label, it.detail])].filter(Boolean).join(" ");
@@ -168,26 +170,23 @@ export function ensureTimeline<T extends Planned>(planned: T[]): T[] {
   const forward = dated.slice(1).filter((d, k) => d.y >= dated[k].y).length;
   if (forward / (dated.length - 1) < 0.7) return planned;
   const out = [...planned];
-  const pick = out.findIndex((p, i) => i > 0 && i < out.length - 1 && REDRAWABLE.has(p.layoutId) && p.layoutId !== "two-column" && itemsOf(p).length >= 3 && itemsOf(p).length <= 8 && halfDated(itemsOf(p)));
+  const pick = out.findIndex((p, i) => i > 0 && i < out.length - 1 && REDRAWABLE.has(p.layoutId) && p.layoutId !== "two-column" && itemsOf(p).length >= 3 && itemsOf(p).length <= 8 && allDated(itemsOf(p)));
   if (pick > 0) {
     out[pick] = asDiagram(out[pick], "timeline", itemsOf(out[pick])) as T;
     return out;
   }
-  // The agenda becomes a timeline of the slides that follow; else a recap slide, of the slides before it.
-  const asTimeline = (at: number, from: { y: number; i: number }[]) => {
-    const nodes = from.slice(0, 8).map((d) => ({ label: short(planned[d.i].content.title, 60), detail: String(d.y) }));
-    const was = out[at];
-    out[at] = keepInNotes({ ...was, layoutId: "diagram", content: { ...was.content, items: undefined, bullets: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type: "timeline", items: nodes } } },
-      itemsOf(was).map((it) => [it.label, it.text].filter(Boolean).join(": ")));
-  };
+  // The agenda becomes a timeline of the slides that follow, each with its year; an agenda
+  // point's own sentence stays as that point's caption. (A recap slide keeps its content.)
   const agenda = out.findIndex((p, i) => i > 0 && i < 3 && REDRAWABLE.has(p.layoutId) && isAgendaSlide(p));
   const later = dated.filter((d) => d.i > agenda);
   if (agenda > 0 && later.length >= 3) {
-    asTimeline(agenda, later);
-    return out;
+    const was = out[agenda];
+    const own = itemsOf(was);
+    const textFor = (title: string) => own.find((it) => (it.label ?? "").trim().toLowerCase() === title.trim().toLowerCase())?.text;
+    const nodes = later.slice(0, 8).map((d) => ({ label: short(planned[d.i].content.title, 80), detail: withDate(String(d.y), textFor(planned[d.i].content.title)) }));
+    const used = new Set(later.slice(0, 8).map((d) => planned[d.i].content.title.trim().toLowerCase()));
+    out[agenda] = keepInNotes({ ...was, layoutId: "diagram", content: { ...was.content, items: undefined, bullets: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type: "timeline", items: nodes } } },
+      own.filter((it) => !used.has((it.label ?? "").trim().toLowerCase())).map((it) => [it.label, it.text].filter(Boolean).join(": ")));
   }
-  const recap = out.findIndex((p, i) => i > 2 && i < out.length - 1 && REDRAWABLE.has(p.layoutId) && RECAP.test(p.content.title));
-  const before = dated.filter((d) => d.i < recap);
-  if (recap > 0 && before.length >= 3) asTimeline(recap, before);
   return out;
 }

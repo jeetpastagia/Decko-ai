@@ -3,7 +3,7 @@
  * Trims rather than rejects, and falls back to a safer layout when the chosen
  * one lacks the fields it needs.
  */
-import { bulletsToItems, isCoverLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, isCoverLayout, isItemLayout, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 import { backgroundFits } from "./structure";
 import type { AISlide } from "@/features/generation/schemas";
 
@@ -31,11 +31,11 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     eyebrow: clip(raw.eyebrow, 60),
     title: clip(raw.title, 120) ?? "Untitled",
     subtitle: clip(raw.subtitle, 240),
-    bullets: clipList(raw.bullets, 6, 160),
+    bullets: clipList(raw.bullets, 6, TEXT_MAX.bullet),
     leftHeading: clip(raw.leftHeading, 60),
-    leftBullets: clipList(raw.leftBullets, 5, 120),
+    leftBullets: clipList(raw.leftBullets, 5, TEXT_MAX.side),
     rightHeading: clip(raw.rightHeading, 60),
-    rightBullets: clipList(raw.rightBullets, 5, 120),
+    rightBullets: clipList(raw.rightBullets, 5, TEXT_MAX.side),
     stat: clip(raw.stat, 16),
     attribution: clip(raw.attribution, 120),
     imageQuery: clip(raw.imageQuery, 100),
@@ -45,7 +45,7 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
 }
 
 function fitItems(raw: AISlide["content"]["items"]): Pick<SlideContent, "items"> {
-  const items = (raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, 220), value: clip(it.value, 16) }))
+  const items = (raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16) }))
     .filter((it) => it.label || it.text).slice(0, 8)
     .map((it) => Object.fromEntries(Object.entries(it).filter(([, v]) => v)) as SlideItem);
   return items.length >= 2 ? { items } : {};
@@ -64,7 +64,7 @@ function fitVisuals(raw: AISlide["content"]): Pick<SlideContent, "chart" | "diag
     }
   }
   if (raw.diagram) {
-    const items = raw.diagram.items.map((it) => ({ label: clip(it.label, 80), detail: clip(it.detail, 160) }))
+    const items = raw.diagram.items.map((it) => ({ label: clip(it.label, 80), detail: clip(it.detail, TEXT_MAX.diagramDetail) }))
       .filter((it): it is { label: string; detail: string | undefined } => Boolean(it.label)).slice(0, 8)
       .map((it) => (it.detail ? { label: it.label, detail: it.detail } : { label: it.label }));
     if (items.length >= 2) out.diagram = { type: raw.diagram.type, items };
@@ -93,8 +93,40 @@ export function isGroundedTable(table: SlideContent["table"], sourceText: string
 }
 
 /** Bullets for a visual slide that can't be shown as planned. */
+/** The points a rejected visual leaves behind: its own words first; the subtitle only as a last resort. */
 const fallbackBullets = (c: SlideContent): string[] | undefined =>
-  c.bullets ?? (c.subtitle ? [c.subtitle] : undefined) ?? c.diagram?.items.map((it) => (it.detail ? `${it.label}: ${it.detail}` : it.label)).slice(0, 6) ?? c.table?.slice(1).map((r) => r.filter((x) => !isFigure(x)).join(" · ")).filter(Boolean).slice(0, 6);
+  c.bullets ?? c.items?.map((it) => [it.label, it.text].filter(Boolean).join(": ")).slice(0, 6)
+    ?? c.diagram?.items.map((it) => (it.detail ? `${it.label}: ${it.detail}` : it.label)).slice(0, 6)
+    ?? c.table?.slice(1).map((r) => r.filter((x) => !isFigure(x)).join(" · ")).filter(Boolean).slice(0, 6)
+    ?? (c.subtitle ? [c.subtitle] : undefined);
+
+/** Layouts built around one big thing: little text is right there. */
+const SPARSE_LAYOUTS = new Set<LayoutId>(["title", "cover-photo", "cover-split", "section", "stat", "quote", "chart", "table", "diagram", "closing"]);
+/** A point that is really an instruction to the writer ("Explain the technology…"), not content. */
+const INSTRUCTION = /^(?:explain|describe|discuss|introduce|show|cover|outline|present|highlight|summari[sz]e|define|list|walk through)\b/i;
+const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
+
+/**
+ * A content slide left nearly empty — a rejected chart, a one-line slide, an instruction
+ * written as a point — is refilled from the approved outline's key points for that slide
+ * (v4 Sprint 20A). Never removes anything the slide already says.
+ */
+export function fillThin(p: { layoutId: LayoutId; content: SlideContent }, keyPoints: string[] = [], minWords = 15): { layoutId: LayoutId; content: SlideContent } {
+  if (SPARSE_LAYOUTS.has(p.layoutId) || isCoverLayout(p.layoutId)) return p;
+  const c = p.content;
+  const lines = [...(c.bullets ?? []), ...(c.items ?? []).map((it) => [it.label, it.text].filter(Boolean).join(" ")), ...(c.leftBullets ?? []), ...(c.rightBullets ?? [])];
+  const real = lines.filter((l) => !INSTRUCTION.test(l.trim()));
+  if (real.length >= 2 && wordCount(real.join(" ")) >= minWords) return p;
+  const seen = new Set(real.map((l) => l.trim().toLowerCase()));
+  const extra = keyPoints.map((k) => k.trim()).filter((k) => k && !INSTRUCTION.test(k) && !seen.has(k.toLowerCase()));
+  if (!extra.length) return p;
+  if (isItemLayout(p.layoutId) && c.items?.length) {
+    const kept = c.items.filter((it) => !INSTRUCTION.test([it.label, it.text].filter(Boolean).join(" ")));
+    return { layoutId: p.layoutId, content: { ...c, items: [...kept, ...bulletsToItems(extra)].slice(0, 8) } };
+  }
+  if (c.leftBullets?.length || c.rightBullets?.length) return p;
+  return { layoutId: p.layoutId, content: { ...c, items: undefined, bullets: [...real, ...extra].slice(0, 6).map((b) => b.slice(0, TEXT_MAX.bullet)) } };
+}
 const asBullets = (c: SlideContent): { layoutId: LayoutId; content: SlideContent } =>
   ({ layoutId: "bullets", content: { ...c, bullets: fallbackBullets(c), chart: undefined, table: undefined, diagram: undefined, subtitle: undefined } });
 
@@ -143,7 +175,9 @@ const withItems = (layoutId: LayoutId, c: SlideContent, items: SlideItem[]) => (
 export function fitLayout(layoutId: LayoutId, content: SlideContent, index: number, sourceText = ""): { layoutId: LayoutId; content: SlideContent } {
   switch (layoutId) {
     case "cards": {
-      const items = itemsFrom(content).slice(0, 6);
+      // More points than cards hold: the numbered list holds up to 8 (never cut, v4 Sprint 20A).
+      const items = itemsFrom(content);
+      if (items.length > 6) return fitLayout("agenda", content, index, sourceText);
       return items.length >= 2 ? withItems("cards", content, items) : { layoutId: "bullets", content };
     }
     case "agenda": {
@@ -156,8 +190,8 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       return items.length >= 2 && items.length <= 4 && items.every((it) => it.label && it.text) ? withItems("columns", content, items) : fitLayout("cards", content, index, sourceText);
     }
     case "terms": {
-      const items = itemsFrom(content).slice(0, 6);
-      return items.length >= 2 && items.every((it) => it.label && it.text) ? withItems("terms", content, items) : fitLayout("agenda", content, index, sourceText);
+      const items = itemsFrom(content);
+      return items.length >= 2 && items.length <= 6 && items.every((it) => it.label && it.text) ? withItems("terms", content, items) : fitLayout("agenda", content, index, sourceText);
     }
     case "numbers": {
       // Key numbers only when every figure is the user's own (same rule as stat slides).
@@ -220,7 +254,7 @@ export function overLimitText(raw: { bullets?: string[]; leftBullets?: string[];
   // Too long, or past the number of points a list keeps.
   const list = (l: string[] | undefined, keep: number, max: number) => (l ?? []).flatMap((b, i) => (i >= keep ? [b.trim()] : long(b, max)));
   return [
-    ...list(raw.bullets, 6, 160), ...list(raw.leftBullets, 5, 120), ...list(raw.rightBullets, 5, 120),
-    ...(raw.items ?? []).flatMap((it, i) => (i >= 8 ? [[it.label, it.text].filter(Boolean).join(": ")] : long(it.text, 220).map((t) => (it.label ? `${it.label}: ${t}` : t))))
+    ...list(raw.bullets, 6, TEXT_MAX.bullet), ...list(raw.leftBullets, 5, TEXT_MAX.side), ...list(raw.rightBullets, 5, TEXT_MAX.side),
+    ...(raw.items ?? []).flatMap((it, i) => (i >= 8 ? [[it.label, it.text].filter(Boolean).join(": ")] : long(it.text, TEXT_MAX.item).map((t) => (it.label ? `${it.label}: ${t}` : t))))
   ].filter(Boolean);
 }

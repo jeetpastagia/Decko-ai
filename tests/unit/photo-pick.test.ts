@@ -155,10 +155,26 @@ describe("the look step", () => {
       "lava flow on rocks": [cand("l1", "lava flow sign")],
       "molten lava river close up": [cand("l9", "molten lava river close up")]
     });
-    const provider = seeing(() => ({ picks: [{ slide: 2, photo: "S2-A" }, { slide: 3, photo: null, betterSearch: "molten lava river close up" }] }));
+    const provider = seeing((input) => {
+      const asked = (input.user as { slides: { slide: number }[] }).slides.map((x) => x.slide);
+      // First look: rejects slide 3; second look (slide 3's new candidates): accepts.
+      return asked.length > 1 ? { picks: [{ slide: 2, photo: "S2-A" }, { slide: 3, photo: null, betterSearch: "molten lava river close up" }] } : { picks: [{ slide: 3, photo: "S3-A" }] };
+    });
     const deck = await generateDeck(provider, request, outline, 5000, finder);
     expect(find).toHaveBeenCalledWith("molten lava river close up", expect.anything());
+    expect(provider.calls.filter((c) => c.task === "photo_look")).toHaveLength(2);
     expect(slidePhoto(deck.slides[2])?.id).toBe("l9");
+  });
+
+  it("drops the new photo when the second look rejects it too", async () => {
+    const { finder } = finderWith({
+      "volcano eruption at night": [cand("e1", "volcano eruption at night")],
+      "lava flow on rocks": [cand("l1", "lava flow sign")],
+      "molten lava river close up": [cand("l9", "molten lava river close up")]
+    });
+    const provider = seeing(() => ({ picks: [{ slide: 2, photo: "S2-A" }, { slide: 3, photo: null, betterSearch: "molten lava river close up" }] }));
+    const deck = await generateDeck(provider, request, outline, 5000, finder);
+    expect(deck.slides[2].layoutId).not.toMatch(/photo/);
   });
 
   it("searches with fewer words when long, specific words find nothing", async () => {

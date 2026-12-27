@@ -20,9 +20,9 @@ import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, photoLookSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, repairSystemPrompt, slidesSystemPrompt } from "./prompts";
-import { inspectPlanned, moveExtraToNotes, REPAIRABLE, repairLayouts, wordBudget, type RepairSlide } from "./repair";
-import { fits, fitScore } from "@/features/quality/inspect";
+import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, photoLookSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { inspectPlanned, repairLayouts, type RepairSlide } from "./repair";
+import { fits } from "@/features/quality/inspect";
 import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
 import { modelCatalog } from "@/features/models/catalog";
 import { AICritique, cleanCritique, Critique, type CritiqueRequest } from "@/features/critic/review";
@@ -33,7 +33,7 @@ import { researchTopic } from "./research";
 import { documentSources, type ResearchSource } from "@/features/research/sources";
 import { buildSourcesSlides } from "@/features/research/slide";
 import type { SourceReference } from "@/slide-engine/schema";
-import { clip, fitContent, fitLayout, fitPosition, overLimitText, tidyEyebrow } from "./fit-content";
+import { clip, fillThin, fitContent, fitLayout, fitPosition, overLimitText, tidyEyebrow } from "./fit-content";
 
 import { frameAspect, isCover, lookRequest, orientationFor, photoQueries, photoScore, previewUrl, rankPhotos, isAbstractSlide, type ImageData, type PhotoCandidate, type PhotoFinder } from "./photo-pick";
 export type { PhotoFinder } from "./photo-pick";
@@ -114,6 +114,8 @@ async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }
   if (look) {
     const taken = new Set<string>();
     let searches = 0;
+    // Slides that searched again: their new candidates are looked at too (one more call).
+    const second: PhotoCandidate[][] = planned.map(() => []);
     for (const i of order) {
       const verdict = look.get(i);
       if (!verdict) continue;
@@ -121,14 +123,22 @@ async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }
         picks[i] = verdict.pick;
       } else if (verdict.betterSearch && searches++ < MAX_RESEARCH) {
         const more = await search(verdict.betterSearch, planned[i].layoutId);
-        const best = rankPhotos(more, { ...ctx(i, chosen), slide: { ...planned[i].content, imageQuery: verdict.betterSearch } }, new Set([...taken, ...ranked[i].map((c) => c.id)]))[0];
+        const list = rankPhotos(more, { ...ctx(i, chosen), slide: { ...planned[i].content, imageQuery: verdict.betterSearch } }, new Set([...taken, ...ranked[i].map((c) => c.id)]));
+        const best = list[0];
         picks[i] = best && photoScore(best, { ...ctx(i, chosen), slide: { ...planned[i].content, imageQuery: verdict.betterSearch } }) >= 0 ? best : undefined;
+        if (picks[i]) second[i] = list;
       } else {
         picks[i] = undefined;
       }
       // Two slides never share a photo: the later one takes its next candidate.
       if (picks[i] && taken.has(picks[i]!.id)) picks[i] = ranked[i].find((c) => !taken.has(c.id));
       if (picks[i]) taken.add(picks[i]!.id);
+    }
+    const again = order.filter((i) => second[i].length);
+    if (again.length) {
+      const verdicts = await lookAtPhotos(provider!, findPhotos, planned, again, second, aspects, deckTitle, timeoutMs);
+      // Seen and rejected again: no photo (a text layout) rather than a poor one. A failed call keeps the code's pick.
+      if (verdicts) for (const i of again) picks[i] = verdicts.get(i)?.pick;
     }
   }
   return picks.map((p) => (p ? asPhoto(p) : undefined));
@@ -402,7 +412,8 @@ export async function generateDeck(
       // "the the" and other doubled words never reach a slide (v4 Sprint 19A).
       const raw = mapStrings(given, fixDoubledWords);
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
-      const fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
+      // A slide left nearly empty (a rejected visual, one line, an instruction) gets the outline's points.
+      const fitted = index > 0 && index < total - 1 && plan.kind !== "thank-you" ? fillThin(fitLayout(placed.layoutId, placed.content, index, sourceText), plan.keyPoints) : fitLayout(placed.layoutId, placed.content, index, sourceText);
       // Text the content limits shorten is kept, in full, in the notes (never lost silently).
       const longer = overLimitText(raw.content);
       const notes = [clip(raw.speakerNotes, 2000) ?? "", ...longer.map((t) => `Full point: ${t}`)].filter(Boolean).join("\n");
@@ -417,7 +428,7 @@ export async function generateDeck(
   const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
   const photos = await pickPhotos(withPhotos, findPhotos, outline.title, provider, timeoutMs);
   // Render → Inspect → Repair → Validate before the deck is delivered (Sprint 19C).
-  const checked = await repairDeck(provider, withPhotos.map((p, i) => (isPhotoLayout(p.layoutId) && !photos[i] ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p)), photos, timeoutMs);
+  const checked = repairDeck(withPhotos.map((p, i) => (isPhotoLayout(p.layoutId) && !photos[i] ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p)), photos);
   const accessedAt = new Date().toISOString();
   const slides = checked.map((p, i) => {
     const photo = photos[i];
@@ -454,82 +465,27 @@ export async function generateDeck(
   return valid.data;
 }
 
-/** Code-only repair for one slide (regenerate, Copilot): a roomier layout, then extra points into the notes. */
+/**
+ * Code-only repair for one slide (Regenerate, Copilot): a roomier layout for the same
+ * content when it does not fit. Content is never shortened or moved off the slide
+ * (v4 Sprint 20A): what still does not fit stays, and the Check tab points it out.
+ */
 function fitSlide(p: RepairSlide, photo?: Photo): RepairSlide {
-  const [switched] = repairLayouts([p], [photo]).slides;
-  return fits(inspectPlanned(switched, photo)) ? switched : moveExtraToNotes(switched, photo).slide;
-}
-
-/** The AI repair's answer: shorter text for the slides that did not fit. */
-const AIRepair = z.object({
-  slides: z.array(z.object({ slide: z.number().int(), content: AISlide.shape.content.partial(), notesAddition: z.string().optional() })).max(12)
-});
-
-/** Puts an AI repair's shorter text into a slide; charts, numbers, photos and values stay. */
-function mergeRepair<T extends RepairSlide>(p: T, fix: z.infer<typeof AIRepair>["slides"][number]): T {
-  const changed: Partial<SlideContent> = {};
-  for (const key of REPAIRABLE) {
-    const v = fix.content[key];
-    if (v === undefined || (Array.isArray(v) && !v.length) || (typeof v === "string" && !v.trim())) continue;
-    if (key === "items") {
-      const old = p.content.items ?? [];
-      changed.items = (v as SlideContent["items"])!.map((it, k) => ({ ...old[k], ...it }));
-    } else (changed as Record<string, unknown>)[key] = v;
-  }
-  const content = fitContent(mapStrings({ ...p.content, ...changed }, fixDoubledWords) as SlideContent);
-  const extra = clip(fix.notesAddition, 1500);
-  return { ...p, content, speakerNotes: extra ? `${p.speakerNotes.trim()}\n${extra}`.trim() : p.speakerNotes };
+  return repairLayouts([p], [photo]).slides[0];
 }
 
 /**
- * Repair (ADR-045): roomier layouts in code; then one bounded AI call shortens the
- * slides that still do not fit (at most 8, one request per deck); then whatever still
- * does not fit moves into the speaker notes. Validate = the same inspection again.
- * Logs counts only, never content.
+ * Render → Inspect → Repair → Validate before a deck is delivered (v4 Sprint 19C, ADR-045;
+ * changed in Sprint 20A, ADR-046): every slide is built and inspected; a slide whose text
+ * does not fit takes a roomier layout that holds the same content. Nothing is shortened,
+ * cut or moved into the notes to fit a box — the owner's rule: full content on the slide,
+ * the user adjusts the layout if needed. Counts are logged, never content.
  */
-export async function repairDeck<T extends RepairSlide>(provider: DeckoAIProvider, planned: T[], photos: (Photo | undefined)[], timeoutMs: number): Promise<T[]> {
+export function repairDeck<T extends RepairSlide>(planned: T[], photos: (Photo | undefined)[]): T[] {
   const layout = repairLayouts(planned, photos);
-  let slides = planned.map((p, i) => ({ ...p, layoutId: layout.slides[i].layoutId }));
-  let shortened = 0;
-  if (layout.failing.length) {
-    const batch = layout.failing.slice(0, 8);
-    try {
-      const answer = await callValidated(provider, {
-        task: "slide_repair",
-        system: repairSystemPrompt,
-        user: {
-          slides: batch.map((i) => {
-            const c = slides[i].content;
-            const points = (c.items?.length ?? 0) || (c.bullets?.length ?? 0) || 4;
-            return { slide: i + 1, layoutId: slides[i].layoutId, budget: wordBudget(slides[i].layoutId, points), content: Object.fromEntries(REPAIRABLE.filter((k) => c[k] !== undefined).map((k) => [k, c[k]])) };
-          })
-        },
-        timeoutMs: Math.min(timeoutMs, 45_000)
-      }, AIRepair);
-      for (const fix of answer.slides) {
-        const i = fix.slide - 1;
-        if (!batch.includes(i)) continue;
-        const merged = mergeRepair(slides[i], fix);
-        if (fitScore(inspectPlanned(merged, photos[i])) < fitScore(inspectPlanned(slides[i], photos[i]))) {
-          slides[i] = merged;
-          shortened++;
-        }
-      }
-    } catch (error) {
-      // The repair is a bonus: a failed call leaves the code repairs in place.
-      console.warn(`[ai] task=slide_repair failed code=${error instanceof AIError ? error.code : "unknown"}`);
-    }
-  }
-  let moved = 0;
-  let remaining = 0;
-  slides = slides.map((p, i) => {
-    if (fits(inspectPlanned(p, photos[i]))) return p;
-    const r = moveExtraToNotes(p, photos[i]);
-    moved += r.moved;
-    if (!fits(inspectPlanned(r.slide, photos[i]))) remaining++;
-    return { ...p, ...r.slide };
-  });
-  console.info(`[ai] task=quality slides=${planned.length} switched=${layout.switched.length} shortened=${shortened} movedToNotes=${moved} remaining=${remaining}`);
+  const slides = planned.map((p, i) => ({ ...p, layoutId: layout.slides[i].layoutId }));
+  const remaining = slides.filter((p, i) => !fits(inspectPlanned(p, photos[i]))).length;
+  console.info(`[ai] task=quality slides=${planned.length} switched=${layout.switched.length} remaining=${remaining}`);
   return slides;
 }
 
