@@ -10,7 +10,7 @@ const icons: Record<IssueSeverity, React.ReactNode> = {
   tip: <Lightbulb size={14} className="text-[var(--ed-accent)]" aria-label="Tip" />
 };
 
-const fixLabels: Record<IssueFix, string> = { shrink_text: "Shrink text to fit", delete_element: "Remove box", move_inside: "Move onto the slide", match_font: "Use the same font" };
+const fixLabels: Record<IssueFix, string> = { shrink_text: "Shrink text to fit", delete_element: "Remove box", move_inside: "Move onto the slide", match_font: "Use the same font", remove_doubled_word: "Remove the repeat" };
 
 type Props = {
   issues: Issue[];

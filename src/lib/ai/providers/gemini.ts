@@ -5,6 +5,15 @@ import type { GroundedAnswer } from "@/features/research/sources";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_ATTEMPTS = 3;
 
+/**
+ * Block only clearly harmful output (v4 Sprint 19A): the default thresholds also refused
+ * educational decks on topics like drug awareness, cyber safety or history of wars.
+ * The prompts still require a factual, educational treatment.
+ */
+export const SAFETY_SETTINGS = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT", "HARM_CATEGORY_CIVIC_INTEGRITY"].map(
+  (category) => ({ category, threshold: "BLOCK_ONLY_HIGH" })
+);
+
 type GeminiOptions = { apiKey: string; model: string; thinkingLevel?: string };
 
 type GroundingMetadata = {
@@ -78,6 +87,7 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
 
     const body = {
       systemInstruction: { parts: [{ text: input.system }] },
+      safetySettings: SAFETY_SETTINGS,
       contents: [{ role: "user", parts: [{ text: JSON.stringify(input.user) }, ...attachmentParts(input)] }],
       generationConfig: {
         responseMimeType: "application/json",
@@ -121,6 +131,7 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
     if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
     const json = await post({
       systemInstruction: { parts: [{ text: input.system }] },
+      safetySettings: SAFETY_SETTINGS,
       contents: [{ role: "user", parts: [{ text: input.prompt }] }],
       tools: [{ google_search: {} }],
       generationConfig: { temperature: 0.3, ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}) }

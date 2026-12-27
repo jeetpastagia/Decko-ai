@@ -5,12 +5,27 @@
  * Pure and shared: the server applies them, the create screen shows them.
  */
 import { MAX_OUTLINE_SLIDES, MIN_SLIDES } from "./schemas";
+import { chartTypes } from "@/slide-engine/schema";
+
+/** A chart the user asked for, with numbers they wrote themselves (v4 Sprint 19A). */
+export type ChartRequest = {
+  type: (typeof chartTypes)[number];
+  /** 0-based slide index, when the prompt names one ("on slide 4"). */
+  position?: number;
+  categories: string[];
+  values: number[];
+  valueSuffix?: string;
+};
 
 export type PromptRules = {
   /** Total slides the deck must have, thank-you slide included. */
   slides?: { min: number; max: number };
   /** true = end with a thank-you slide, false = no thank-you slide. */
   thankYouSlide?: boolean;
+  /** Slide titles the user fixed, in order ("headings in this order: A, B, C"). */
+  headings?: string[];
+  /** Charts the user asked for, with their own data. */
+  charts?: ChartRequest[];
 };
 
 const WORDS: Record<string, number> = {
@@ -51,7 +66,100 @@ export function readPromptRules(prompt: string): PromptRules {
 
   if (NO_THANKS.test(text)) rules.thankYouSlide = false;
   else if (WANT_THANKS.test(text)) rules.thankYouSlide = true;
+  const headings = readHeadings(prompt);
+  if (headings) rules.headings = headings;
+  const charts = readCharts(text);
+  if (charts.length) rules.charts = charts;
   return rules;
+}
+
+// "headings (in this order): A, B, C", "slide titles: …", "sections: …", "in this order: …".
+// Only explicit words: "Topic: A, B and C" describes the subject, not the slides.
+const HEADINGS_RE = /(?:\b(?:headings?|slide\s+titles?|sections?)\b[^:\n]{0,30}?|\bin\s+(?:this|the\s+following)\s+order\b[^:\n]{0,10}?)\s*:/iu;
+const LIST_MARK = /^\s*(?:[-*•▪◦]|\d{1,2}[.)]|[a-z][.)])\s+/iu;
+
+/** Split one line of headings: commas, semicolons, arrows, pipes; "A, B and C" too. */
+function splitHeadings(line: string): string[] {
+  return line
+    .split(/\s*(?:,|;|\||→|->|=>|\s\/\s)\s*/u)
+    .flatMap((part, i, all) => (i === all.length - 1 && all.length > 1 ? part.split(/\s+(?:and|&)\s+(?=\S)/iu).slice(0, 2) : [part]))
+    .map((h) => h.replace(LIST_MARK, "").replace(/^(?:and|then)\s+/iu, "").replace(/^["'“‘]+|["'”’.]+$/gu, "").trim())
+    .filter(Boolean);
+}
+
+/**
+ * Headings the user fixed. Either the rest of the line after "headings:" (until a sentence
+ * end), or a list on the following lines ("- A" / "1. B"). 2–20 headings of at most 12 words.
+ */
+export function readHeadings(prompt: string): string[] | undefined {
+  const match = HEADINGS_RE.exec(prompt);
+  if (!match) return undefined;
+  const rest = prompt.slice(match.index + match[0].length);
+  const firstLine = rest.split("\n")[0].trim();
+  let found: string[];
+  if (firstLine) {
+    // A sentence end (". " before a capital) closes the list; "vs." inside a heading survives.
+    const sentence = firstLine.split(/(?<!\bvs)\.\s+(?=\p{Lu})/u)[0];
+    found = splitHeadings(sentence);
+  } else {
+    const lines = rest.split("\n").slice(1);
+    found = [];
+    for (const line of lines) {
+      if (!line.trim()) { if (found.length) break; continue; }
+      if (!LIST_MARK.test(line)) break;
+      found.push(...splitHeadings(line.replace(LIST_MARK, "")));
+    }
+  }
+  const headings = found.map((h) => h.slice(0, 120)).filter((h) => h.split(/\s+/).length <= 12);
+  if (headings.length < 2 || headings.length !== found.length) return undefined;
+  return headings.slice(0, 20);
+}
+
+const CHART_RE = new RegExp(String.raw`\b(${chartTypes.join("|")})\s+(?:chart|graph)\b`, "giu");
+const NUMBER_PAIR = /^(.+?)\s*(?::|=|-|–|—|\bat\b|\bis\b|\bwas\b)?\s*(-?\d+(?:\.\d+)?)\s*(%|percent\b)?$/iu;
+const CONNECTORS = /^(?:(?:of|with|showing|shows|for|comparing|compare|on|about|the|data|values?|numbers?|and|where|like)\s+)+/iu;
+
+/** "label number" pairs from a list like "Teachers 45%, Students 60%, Parents 30%". */
+function numberPairs(text: string): { label: string; value: number; percent: boolean }[] {
+  const pairs: { label: string; value: number; percent: boolean }[] = [];
+  // "and" only splits after a number ("A 45% and B 60%"), so "Research and Development 40%" stays one label.
+  for (const raw of text.split(/\s*[,;]\s*|(?<=\d%?)\s+and\s+/iu)) {
+    const part = raw.replace(CONNECTORS, "").replace(/[.!?)]+$/u, "").replace(/^["'“(]+|["'”]+$/gu, "").trim();
+    const m = NUMBER_PAIR.exec(part);
+    if (!m) continue;
+    const label = m[1].replace(CONNECTORS, "").replace(/[:=-]\s*$/u, "").trim();
+    if (!label || label.length > 40 || label.split(/\s+/).length > 5 || /^slides?\b/iu.test(label)) continue;
+    pairs.push({ label, value: Number(m[2]), percent: Boolean(m[3]) });
+  }
+  return pairs;
+}
+
+/**
+ * Chart requests: "(slide N …) a <type> chart" with "label number" pairs in the same
+ * sentence (after a colon, if there is one) or in the sentence just before it.
+ */
+export function readCharts(text: string): ChartRequest[] {
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/u).filter((s) => s.trim());
+  const out: ChartRequest[] = [];
+  sentences.forEach((sentence, i) => {
+    for (const m of sentence.matchAll(CHART_RE)) {
+      const after = sentence.slice((m.index ?? 0) + m[0].length);
+      const colon = sentence.lastIndexOf(":");
+      const own = numberPairs(colon > (m.index ?? 0) ? sentence.slice(colon + 1) : after);
+      const pairs = own.length >= 2 ? own : i > 0 ? numberPairs(sentences[i - 1].slice(sentences[i - 1].lastIndexOf(":") + 1)) : [];
+      if (pairs.length < 2) continue;
+      const slide = /\bslide\s+(?:no\.?\s*|number\s+|#)?(\d{1,2})\b/iu.exec(sentence);
+      const percent = pairs.every((p) => p.percent);
+      out.push({
+        type: m[1].toLowerCase() as ChartRequest["type"],
+        ...(slide && Number(slide[1]) >= 1 ? { position: Number(slide[1]) - 1 } : {}),
+        categories: pairs.slice(0, 12).map((p) => p.label),
+        values: pairs.slice(0, 12).map((p) => p.value),
+        ...(percent ? { valueSuffix: "%" } : {})
+      });
+    }
+  });
+  return out.slice(0, 4);
 }
 
 /** One line for the create screen, or undefined when the prompt sets nothing. */
@@ -60,5 +168,7 @@ export function describePromptRules(rules: PromptRules): string | undefined {
   if (rules.slides) parts.push(rules.slides.min === rules.slides.max ? `exactly ${rules.slides.min} slides` : `${rules.slides.min}–${rules.slides.max} slides`);
   if (rules.thankYouSlide === false) parts.push("no thank-you slide");
   if (rules.thankYouSlide === true && !rules.slides) parts.push("a thank-you slide");
+  if (rules.headings) parts.push(`${rules.headings.length} fixed headings in your order`);
+  if (rules.charts) parts.push(rules.charts.length === 1 ? `a ${rules.charts[0].type} chart with your numbers` : `${rules.charts.length} charts with your numbers`);
   return parts.length ? `From your prompt: ${parts.join(", ")}.` : undefined;
 }

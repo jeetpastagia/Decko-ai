@@ -6,6 +6,7 @@
  */
 import type { Outline } from "@/features/generation/schemas";
 import type { PresentationDocument, Slide } from "@/slide-engine/schema";
+import { doubledWords, fillerPhrases, overclaims, repeatedSentences } from "@/features/quality/content-checks";
 
 export type BenchExpect = {
   /** Total slides in the deck (thank-you included). */
@@ -52,6 +53,9 @@ export type StructureStats = {
   notesWordsPerSlide: number;
 };
 
+/** Writing problems in a deck (v4 Sprint 19A): counts over slide text. */
+export type WritingStats = { doubledWords: number; fillerPhrases: number; overclaims: number; repeatedSentences: number };
+
 export type CaseScore = {
   id: string;
   category: string;
@@ -61,6 +65,7 @@ export type CaseScore = {
   ms: number;
   checks: CheckResult[];
   structure?: StructureStats;
+  writing?: WritingStats;
 };
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -104,6 +109,12 @@ export function structureStats(deck: PresentationDocument): StructureStats {
     wordsPerSlide: content.length ? Math.round(content.reduce((n, s) => n + words(slideText(s)), 0) / content.length) : 0,
     notesWordsPerSlide: content.length ? Math.round(content.reduce((n, s) => n + words(s.speakerNotes), 0) / content.length) : 0
   };
+}
+
+export function writingStats(deck: PresentationDocument): WritingStats {
+  const texts = deck.slides.map(slideText);
+  const count = (find: (t: string) => string[]) => texts.reduce((n, t) => n + find(t).length, 0);
+  return { doubledWords: count(doubledWords), fillerPhrases: count(fillerPhrases), overclaims: count(overclaims), repeatedSentences: repeatedSentences(texts).length };
 }
 
 export function scoreCase(test: BenchCase, outcome: BenchOutcome): CaseScore {
@@ -151,7 +162,10 @@ export function scoreCase(test: BenchCase, outcome: BenchOutcome): CaseScore {
   if (expect.chart) {
     checks.push({ name: "has chart", pass: deck.slides.some((s) => s.elements.some((e) => e.type === "chart")) });
   }
-  return { ...base, checks, structure: structureStats(deck) };
+  const writing = writingStats(deck);
+  // A doubled word ("the the") is always a defect, whatever the prompt.
+  checks.push({ name: "no doubled words", pass: writing.doubledWords === 0, detail: writing.doubledWords ? `${writing.doubledWords} found` : undefined });
+  return { ...base, checks, structure: structureStats(deck), writing };
 }
 
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : 100);
@@ -173,6 +187,8 @@ export type BenchSummary = {
   allChecksPassed: number;
   medianSeconds: number;
   structure: { distinctLayouts: number; adjacentRepeats: number; bulletShare: number; photoSlides: number; visualSlides: number; wordsPerSlide: number; notesWordsPerSlide: number };
+  /** Averages per deck. */
+  writing: WritingStats;
   byCategory: Record<string, { cases: number; allChecksPassed: number; blocked: number }>;
   failures: { id: string; checks: string[] }[];
 };
@@ -210,6 +226,12 @@ export function summarize(scores: CaseScore[]): BenchSummary {
       wordsPerSlide: avg(stats.map((s) => s.wordsPerSlide)),
       notesWordsPerSlide: avg(stats.map((s) => s.notesWordsPerSlide))
     },
+    writing: {
+      doubledWords: avg(ok.map((s) => s.writing?.doubledWords ?? 0)),
+      fillerPhrases: avg(ok.map((s) => s.writing?.fillerPhrases ?? 0)),
+      overclaims: avg(ok.map((s) => s.writing?.overclaims ?? 0)),
+      repeatedSentences: avg(ok.map((s) => s.writing?.repeatedSentences ?? 0))
+    },
     byCategory,
     failures: scores.filter((s) => !s.checks.every((c) => c.pass)).map((s) => ({ id: s.id, checks: s.checks.filter((c) => !c.pass).map((c) => (c.detail ? `${c.name}: ${c.detail}` : c.name)) }))
   };
@@ -235,6 +257,10 @@ export function reportMarkdown(summary: BenchSummary, meta: { model: string; dat
     "## Deck structure (averages per deck)",
     "",
     `Distinct layouts ${summary.structure.distinctLayouts} · same layout twice in a row ${summary.structure.adjacentRepeats} · plain bullet share ${Math.round(summary.structure.bulletShare * 100)}% · photo slides ${summary.structure.photoSlides} · chart/diagram/table slides ${summary.structure.visualSlides} · words per slide ${summary.structure.wordsPerSlide} · notes words per slide ${summary.structure.notesWordsPerSlide}`,
+    "",
+    "## Writing (averages per deck)",
+    "",
+    `Doubled words ${summary.writing.doubledWords} · generic AI phrases ${summary.writing.fillerPhrases} · overclaims ${summary.writing.overclaims} · near-repeated sentences ${summary.writing.repeatedSentences}`,
     "",
     "## By category",
     "",

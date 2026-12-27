@@ -2,7 +2,7 @@ import { layouts } from "@/slide-engine/layouts";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2026-12-29.1";
+export const PROMPT_VERSION = "2026-12-30.1";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -10,6 +10,16 @@ const VISUAL_RULES = [
   "- diagram layout: when structure explains the idea better than bullets; use it for about one in five content slides. \"diagram\": type and 2–8 items with a short label (1–5 words) and an optional detail (under 20 words). process = ordered steps; flowchart = steps that lead to each other; timeline = phases, detail is the date or period; comparison = 2–4 options, detail describes each; swot = exactly 4 items in the order Strengths, Weaknesses, Opportunities, Threats, detail lists 1–3 short points; org = item 1 is the leader, detail is the role; cycle = a repeating loop.",
   "- table layout: compare items across attributes. \"table\": first row is the header, then 1–7 rows; 2–5 columns; cells under 8 words. Figures in cells only when the input gives them.",
   "- Never use chart, diagram or table on the first or last slide."
+].join("\n");
+
+/** Writing quality (v4 Sprint 19A, ADR-043), shared by outline and slide writing. */
+const WRITING_RULES = [
+  "- Be specific: name real mechanisms, examples, tools, groups, places or dates the audience would recognise. Each point must teach something; cut anything the audience already knows.",
+  "- No filler or hype. Never use: \"in today's fast-paced world\", \"game-changer\", \"unlock\", \"delve\", \"seamlessly\", \"robust\", \"actionable insights\", \"revolutionize\", \"cutting-edge\", \"harness the power\", \"pivotal role\", \"comprehensive\".",
+  "- No exaggeration: avoid \"completely\", \"fully\", \"always\", \"guarantees\", \"ensures all\", \"eliminates\". Say what is typically true, and name limits or trade-offs where they exist.",
+  "- Never repeat a sentence or the same point on two slides; each slide adds something new.",
+  "- Match the audience level: beginner = plain words, define terms, everyday examples; intermediate = practical detail; expert = precise terms, evidence and nuance; mixed = plain words with one deeper detail per slide.",
+  "- Sensitive topics (health, crime, safety, politics, abuse, drugs, extremism, war) are allowed: treat them factually and educationally, focused on awareness, prevention, support and understanding, never giving instructions that enable harm."
 ].join("\n");
 
 const DATA_RULE =
@@ -26,6 +36,16 @@ Rules:
 - purpose: one sentence on what the slide must achieve for the audience.
 - Write in the requested language, for the requested audience and tone.
 - Do not invent statistics, quotes or sources. If a number is illustrative, say so.
+${WRITING_RULES}
+Understanding the request ("plan", always fill it):
+- purpose: one sentence on what the deck must achieve for this audience.
+- audienceLevel: beginner, intermediate, expert or mixed, from the audience and topic.
+- deckType: educational, business, pitch, report, training, academic, awareness, personal or other.
+- assumptions: 0–3 short assumptions you made where the request was vague (e.g. "Assumes a school, not university, setting").
+- conflict: ONLY when two parts of the request genuinely contradict each other (e.g. "3 slides" but a list of 10 required topics, or "for children" with "technical deep dive"): one short question and 2–4 short answer options. Otherwise omit conflict.
+- Story: order slides so each builds on the last (context → problem or need → explanation → examples or evidence → impact → what to do next), adapted to the deckType.
+Fixed headings ("requiredHeadings", when present): the user fixed these slide titles. Use each exactly, in that order, one slide each; slide 1 is the cover unless the first heading is the cover. Write keyPoints that fit each heading.
+Requested charts ("requestedCharts", when present): plan one slide per chart whose title and keyPoints discuss those exact numbers; put it at "position" (0-based slide index) when given.
 Template (only when "templateStructure" is present; v3 Sprint 14):
 - The user chose a template. Follow its structure: one slide per entry, in the same order, each playing that entry's role for this topic (e.g. role "Problem: The problem you solve" becomes this topic's problem). Write real titles for the topic, never the template's guide text.
 - If slideCountRange can't fit every entry, keep the first and last entries and drop or merge the least important middle ones; if it needs more, add slides where the story needs them.
@@ -59,6 +79,9 @@ Content rules:
   - parallel points (features, components, reasons, tips, benefits) → cards; an agenda, ordered steps or objectives → agenda; groups or roles side by side → columns; two sides (pros/cons, before/after, problem/solution) → two-column; definitions for learners → terms; 2–4 figures the user gave → numbers.
   - Plain "bullets" for at most one in four content slides. Never the same layout on two slides in a row.
   - If the user's request lists headings or a slide order, keep each heading as that slide's title, in that order.
+- "deckPlan" (when present) says the deck's purpose, audienceLevel and deckType; write for that audience level.
+- "requestedCharts" (when present): the user asked for these charts with these exact numbers. On the slide that discusses them, use the chart layout with exactly that type, categories and values (series label: what the values measure), note "Source: your prompt".
+${WRITING_RULES}
 - Use "title" when isFirstSlide is true and "closing" when isLastSlide is true.
 - items (cards, agenda, columns, terms, numbers): label is 2–5 words (a name, not a sentence); text is one complete, specific sentence. cards: 3–6 items; agenda: 2–8; columns: 2–4 with 2–3 sentences of text each; terms: label = the term, text = its meaning; numbers: value = a figure that appears in the topic or outline, never invented.
 - Amount of content depends on "detail":
@@ -84,6 +107,7 @@ Choose a layoutId from this catalog:
 ${layoutGuide}
 Content rules:
 - Keep the slide's topic unless the instruction asks otherwise.
+${WRITING_RULES}
 - bullets: 3–5 items, each a specific, informative statement under 22 words. leftBullets/rightBullets: 3–4 items each with leftHeading/rightHeading. Shorten only if the instruction asks for less text.
 - stat layout only when that exact number appears in the current slide, topic or instruction. Never invent numbers.
 ${VISUAL_RULES}

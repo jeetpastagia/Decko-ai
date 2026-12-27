@@ -71,6 +71,8 @@ export function cleanOutline(outline: Outline): Outline {
       keyPoints: s.keyPoints.map((p) => p.trim()).filter(Boolean),
       ...(s.kind ? { kind: s.kind } : {})
     })),
+    // What Decko understood (audience level, deck type) guides the slide writer; the question is answered by now.
+    ...(outline.plan ? { plan: { ...outline.plan, conflict: undefined } } : {}),
     // Facts from attached files travel on to the slide writer.
     ...(outline.brief ? { brief: outline.brief } : {}),
     // Research travels on so slides can cite it; Google's suggestions HTML is only for this screen.
