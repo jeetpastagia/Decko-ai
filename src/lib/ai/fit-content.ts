@@ -3,7 +3,8 @@
  * Trims rather than rejects, and falls back to a safer layout when the chosen
  * one lacks the fields it needs.
  */
-import { bulletsToItems, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, isCoverLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { backgroundFits } from "./structure";
 import type { AISlide } from "@/features/generation/schemas";
 
 /** Shorten at a word boundary and add an ellipsis. */
@@ -115,10 +116,10 @@ export function isGroundedStat(stat: string | undefined, sourceText: string): bo
 export function fitPosition(layoutId: LayoutId, content: SlideContent, index: number, total: number): { layoutId: LayoutId; content: SlideContent } {
   const isFirst = index === 0;
   const isLast = index === total - 1;
-  if (isFirst && layoutId !== "title") {
+  if (isFirst && !isCoverLayout(layoutId)) {
     return { layoutId: "title", content: { ...content, subtitle: content.subtitle ?? content.bullets?.[0] } };
   }
-  if (!isFirst && layoutId === "title") return { layoutId: "section", content };
+  if (!isFirst && isCoverLayout(layoutId)) return { layoutId: "section", content };
   if (!isLast && layoutId === "closing") {
     return { layoutId: "bullets", content: { ...content, bullets: content.bullets ?? (content.subtitle ? [content.subtitle] : undefined), subtitle: undefined } };
   }
@@ -168,12 +169,16 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
         : { layoutId: "bullets", content: { ...content, stat: undefined, subtitle: undefined, bullets: content.bullets ?? (content.subtitle ? [content.subtitle] : undefined) } };
     case "two-column":
       return content.leftBullets && content.rightBullets ? { layoutId, content } : { layoutId: "bullets", content: { ...content, bullets: content.bullets ?? [...(content.leftBullets ?? []), ...(content.rightBullets ?? [])] } };
+    case "photo-background":
+      if (!content.bullets?.length && content.items?.length) content = { ...content, bullets: content.items.map((it) => it.text ?? it.label ?? "").filter(Boolean) };
+      return content.imageQuery && backgroundFits(content) ? { layoutId, content } : fitLayout("photo", content, index, sourceText);
     case "photo":
     case "photo-left":
+    case "photo-banner":
       // Needs words to search for and something to say beside the photo.
       if (!content.bullets?.length && content.items?.length) content = { ...content, bullets: content.items.map((it) => it.text ?? it.label ?? "").filter(Boolean) };
       return content.imageQuery && content.bullets?.length
-        ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 4) } }
+        ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, layoutId === "photo-banner" ? 6 : 4) } }
         : { layoutId: "bullets", content };
     case "chart":
       return isGroundedChart(content.chart, sourceText) ? { layoutId, content: { ...content, diagram: undefined, table: undefined } } : asBullets(content);

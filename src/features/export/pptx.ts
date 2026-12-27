@@ -54,6 +54,8 @@ export type PlannedShape = Box & {
   kind: "shape";
   shape: "rect" | "roundRect" | "ellipse" | "triangle" | "diamond" | "pentagon" | "hexagon" | "star5";
   fill: string;
+  /** 0–100, PowerPoint's fill transparency (v4 Sprint 19B). */
+  transparency?: number;
   line?: { color: string; width: number };
   rectRadius?: number;
 };
@@ -147,6 +149,7 @@ function planShape(el: ShapeElement, theme: Theme): PlannedShape | PlannedLine {
     ...box(el),
     shape: shapeMap[el.shape],
     fill: hex(el.customFill ?? theme.colors[el.fillToken ?? "accent"]),
+    ...(el.opacity !== undefined && el.opacity < 1 ? { transparency: Math.round((1 - el.opacity) * 100) } : {}),
     line: strokeColor ? { color: hex(strokeColor), width: round((el.strokeWidth ?? 1) * PT_PER_UNIT, 2) } : undefined,
     // Renderer: 1.6% of slide width.
     rectRadius: el.shape === "roundedRectangle" ? round(0.016 * SLIDE_W_IN) : undefined
@@ -331,7 +334,7 @@ export async function buildPptx(doc: PresentationDocument) {
       } else if (item.kind === "shape") {
         slide.addShape(item.shape, {
           ...pos,
-          fill: { color: item.fill },
+          fill: { color: item.fill, ...(item.transparency !== undefined ? { transparency: item.transparency } : {}) },
           line: item.line ? { color: item.line.color, width: item.line.width } : { type: "none" },
           rectRadius: item.rectRadius
         });

@@ -8,6 +8,8 @@ import { layouts, type LayoutId } from "@/slide-engine/layouts";
 /** Short, plain hints for people (the layouts' own "purpose" text is written for the AI). */
 const layoutHints: Record<LayoutId, string> = {
   title: "Opening slide with a big title",
+  "cover-photo": "Opening slide on a full photo",
+  "cover-split": "Opening slide with a photo beside the title",
   section: "Start a new part of the story",
   bullets: "A title and a few points",
   cards: "Numbered cards for 3–6 points",
@@ -18,6 +20,8 @@ const layoutHints: Record<LayoutId, string> = {
   numbers: "2–4 key figures",
   photo: "Points beside a photo",
   "photo-left": "A photo on the left, points on the right",
+  "photo-banner": "A wide photo on top, points below",
+  "photo-background": "Text over a full photo",
   quote: "One memorable statement",
   stat: "One big number with context",
   chart: "Numbers as a chart",

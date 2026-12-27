@@ -12,7 +12,8 @@ import { applyChartRequests, cleanPlan, lockHeadings, slidesForHeadings } from "
 import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
 import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
-import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
+import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
+import { agendaFromTitles, coverFor, ensureVisual, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
 import { getTemplate, templateStructure } from "@/features/templates/catalog";
@@ -39,11 +40,9 @@ import { clip, fitContent, fitLayout, fitPosition, tidyEyebrow } from "./fit-con
  */
 export type PhotoFinder = (query: string) => Promise<Photo[]>;
 
-/** Layouts with a photo frame (right or left). */
-const isPhotoLayout = (id: LayoutId) => id === "photo" || id === "photo-left";
-
-/** Text-only fallback for a "photo" slide when no photo was found. */
-const withoutPhoto = (content: SlideContent): { layoutId: LayoutId; content: SlideContent } => ({ layoutId: "bullets", content: { ...content, imageQuery: undefined } });
+/** Text-only fallback for a photo slide when no photo was found: covers become the typographic cover. */
+const withoutPhoto = (content: SlideContent, layoutId?: LayoutId): { layoutId: LayoutId; content: SlideContent } =>
+  ({ layoutId: layoutId && isCoverLayout(layoutId) ? "title" : "bullets", content: { ...content, imageQuery: undefined } });
 
 /**
  * Picks a photo for every "photo" slide. Searches run in parallel; then each
@@ -269,13 +268,14 @@ export async function generateDeck(
   // Charts the user gave numbers for are drawn with exactly those numbers.
   const charted = applyChartRequests(planned, charts);
   const photoPlan = findPhotos ? choosePhotoSlides(charted) : charted;
-  // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18).
-  const withPhotos = template ? photoPlan : planStructure(photoPlan);
+  // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18)
+  // and picks visuals from the content's shape, a cover and an agenda (Sprint 19B).
+  const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
   const photos = await pickPhotos(withPhotos, findPhotos);
   const accessedAt = new Date().toISOString();
   const slides = withPhotos.map((p, i) => {
     const photo = photos[i];
-    const { layoutId, content } = isPhotoLayout(p.layoutId) && !photo ? withoutPhoto(p.content) : p;
+    const { layoutId, content } = isPhotoLayout(p.layoutId) && !photo ? withoutPhoto(p.content, p.layoutId) : p;
     return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
   });
   for (const slide of slides) slide.id = newId("sl");
@@ -306,6 +306,23 @@ export async function generateDeck(
   const valid = PresentationDocument.safeParse(directMotion(doc, template?.motion.style ?? DEFAULT_STYLE));
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The generated deck failed validation. Please try again.", true);
   return valid.data;
+}
+
+/**
+ * Code's design pass over a written deck (not for templates): visuals from the content's
+ * shape, the structure rules, at least one visual in longer decks, an agenda that lists
+ * the deck, and a photo cover when photos are available and the AI gave cover words.
+ */
+export function designDeck<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[], outline: Outline, photos: boolean): T[] {
+  const titles = outline.slides.map((s) => s.title);
+  const lastIsThanks = outline.slides.at(-1)?.kind === "thank-you";
+  const shaped = planned.map((p, i) => (i === 0 || i === planned.length - 1 ? p : visualFor(p)));
+  const out = ensureVisual(planStructure(agendaFromTitles(shaped, titles, lastIsThanks)));
+  const cover = out[0];
+  if (photos && cover?.layoutId === "title" && cover.content.imageQuery) {
+    out[0] = { ...cover, layoutId: coverFor(outline.plan?.deckType) };
+  }
+  return out;
 }
 
 /** A numbered source as it is kept on a slide. */
@@ -354,7 +371,7 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
     const keep = input.keepPhoto && query.toLowerCase() === (c.imageQuery ?? "").trim().toLowerCase();
     if (!keep) {
       [photo] = await pickPhotos([fitted], findPhotos);
-      if (!photo) fitted = withoutPhoto(fitted.content);
+      if (!photo) fitted = withoutPhoto(fitted.content, fitted.layoutId);
     }
   }
   const slide = buildSlide(fitted.layoutId, tidyEyebrow(fitted.layoutId, fitted.content), () => newId("el"), { speakerNotes: clip(result.slide.speakerNotes, 2000) ?? "", sources: [] }, photo ? { photo } : undefined);
@@ -413,7 +430,7 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
       const keep = Boolean(described?.visuals.some((v) => v.toLowerCase() === `photo: ${query}`));
       if (!keep) {
         [photo] = await pickPhotos([fitted], findPhotos);
-        if (!photo) fitted = withoutPhoto(fitted.content);
+        if (!photo) fitted = withoutPhoto(fitted.content, fitted.layoutId);
       }
     }
     const notes = clip(change.newSlide.speakerNotes, 2000) ?? described?.notes ?? "";

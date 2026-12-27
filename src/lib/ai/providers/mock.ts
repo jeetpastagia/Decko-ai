@@ -102,7 +102,9 @@ function defaultResponder(input: StructuredRequest): unknown {
         rightBullets: slide.keyPoints,
         items: slide.keyPoints.map((point, i) => ({ label: `Point ${i + 1}`, text: point })),
         stat: "42%", // only kept when "42" is in the topic/outline
-        attribution: "Mock provider"
+        attribution: "Mock provider",
+        // The cover: a label and words for a cover photo (v4 Sprint 19B).
+        ...(slide.isFirstSlide ? { eyebrow: "Sample deck", imageQuery: "sample cover photo" } : {})
       },
       speakerNotes: `Sample notes for "${slide.title}".`,
       // A researched deck: each content slide cites one sample source.

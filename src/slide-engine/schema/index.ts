@@ -138,7 +138,9 @@ export const ShapeElement = BaseElement.extend({
   strokeWidth: z.number().finite().min(0).max(50).optional(),
   /** Decko addition (ADR-013): custom colours overriding fillToken/strokeToken. */
   customFill: HexColor.optional(),
-  customStroke: HexColor.optional()
+  customStroke: HexColor.optional(),
+  /** v4 Sprint 19B: 0 = invisible, 1 = solid (default). Used for the dark wash over cover photos. */
+  opacity: z.number().finite().min(0).max(1).optional()
 });
 
 /** True when `value` is an https URL on exactly `host`. */

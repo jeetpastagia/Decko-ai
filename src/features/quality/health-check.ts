@@ -79,11 +79,27 @@ export function backgroundBehind(slide: Slide, el: TextElement, theme: Theme): s
     .filter(({ e, i }) => i !== index && z(i) < z(index) && contains(e, el) &&
       ((e.type === "shape" && e.shape !== "line" && e.shape !== "arrow") || (e.type === "image" && Boolean(e.photo || e.upload))))
     .sort((a, b) => z(b.i) - z(a.i));
-  const top = below[0]?.e;
-  if (top?.type === "image") return top.upload ? null : (top.photo?.color ?? null);
-  const shape = top as ShapeElement | undefined;
-  if (shape) return shape.customFill ?? theme.colors[shape.fillToken ?? "accent"];
-  return theme.colors.background;
+  // Walk down through see-through shapes (a dark wash over a photo), blending as we go.
+  const colorAt = (k: number): string | null => {
+    const top = below[k]?.e;
+    if (!top) return theme.colors.background;
+    if (top.type === "image") return top.upload ? null : (top.photo?.color ?? null);
+    const shape = top as ShapeElement;
+    const fill = shape.customFill ?? theme.colors[shape.fillToken ?? "accent"];
+    if (shape.opacity === undefined || shape.opacity >= 1) return fill;
+    const under = colorAt(k + 1);
+    // An unknown photo under a wash of 50%+: the wash decides how it reads.
+    if (!under) return shape.opacity >= 0.5 ? fill : null;
+    return mixHex(fill, under, shape.opacity);
+  };
+  return colorAt(0);
+}
+
+/** `a` laid over `b` at `amount` (0–1) opacity. */
+function mixHex(a: string, b: string, amount: number): string {
+  const rgb = (h: string) => { const n = h.replace("#", ""); const f = n.length === 3 ? n.split("").map((c) => c + c).join("") : n.slice(0, 6); return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)); };
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round(v * amount + y[i] * (1 - amount)).toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** The font a text box is drawn in (its own pick, else the theme's or brand's heading/body font), by name. */

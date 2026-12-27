@@ -1,0 +1,122 @@
+/**
+ * Visual intelligence (v4 Sprint 19B, ADR-044). After the AI writes the deck, code
+ * looks at each slide's content shape and picks the visual that explains it best,
+ * then makes sure a longer deck is not all text. General rules only (no topic lists):
+ *  - dated points → timeline; ordered steps or stages → process diagram;
+ *  - "A vs B", pros/cons, before/after → comparison; roles or teams → columns;
+ *  - decks of 8+ slides get at least one diagram, chart or table;
+ *  - the opening slide gets a cover design that suits the deck type.
+ * Words are never changed, only how they are drawn.
+ */
+import { bulletsToItems, isItemLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import type { DeckPlan } from "@/features/generation/schemas";
+
+type Planned = { layoutId: LayoutId; content: SlideContent };
+
+/** Layouts whose points code may redraw (text layouts, not visuals, photos or statements). */
+const REDRAWABLE = new Set<LayoutId>(["bullets", "cards", "agenda", "columns", "terms", "two-column"]);
+const VISUAL = new Set<LayoutId>(["chart", "diagram", "table"]);
+
+const DATE = /^(?:(?:c\.\s*)?(?:1[0-9]|20)\d{2}s?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}|q[1-4]\s+\d{4}|\d{1,2}(?:st|nd|rd|th)\s+century|(?:early|mid|late)[\s-]\d{4}s?)\b/i;
+const STEP_LABEL = /^(?:step|stage|phase|level|week|day|month)\s*\d+\b/i;
+const STEP_TITLE = /\b(?:steps?|process|how\s+to|stages?|phases?|workflow|life\s?cycle|procedure|roadmap|pipeline|journey)\b/i;
+const VERSUS_TITLE = /\b(?:vs\.?|versus|compared?|comparison|pros\s+and\s+cons|before\s+and\s+after|differences?\s+between)\b/i;
+const ROLE_TITLE = /\b(?:roles?|team|who\s+does\s+what|stakeholders?|responsibilit(?:y|ies)|players)\b/i;
+
+/** Items of a slide: its items, its "Label: text" bullets, or a two-sides slide's two sides. */
+function itemsOf(p: Planned): SlideItem[] {
+  const c = p.content;
+  if (p.layoutId === "two-column" && c.leftHeading && c.rightHeading) {
+    return [
+      { label: c.leftHeading, text: (c.leftBullets ?? []).join("; ").slice(0, 220) },
+      { label: c.rightHeading, text: (c.rightBullets ?? []).join("; ").slice(0, 220) }
+    ];
+  }
+  return c.items?.length ? c.items : bulletsToItems(c.bullets);
+}
+
+/** Up to `max` characters, cut at a word. */
+function short(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max / 2)).replace(/[\s,;:.-]+$/u, "")}…`;
+}
+
+const startOf = (it: SlideItem) => (it.label ?? it.text ?? "").trim();
+const mostly = (items: SlideItem[], test: (it: SlideItem) => boolean) => items.filter(test).length >= Math.ceil(items.length * 0.75);
+
+function asDiagram(p: Planned, type: "timeline" | "process" | "comparison", items: SlideItem[]): Planned {
+  const nodes = items.map((it) => {
+    if (type === "timeline") {
+      // Timeline: the date on top (detail), what happened below (label).
+      const date = (it.label ?? it.text ?? "").match(DATE)?.[0] ?? it.label ?? "";
+      const rest = it.label && DATE.test(it.label) ? it.text ?? it.label : (it.text ?? "").replace(DATE, "").replace(/^[\s:–—-]+/u, "");
+      return { label: short(rest || date, 80), detail: short(date, 40) };
+    }
+    const label = it.label ?? short(it.text ?? "", 60);
+    return { label: short(label, 80), ...(it.label && it.text ? { detail: short(it.text, 160) } : {}) };
+  });
+  return { ...p, layoutId: "diagram", content: { ...p.content, bullets: undefined, items: undefined, leftBullets: undefined, rightBullets: undefined, diagram: { type, items: nodes } } };
+}
+
+/** The visual a slide's content asks for, or the slide unchanged. */
+export function visualFor<T extends Planned>(p: T): T {
+  if (!REDRAWABLE.has(p.layoutId)) return p;
+  const items = itemsOf(p);
+  const n = items.length;
+  const title = p.content.title;
+  if (n >= 3 && n <= 8 && mostly(items, (it) => DATE.test(startOf(it)))) return asDiagram(p, "timeline", items) as T;
+  if (n >= 3 && n <= 6 && (mostly(items, (it) => STEP_LABEL.test(startOf(it))) || (STEP_TITLE.test(title) && p.layoutId !== "two-column"))) return asDiagram(p, "process", items) as T;
+  if (n >= 2 && n <= 4 && VERSUS_TITLE.test(title) && items.every((it) => it.label)) {
+    return (p.layoutId === "two-column" ? p : asDiagram(p, "comparison", items)) as T;
+  }
+  if (n >= 2 && n <= 4 && ROLE_TITLE.test(title) && items.every((it) => it.label && it.text) && isItemLayout(p.layoutId)) {
+    return { ...p, layoutId: "columns", content: { ...p.content, items } };
+  }
+  return p;
+}
+
+/**
+ * A deck of 8+ slides with no chart, diagram or table gets one: the middle-most slide
+ * that reads as ordered steps (agenda) becomes a process, or a two-to-four-sided one
+ * (two-column, columns, short cards) becomes a comparison.
+ */
+export function ensureVisual<T extends Planned>(planned: T[]): T[] {
+  if (planned.length < 8 || planned.some((p) => VISUAL.has(p.layoutId))) return planned;
+  const middle = (planned.length - 1) / 2;
+  const inner = planned.map((_, i) => i).filter((i) => i > 0 && i < planned.length - 1).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  const fits = (i: number): "process" | "comparison" | undefined => {
+    const p = planned[i];
+    const items = itemsOf(p);
+    if (p.layoutId === "agenda" && items.length >= 3 && items.length <= 6) return "process";
+    if ((p.layoutId === "two-column" || p.layoutId === "columns" || p.layoutId === "cards") && items.length >= 2 && items.length <= 4 && items.every((it) => it.label)) return "comparison";
+    return undefined;
+  };
+  const pick = inner.find((i) => fits(i));
+  if (pick === undefined) return planned;
+  const out = [...planned];
+  out[pick] = asDiagram(out[pick], fits(pick)!, itemsOf(out[pick])) as T;
+  return out;
+}
+
+/**
+ * Decks of 10+ slides open with an agenda when slide 2 is an overview: its points
+ * become the titles of the slides that follow, so the agenda matches the deck.
+ */
+export function agendaFromTitles<T extends Planned>(planned: T[], titles: string[], skipLast: boolean): T[] {
+  if (planned.length < 10 || planned.length < 3) return planned;
+  const second = planned[1];
+  if (!/\b(?:agenda|overview|contents|outline|what\s+we(?:'|’)ll\s+cover|roadmap\s+for\s+today|today(?:'|’)s\s+plan)\b/i.test(second.content.title)) return planned;
+  const following = titles.slice(2, skipLast ? -1 : undefined).slice(0, 8).map((t) => ({ label: short(t, 60) }));
+  if (following.length < 2) return planned;
+  const out = [...planned];
+  out[1] = { ...second, layoutId: "agenda", content: { ...second.content, bullets: undefined, items: following } };
+  return out;
+}
+
+/** The cover design for a deck type: business decks split, academic decks stay typographic, others go full photo. */
+export function coverFor(deckType: DeckPlan["deckType"] | undefined): LayoutId {
+  if (deckType === "business" || deckType === "pitch" || deckType === "report") return "cover-split";
+  if (deckType === "academic") return "title";
+  return "cover-photo";
+}

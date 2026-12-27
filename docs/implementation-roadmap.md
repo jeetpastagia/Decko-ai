@@ -450,6 +450,13 @@ Inputs: an expert reviewer's 8 points (prompt intelligence, content, cover desig
 - **Fewer blocked prompts:** Gemini now blocks only clearly harmful content; prompts allow sensitive topics treated educationally; a blocked topic shows "Try as an educational topic".
 - **Benchmark:** 113 prompts (new: the education deck with fixed headings, two chart requests, drug-abuse awareness, a conflicting prompt).
 
+### v4 Sprint 19B — cover, visuals, storytelling (2026-12-27, branch `feat/s19b-cover-visuals`, ADR-044)
+- **Three cover designs:** full photo with a dark wash and white text (most decks), title beside a photo (business, pitch, report), and a bolder typographic cover (academic decks, or when no photo is found). The AI writes the cover's label, a one-line promise and cover photo words. Label, accent bar, title and promise now stack tightly whatever the title's length (fixes the misaligned subtitle).
+- **New photo placements:** a banner across the top and a background photo with short text; photo slides rotate right → banner → left → background.
+- **Visuals from the content's shape (code):** dated points become a timeline, ordered steps a process, "A vs B" a comparison, roles columns. Decks of 8+ slides always get at least one diagram, chart or table; numbered cards appear at most twice (three times from 13 slides).
+- **Storytelling:** story arcs per deck type (educational, business, pitch, awareness); decks of 10+ slides open with an agenda that lists the slides that actually follow.
+- **Shapes can be see-through** (`opacity`), exported to PowerPoint as transparency; the contrast check looks through the wash.
+
 - ~~Vitest "intermittently" failing every file~~ **Solved (2026-12-18).** Vitest loaded twice when the working folder had a lowercase drive letter (`c:\dev\…`, as started by VS Code and Git Bash), but not with `C:\`. That's why it looked random. `npm test` now runs through `scripts/vitest.mjs`, which upper-cases the drive letter. The retry and cache workarounds were removed. Use `npm test`, not `npx vitest`.
 - Short burst limits are in-memory per server instance (the daily limits that matter are in the database since Sprint 6).
 - Editor is desktop-first; on small screens the slide rail is hidden (prev/next buttons instead). Drag-to-move/resize is not in the unit tests (jsdom has no layout); verified with a Playwright script — now covered by the Playwright E2E suite (Sprint 6).
