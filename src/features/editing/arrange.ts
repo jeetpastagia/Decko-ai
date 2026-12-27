@@ -62,3 +62,28 @@ export function withGroup(elements: SlideElement[], id: string): string[] {
   if (!el?.groupId) return el ? [id] : [];
   return elements.filter((e) => e.groupId === el.groupId).map((e) => e.id);
 }
+
+/**
+ * What a click on an element selects. A see-through shape laid over a photo (a cover's
+ * dark wash) belongs to the background: clicking it selects the photo underneath, so
+ * the photo can be changed. Anything else selects itself.
+ */
+export function clickTarget(elements: SlideElement[], el: SlideElement): SlideElement {
+  if (el.type !== "shape" || el.opacity === undefined || el.opacity >= 1) return el;
+  const z = (e: SlideElement) => e.zIndex ?? elements.indexOf(e);
+  const covers = (e: SlideElement) => e.x <= el.x + 0.5 && e.y <= el.y + 0.5 && e.x + e.width >= el.x + el.width - 0.5 && e.y + e.height >= el.y + el.height - 0.5;
+  const photo = elements.filter((e) => e.type === "image" && z(e) < z(el) && covers(e)).sort((a, b) => z(b) - z(a))[0];
+  return photo ?? el;
+}
+
+/**
+ * Elements caught by a box dragged on the slide's background (in % of the slide):
+ * every unlocked element the box touches, except full-slide backgrounds (photos and
+ * washes that fill the slide), with groups selected whole.
+ */
+export function elementsInBox(elements: SlideElement[], box: { x: number; y: number; width: number; height: number }): string[] {
+  const background = (e: SlideElement) => e.width >= 99 && e.height >= 99;
+  const touches = (e: SlideElement) => e.x < box.x + box.width && e.x + e.width > box.x && e.y < box.y + box.height && e.y + e.height > box.y;
+  const hit = elements.filter((e) => !e.locked && !background(e) && touches(e));
+  return [...new Set(hit.flatMap((e) => withGroup(elements, e.id)))];
+}
