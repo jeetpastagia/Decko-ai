@@ -113,11 +113,12 @@ describe("deck structure planner", () => {
     expect(out.at(-1)!.layoutId).toBe("closing");
   });
 
-  it("never puts the same layout on slides 2 and 3, and alternates photo sides", () => {
+  it("never puts the same layout on slides 2 and 3, and rotates photo placements", () => {
     const deck = [p("title"), p("cards", { items }), p("cards", { items }), p("photo", { bullets: ["a"], imageQuery: "x" }), p("quote"), p("photo", { bullets: ["b"], imageQuery: "y" }), p("closing")];
     const out = planStructure(deck);
     expect(out[1].layoutId).not.toBe(out[2].layoutId);
-    expect([out[3].layoutId, out[5].layoutId]).toEqual(["photo", "photo-left"]);
+    // v4 Sprint 19B: right, then a banner across the top.
+    expect([out[3].layoutId, out[5].layoutId]).toEqual(["photo", "photo-banner"]);
   });
 
   it("leaves content alone: only the layout changes", () => {

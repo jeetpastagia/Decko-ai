@@ -39,7 +39,7 @@ describe("benchmark scoring", () => {
 
   it("checks the writing system and fixed headings in order", async () => {
     const made = await make("Water", { thankYouSlide: false });
-    const hindi = withText(made.deck, "जल संरक्षण बहुत ज़रूरी है ".repeat(40));
+    const hindi = withText(made.deck, "जल संरक्षण बहुत ज़रूरी है ".repeat(80));
     const lang = scoreCase({ id: "h1", category: "hindi", prompt: "x", expect: { script: "devanagari" } }, { status: "ok", outline: made.outline, deck: hindi, ms: 1 });
     expect(lang.checks.find((c) => c.name === "language")?.pass).toBe(true);
 

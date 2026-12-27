@@ -126,9 +126,10 @@ function ShapeBox({ element }: { element: ShapeElement }) {
   const fillColor = element.customFill ?? color(element.fillToken);
   const stroke = strokeColor ? `${(element.strokeWidth ?? 1) * 0.1}cqw solid ${strokeColor}` : undefined;
   const lineColor = element.customStroke ?? element.customFill ?? color(element.strokeToken ?? element.fillToken ?? "accent");
+  const opacity = element.opacity;
   if (element.shape === "line" || element.shape === "arrow") {
     return (
-      <svg width="100%" height="100%" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden>
+      <svg width="100%" height="100%" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden style={{ opacity }}>
         <line x1="0" y1="5" x2={element.shape === "arrow" ? 94 : 100} y2="5" stroke={lineColor} strokeWidth={element.strokeWidth ?? 2} vectorEffect="non-scaling-stroke" />
         {element.shape === "arrow" && <polygon points="92,0 100,5 92,10" fill={lineColor} />}
       </svg>
@@ -137,13 +138,13 @@ function ShapeBox({ element }: { element: ShapeElement }) {
   const points = polygons[element.shape];
   if (points) {
     return (
-      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible" }}>
+      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden style={{ overflow: "visible", opacity }}>
         <polygon points={points} fill={fillColor} stroke={strokeColor ?? "none"} strokeWidth={strokeColor ? element.strokeWidth ?? 2 : 0} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
     );
   }
   const radius = element.shape === "ellipse" ? "50%" : element.shape === "roundedRectangle" ? "1.6cqw" : 0;
-  return <div style={{ width: "100%", height: "100%", background: fillColor, border: stroke, borderRadius: radius }} />;
+  return <div style={{ width: "100%", height: "100%", background: fillColor, border: stroke, borderRadius: radius, opacity }} />;
 }
 
 /** A stock photo filling its frame, with the photographer credit Unsplash requires. */

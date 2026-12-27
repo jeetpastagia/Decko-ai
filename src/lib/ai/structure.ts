@@ -6,9 +6,11 @@
  *    or a numbered list);
  *  - never the same layout on two slides in a row (slides 2 and 3 always differ);
  *  - photos alternate sides.
+ *  - (v4 Sprint 19B) numbered cards at most twice (three times from 13 slides), and
+ *    photo slides rotate through right, banner, left and background placements.
  * Pure and deterministic. The first and last slides are left alone.
  */
-import { bulletsToItems, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, isPhotoLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 
 type Planned = { layoutId: LayoutId; content: SlideContent };
 
@@ -29,14 +31,16 @@ function alternatives(p: Planned): LayoutId[] {
     case "agenda": return [...(canCards ? ["cards" as const] : []), ...(canColumns ? ["columns" as const] : [])];
     case "columns": return [...(canCards ? ["cards" as const] : []), ...(canAgenda ? ["agenda" as const] : [])];
     case "terms": return canAgenda ? ["agenda"] : [];
-    case "photo": return ["photo-left"];
-    case "photo-left": return ["photo"];
+    case "photo": return ["photo-left", "photo-banner"];
+    case "photo-left": return ["photo", "photo-banner"];
+    case "photo-banner": return ["photo", "photo-left"];
+    case "photo-background": return ["photo", "photo-left"];
     default: return [];
   }
 }
 
 function convert<T extends Planned>(p: T, layoutId: LayoutId): T {
-  if (layoutId === "photo" || layoutId === "photo-left") return { ...p, layoutId };
+  if (isPhotoLayout(layoutId)) return { ...p, layoutId };
   return { ...p, layoutId, content: { ...p.content, items: itemsOf(p.content).slice(0, layoutId === "agenda" ? 8 : layoutId === "columns" ? 4 : 6) } };
 }
 
@@ -64,11 +68,34 @@ export function planStructure<T extends Planned>(planned: T[]): T[] {
     if (next) out[i] = convert(out[i], next);
   }
 
-  // 3. Photos alternate sides, starting on the right.
+  // 3. The same card design at most twice (three times in long decks): the rest become a list or columns.
+  const maxCards = content.length > 12 ? 3 : 2;
+  let cards = 0;
+  for (const i of content) {
+    if (out[i].layoutId !== "cards" || ++cards <= maxCards) continue;
+    const next = pick(i);
+    if (next) out[i] = convert(out[i], next);
+  }
+
+  // 4. Photo slides rotate placements: right, banner, left, background (background only for 1–3 short points).
+  const cycle: LayoutId[] = ["photo", "photo-banner", "photo-left", "photo-background"];
   let photos = 0;
   for (const i of content) {
-    if (out[i].layoutId !== "photo" && out[i].layoutId !== "photo-left") continue;
-    out[i] = { ...out[i], layoutId: photos++ % 2 === 0 ? "photo" : "photo-left" };
+    if (!["photo", "photo-left", "photo-banner", "photo-background"].includes(out[i].layoutId)) continue;
+    const fits = (l: LayoutId) => l !== "photo-background" || backgroundFits(out[i].content);
+    let placed: LayoutId = "photo";
+    for (let k = 0; k < cycle.length; k++) {
+      const l = cycle[(photos + k) % cycle.length];
+      if (fits(l) && l !== out[i - 1]?.layoutId) { placed = l; break; }
+    }
+    photos++;
+    out[i] = { ...out[i], layoutId: placed };
   }
   return out;
 }
+
+/** Text over a full photo must be short: 1–3 points of at most 16 words. */
+export const backgroundFits = (c: SlideContent) => {
+  const points = c.bullets ?? [];
+  return points.length >= 1 && points.length <= 3 && points.every((b) => b.split(/\s+/).length <= 16);
+};

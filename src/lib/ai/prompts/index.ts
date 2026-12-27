@@ -2,7 +2,7 @@ import { layouts } from "@/slide-engine/layouts";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2026-12-30.1";
+export const PROMPT_VERSION = "2026-12-31.1";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -43,7 +43,13 @@ Understanding the request ("plan", always fill it):
 - deckType: educational, business, pitch, report, training, academic, awareness, personal or other.
 - assumptions: 0–3 short assumptions you made where the request was vague (e.g. "Assumes a school, not university, setting").
 - conflict: ONLY when two parts of the request genuinely contradict each other (e.g. "3 slides" but a list of 10 required topics, or "for children" with "technical deep dive"): one short question and 2–4 short answer options. Otherwise omit conflict.
-- Story: order slides so each builds on the last (context → problem or need → explanation → examples or evidence → impact → what to do next), adapted to the deckType.
+- Story: order slides so each builds on the last, following the arc for the deckType:
+  - educational / training / academic: why it matters → key ideas (simple to complex) → how it works → examples → common mistakes or limits → recap and what to do next.
+  - business / report: the situation → key findings with evidence → what it means → options → recommendation → next steps.
+  - pitch: problem → why now → solution → how it works → market → business model → traction or plan → the ask.
+  - awareness: why it matters → the facts → warning signs or risks → what helps → where to get support.
+  - other / personal: a clear beginning, middle and end.
+- Decks of 10+ slides: slide 2 is an agenda (title like "Agenda" or "What we'll cover"). Decks of 13+ slides may open each major part with a short section slide.
 Fixed headings ("requiredHeadings", when present): the user fixed these slide titles. Use each exactly, in that order, one slide each; slide 1 is the cover unless the first heading is the cover. Write keyPoints that fit each heading.
 Requested charts ("requestedCharts", when present): plan one slide per chart whose title and keyPoints discuss those exact numbers; put it at "position" (0-based slide index) when given.
 Template (only when "templateStructure" is present; v3 Sprint 14):
@@ -83,6 +89,8 @@ Content rules:
 - "requestedCharts" (when present): the user asked for these charts with these exact numbers. On the slide that discusses them, use the chart layout with exactly that type, categories and values (series label: what the values measure), note "Source: your prompt".
 ${WRITING_RULES}
 - Use "title" when isFirstSlide is true and "closing" when isLastSlide is true.
+- First slide (the cover): eyebrow = a 2–4 word label (the field, audience or occasion, e.g. "Teacher workshop"); subtitle = one line promising what the audience will get (under 16 words); imageQuery = 2–5 English words for a striking cover photograph of the subject (no text, logos or real people's names).
+- Steps, stages or phases in order → a process diagram; dated events → a timeline diagram; "A vs B" → two-column or a comparison; roles → columns. Every deck of 8+ slides has at least one diagram, timeline, comparison, chart or table, and never the same card layout more than twice.
 - items (cards, agenda, columns, terms, numbers): label is 2–5 words (a name, not a sentence); text is one complete, specific sentence. cards: 3–6 items; agenda: 2–8; columns: 2–4 with 2–3 sentences of text each; terms: label = the term, text = its meaning; numbers: value = a figure that appears in the topic or outline, never invented.
 - Amount of content depends on "detail":
   - "detailed" (rich, informative slides): bullets 4–5 items, each a complete, specific statement of 12–22 words that teaches something (a fact, how/why it works, an example, an impact). items text 14–24 words. leftBullets/rightBullets 4–5 items each, 8–16 words. On title, section, stat and closing slides, write a subtitle of 1–2 informative sentences. Avoid vague filler like "Important for success".
@@ -93,7 +101,7 @@ ${WRITING_RULES}
 ${VISUAL_RULES}
 - quote layout: put the statement in title; attribution only for a real, verifiable source, otherwise omit attribution.
 - section layout: eyebrow is a short section number like "02".
-- imageQuery: on EVERY slide except title and closing slides, give 2–5 concrete English words for a real photograph that could illustrate it (e.g. "volcano eruption at night", "students in science lab"), always in English even if the deck is in another language. Describe a photographable scene, never names of real people, brands, logos, text or charts.
+- imageQuery: on EVERY slide except closing slides, give 2–5 concrete English words for a real photograph that could illustrate it (e.g. "volcano eruption at night", "students in science lab"), always in English even if the deck is in another language. Describe a photographable scene, never names of real people, brands, logos, text or charts.
 - photo layout (text beside a photo): use it for about one in four content slides where a photo helps the audience picture the idea (places, nature, objects, activities, people at work). It holds 2–4 bullets (under 18 words each).
 - eyebrow (optional, other layouts): a 1–4 word topic label in words, never a number.
 - speakerNotes: 3–6 natural sentences the presenter can say, adding depth (an example, context or explanation) beyond what is on the slide.

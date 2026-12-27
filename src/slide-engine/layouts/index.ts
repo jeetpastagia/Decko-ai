@@ -7,7 +7,13 @@ import { z } from "zod";
 import { chartTypes, diagramTypes, type ChartElement, type DiagramElement, type ImageElement, type Photo, type ShapeElement, type Slide, type SlideElement, type TableElement, type TextElement, type TextStyle } from "../schema";
 import { chartMatrix } from "../charts/data";
 
-export const layoutIds = ["title", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "quote", "stat", "chart", "diagram", "table", "closing"] as const;
+export const layoutIds = ["title", "cover-photo", "cover-split", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "photo-banner", "photo-background", "quote", "stat", "chart", "diagram", "table", "closing"] as const;
+/** Opening-slide designs (v4 Sprint 19B): typographic, full photo, split photo. */
+export const coverLayouts = ["title", "cover-photo", "cover-split"] as const;
+export const isCoverLayout = (id: string) => (coverLayouts as readonly string[]).includes(id);
+/** Layouts with a photo frame. */
+export const photoLayouts = ["cover-photo", "cover-split", "photo", "photo-left", "photo-banner", "photo-background"] as const;
+export const isPhotoLayout = (id: string) => (photoLayouts as readonly string[]).includes(id);
 export const LayoutId = z.enum(layoutIds);
 export type LayoutId = z.infer<typeof LayoutId>;
 
@@ -349,16 +355,105 @@ function tableFromContent(id: () => string, c: SlideContent): TableElement {
   return { id: id(), type: "table", ...visualBox, rows: rows.map((r) => [...r, ...Array(cols - r.length).fill("")]) };
 }
 
+
+/** A dark wash over a photo so white text reads on any picture (v4 Sprint 19B). */
+const WASH = "#0B0A14";
+const wash = (id: () => string, box: { x: number; y: number; width: number; height: number }, opacity: number): ShapeElement =>
+  ({ ...shape(id, "rectangle", box, "text"), customFill: WASH, opacity });
+const ON_PHOTO = { customColor: "#FFFFFF" } as const;
+const ON_PHOTO_SOFT = { customColor: "#E9E7F2" } as const;
+
+/**
+ * Cover text stacked up from `bottom`: label, accent bar, title, promise line. Each
+ * sits right on the next whatever the title's length (no gaps, no misaligned subtitle).
+ */
+function coverStack(id: () => string, c: SlideContent, area: { x: number; width: number; top: number; bottom: number; base: number }, onPhoto: boolean): SlideElement[] {
+  const sub = c.subtitle ?? "";
+  const subSize = sub ? sizeToFit(sub, area.width, 15, 24, 16, 1.35, 0.5) : 0;
+  const subH = sub ? wrappedHeight(sub, subSize, area.width, 1.35, 0.5) + 1 : 0;
+  const subY = area.bottom - subH;
+  const gap = sub ? 2.5 : 0;
+  const titleRoom = subY - gap - (area.top + 11);
+  const titleSize = sizeToFit(c.title, area.width, titleRoom, area.base, 34, 1.1, 0.6);
+  const titleH = Math.min(titleRoom, wrappedHeight(c.title, titleSize, area.width, 1.1, 0.6) + 1);
+  const titleY = subY - gap - titleH;
+  const barY = titleY - 3.4;
+  return [
+    ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: area.x, y: barY - 6.5, width: area.width, height: 5 }, "label", { fontSize: 15, fontWeight: 700, letterSpacing: 0.14, colorToken: "accent", ...(onPhoto ? ON_PHOTO : {}) })] : []),
+    shape(id, "rectangle", { x: area.x, y: barY, width: 7, height: 1.2 }, "accent"),
+    text(id, c.title, { x: area.x, y: titleY, width: area.width, height: titleH }, "title", { ...heading, fontSize: titleSize, verticalAlign: "bottom", ...(onPhoto ? ON_PHOTO : {}) }),
+    ...(sub ? [text(id, sub, { x: area.x, y: subY, width: area.width, height: subH }, "subtitle", { fontSize: subSize, colorToken: "muted", lineHeight: 1.35, ...(onPhoto ? ON_PHOTO_SOFT : {}) })] : [])
+  ];
+}
+
+/** Lines `content` wraps to, word by word (letters ≈ `glyph` × size wide), in a box `width`% wide. */
+function wrappedLines(content: string, size: number, width: number, glyph: number): number {
+  const max = width * 10;
+  let lines = 0;
+  for (const paragraph of content.split("\n")) {
+    let used = 0;
+    lines++;
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const w = word.length * glyph * size;
+      if (used === 0) used = w;
+      else if (used + glyph * size + w <= max) used += glyph * size + w;
+      else { lines++; used = w; }
+    }
+  }
+  return lines;
+}
+/** Height (% of slide) of wrapped text. */
+const wrappedHeight = (content: string, size: number, width: number, lineHeight: number, glyph: number) => (wrappedLines(content, size, width, glyph) * size * lineHeight) / 5.4;
+/** Largest size from `base` down to `min` at which the wrapped text fits `height`. */
+function sizeToFit(content: string, width: number, height: number, base: number, min: number, lineHeight: number, glyph: number): number {
+  for (let size = base; size > min; size -= 1) if (wrappedHeight(content, size, width, lineHeight, glyph) <= height) return size;
+  return min;
+}
+
+/** Bullets in one column, or two side by side from 4 points (so text stays large). */
+function bulletColumns(id: () => string, bullets: string[], box: { x: number; y: number; width: number; height: number }, overrides: Partial<TextStyle> = {}): SlideElement[] {
+  const style = { fontSize: 21, listStyle: "bullet" as const, lineHeight: 1.4, ...overrides };
+  if (bullets.length < 4) return bullets.length ? [fitted(id, bullets.join("\n"), box, "body", style, 15)] : [];
+  const half = Math.ceil(bullets.length / 2);
+  const w = (box.width - 4) / 2;
+  return uniform([
+    fitted(id, bullets.slice(0, half).join("\n"), { ...box, width: w }, "body", { ...style, fontSize: 19 }, 15),
+    fitted(id, bullets.slice(half).join("\n"), { ...box, x: box.x + w + 4, width: w }, "body", { ...style, fontSize: 19 }, 15)
+  ]);
+}
+
 export const layouts: Record<LayoutId, LayoutDefinition> = {
   title: {
     id: "title",
     name: "Title",
     purpose: "Opening slide: deck title and one-line promise.",
+    // Bold type: two soft accent circles on the right, the text stacked on the left.
     build: (c, id) => [
-      shape(id, "rectangle", { x: 8, y: 22, width: 6, height: 1.2 }, "accent"),
-      ...eyebrow(id, c.eyebrow, 12),
-      fitted(id, c.title, { x: 8, y: 27, width: 80, height: 32 }, "title", { ...heading, fontSize: 64, verticalAlign: "bottom" }, 40),
-      ...(c.subtitle ? [fitted(id, c.subtitle, { x: 8, y: 63, width: 70, height: 20 }, "subtitle", { fontSize: 26, colorToken: "muted" }, 18)] : [])
+      { ...shape(id, "ellipse", { x: 70, y: 10, width: 26, height: 26 * 16 / 9 }, "accent"), opacity: 0.12 },
+      { ...shape(id, "ellipse", { x: 80, y: 46, width: 15, height: 15 * 16 / 9 }, "accent2"), opacity: 0.22 },
+      ...coverStack(id, c, { x: 8, width: 64, top: 8, bottom: 84, base: 64 }, false)
+    ]
+  },
+  "cover-photo": {
+    id: "cover-photo",
+    name: "Cover: full photo",
+    purpose: "Opening slide on a full-bleed photo with a dark wash.",
+    aiChoice: false,
+    build: (c, id, media) => [
+      image(id, { x: 0, y: 0, width: 100, height: 100 }, c.imageQuery ?? c.title, media?.photo),
+      // One even wash: white text stays readable (4.5:1) even on a white photo.
+      wash(id, { x: 0, y: 0, width: 100, height: 100 }, 0.62),
+      ...coverStack(id, c, { x: 8, width: 64, top: 8, bottom: 86, base: 64 }, true)
+    ]
+  },
+  "cover-split": {
+    id: "cover-split",
+    name: "Cover: photo beside title",
+    purpose: "Opening slide with the title on the left and a photo filling the right half.",
+    aiChoice: false,
+    build: (c, id, media) => [
+      image(id, { x: 52, y: 0, width: 48, height: 100 }, c.imageQuery ?? c.title, media?.photo),
+      ...coverStack(id, c, { x: 7, width: 40, top: 8, bottom: 84, base: 54 }, false)
     ]
   },
   section: {
@@ -449,6 +544,31 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: 48, y: 10, width: 46, height: 6 }, "label", { fontSize: 14, fontWeight: 700, colorToken: "accent" })] : []),
       fitted(id, c.title, { x: 48, y: 16, width: 46, height: 22 }, "title", { ...heading, fontSize: 40, verticalAlign: "bottom" }, 26),
       fitted(id, (c.bullets ?? []).join("\n"), { x: 48, y: 42, width: 46, height: 50 }, "body", { fontSize: 21, listStyle: "bullet", lineHeight: 1.4 }, 13)
+    ]
+  },
+  "photo-banner": {
+    id: "photo-banner",
+    name: "Photo banner",
+    purpose: "A wide photo across the top, the title and 2–6 points below.",
+    aiChoice: false,
+    build: (c, id, media) => [
+      image(id, { x: 0, y: 0, width: 100, height: 36 }, c.imageQuery ?? c.title, media?.photo),
+      ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: 6, y: 40, width: 70, height: 5 }, "label", { fontSize: 14, fontWeight: 700, colorToken: "accent", letterSpacing: 0.12 })] : []),
+      fitted(id, c.title, { x: 6, y: c.eyebrow ? 44.5 : 41, width: 88, height: 11 }, "title", { ...heading, fontSize: 36, verticalAlign: "top" }, 24),
+      ...bulletColumns(id, c.bullets ?? [], { x: 6, y: 58, width: 88, height: 36 })
+    ]
+  },
+  "photo-background": {
+    id: "photo-background",
+    name: "Photo background",
+    purpose: "Text over a full-slide photo with a dark wash: a strong moment with 1–3 points.",
+    aiChoice: false,
+    build: (c, id, media) => [
+      image(id, { x: 0, y: 0, width: 100, height: 100 }, c.imageQuery ?? c.title, media?.photo),
+      wash(id, { x: 0, y: 0, width: 100, height: 100 }, 0.55),
+      ...(c.eyebrow ? [text(id, c.eyebrow.toUpperCase(), { x: 8, y: 14, width: 70, height: 5 }, "label", { fontSize: 15, fontWeight: 700, letterSpacing: 0.14, ...ON_PHOTO })] : []),
+      fitted(id, c.title, { x: 8, y: 19, width: 76, height: 22 }, "title", { ...heading, fontSize: 48, verticalAlign: "top", ...ON_PHOTO }, 30),
+      ...(c.bullets?.length ? [fitted(id, c.bullets.join("\n"), { x: 8, y: 46, width: 70, height: 44 }, "body", { fontSize: 23, listStyle: "bullet", lineHeight: 1.45, ...ON_PHOTO_SOFT }, 16)] : [])
     ]
   },
   quote: {

@@ -366,6 +366,16 @@ Short ADRs. Format: context → decision → consequences. Dates are when agreed
 - **Prompt** `PROMPT_VERSION` 2026-12-30.1: shared writing rules, plan fields, requiredHeadings and requestedCharts.
 **Consequences:** decks follow listed headings and chart data even when the model doesn't. Phrase lists are English-only for now (doubled words work everywhere). The Check tab may show more tips on older decks; tips never block anything.
 
+## ADR-044 — v4 Sprint 19B: covers, photo placements, visuals from content shape (2026-12-27)
+**Context:** the expert review and the owner's education deck: a plain cover with a misaligned subtitle, no diagrams or timelines, the same 2×2 cards three times, photos always beside the text. Still free Gemini: design choices are made in code after the model writes.
+**Decision:**
+- **Shape `opacity`** (0–1, optional) on `ShapeElement`: renderer applies it, PowerPoint gets `fill.transparency`, `backgroundBehind` blends through see-through shapes (unknown photo under a 50%+ wash counts as the wash).
+- **Layouts:** `cover-photo` (full-bleed photo, one 62% dark wash, white text — 4.5:1 even on a white photo), `cover-split` (photo right half), `title` (bold type with two soft accent circles), `photo-banner` (photo top 36%, bullets below, two columns from 4 points), `photo-background` (washed photo, 1–3 short points). All planner-only (`aiChoice: false`). Covers use `coverStack`: sizes and heights from a word-wrap estimate, stacked up from the bottom so label, bar, title and promise never overlap or drift apart.
+- **`lib/ai/visuals.ts`** (pure): `visualFor` (dates → timeline, step labels or step titles → process, vs/pros-cons/before-after → comparison, role titles → columns), `ensureVisual` (8+ slides with none → one diagram, middle-most fitting slide), `agendaFromTitles` (10+ slides, slide 2 an overview → agenda of the following titles), `coverFor(deckType)`. Run in `designDeck` (orchestrator) with `planStructure`, which now also caps numbered cards and rotates photo placements. Templates are untouched.
+- **Fallbacks:** a cover without a photo becomes `title`; a background photo with too much text becomes a side photo; only slide 1 may be a cover.
+- **Prompt** `PROMPT_VERSION` 2026-12-31.1: cover label, promise and photo words; story arcs per deck type; agenda for 10+ slides; visual variety.
+**Consequences:** new decks look more varied; existing decks keep their elements. The typographic `title` layout changed look for new slides, templates and layout switches. Photo covers need the Unsplash key (live site has it); without photos decks get the typographic cover.
+
 ## Open decisions
 - ADR-006 Long-running jobs — still synchronous. In production: outline ≈ 20 s, slides ≈ 6–26 s, within Vercel's limits. Revisit for v2 or for longer decks (streaming or background jobs).
 - Real email (Resend SMTP on an own domain) and turning "Confirm email" back on — when the owner buys a domain.
