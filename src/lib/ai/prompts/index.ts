@@ -2,7 +2,7 @@ import { layouts } from "@/slide-engine/layouts";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2027-01-02.2";
+export const PROMPT_VERSION = "2027-01-03.1";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -89,7 +89,7 @@ Content rules:
 - "requestedCharts" (when present): the user asked for these charts with these exact numbers. On the slide that discusses them, use the chart layout with exactly that type, categories and values (series label: what the values measure), note "Source: your prompt".
 ${WRITING_RULES}
 - Use "title" when isFirstSlide is true and "closing" when isLastSlide is true.
-- First slide (the cover): eyebrow = a 2–4 word label (the field, audience or occasion, e.g. "Teacher workshop"); subtitle = one line promising what the audience will get (under 16 words); imageQuery = 2–5 English words for a striking cover photograph of the subject (no text, logos or real people's names).
+- First slide (the cover): eyebrow = a 2–4 word label (the field, audience or occasion, e.g. "Teacher workshop"); subtitle = one line promising what the audience will get (under 16 words); imageQuery = 3–6 English words for a striking, uncluttered cover photograph that shows the subject as a scene or object (e.g. "fiber optic cables glowing blue", not "internet"); never a sign, screen of text, logo or real person's name.
 - Steps, stages or phases in order → a process diagram; dated events → a timeline diagram; "A vs B" → two-column or a comparison; roles → columns. Every deck of 8+ slides has at least one diagram, timeline, comparison, chart or table, and never the same card layout more than twice.
 - items (cards, agenda, columns, terms, numbers): label is 2–5 words (a name, not a sentence); text is one complete, specific sentence. cards: 3–6 items; agenda: 2–8; columns: 2–4 with 1–2 sentences of text each (under 30 words); terms: label = the term, text = its meaning; numbers: value = a figure that appears in the topic or outline, never invented.
 - Amount of content depends on "detail":
@@ -101,7 +101,7 @@ ${WRITING_RULES}
 ${VISUAL_RULES}
 - quote layout: put the statement in title; attribution only for a real, verifiable source, otherwise omit attribution.
 - section layout: eyebrow is a short section number like "02".
-- imageQuery: on EVERY slide except closing slides, give 2–5 concrete English words for a real photograph that could illustrate it (e.g. "volcano eruption at night", "students in science lab"), always in English even if the deck is in another language. Describe a photographable scene, never names of real people, brands, logos, text or charts.
+- imageQuery: on EVERY slide except closing slides, give 3–6 concrete English words for a real photograph of THIS slide's own idea: its object, place, activity or era (e.g. "vintage mainframe computer room", "students in science lab", "smartphone in hand on busy street"), always in English even if the deck is in another language. Name what the camera sees, with the era or setting when the slide is about one ("1990s desktop computer"). Never only the deck's subject word ("internet", "technology", "business"), never the same words as another slide, never signs, screens of text, logos, charts or real people's names.
 - photo layout (text beside a photo): use it for about one in four content slides where a photo helps the audience picture the idea (places, nature, objects, activities, people at work). It holds 2–4 bullets (under 18 words each).
 - eyebrow (optional, other layouts): a 1–4 word topic label in words, never a number.
 - speakerNotes: 60–110 words the presenter can say: an opening line that introduces the slide, the explanation, one concrete example or fact that is not on the slide, and a closing sentence that leads into the next slide. Never just read the slide's text back. The cover's notes welcome the audience and say what they will learn; the closing slide's notes sum up and invite questions.
@@ -226,3 +226,10 @@ export const repairSystemPrompt = `You are Decko AI's slide fitter. Each slide i
 - Return only the fields you changed, with their complete new values (lists in full, same order).
 - Anything you cut from the slide goes into "notesAddition" as complete sentences in the slide's language, so nothing is lost.
 - Answer with one entry per slide, using its "slide" number. Never output HTML, Markdown or URLs.`;
+
+export const photoLookSystemPrompt = `You are Decko AI's photo editor. You choose stock photos for slides. "slides" lists each photo slide (its number, role, title, points and the words that were searched); the attached images are its candidates, named S<slide>-<letter> (e.g. S3-B) and cropped exactly as the slide will show them.
+- For each slide choose the candidate that best helps the audience picture THIS slide's idea: its subject, object, place, activity or era. A photo that merely matches a word is not relevant.
+- Reject a candidate when: its main subject is written words, a sign, a logo, a watermark or a screen full of text; it is unrelated, generic or only decorative; it would mislead (clearly a different era, place or thing than the slide describes); it is blurry, dark, awkwardly cropped (its subject cut off) or low quality; it shows nearly the same scene as the photo you chose for another slide.
+- For the cover: prefer a striking, uncluttered photo with a calm area for the title.
+- Answer one entry per slide with its "slide" number and "photo" = the chosen name (e.g. "S3-B"), or null when no candidate is good; with null, always give "betterSearch": 3–6 concrete English words for a photograph that would show the idea (a scene, object or place; no text, logos or people's names).
+- Never output HTML, Markdown or URLs.`;

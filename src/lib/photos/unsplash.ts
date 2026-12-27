@@ -1,6 +1,7 @@
 import "server-only";
 import { Photo } from "@/slide-engine/schema";
 import { getServerEnv } from "@/lib/config/server-env";
+import type { ImageData, PhotoCandidate, PhotoFinder } from "@/lib/ai/photo-pick";
 
 /**
  * Unsplash stock photos (ADR-022). Server-only: the Access Key never reaches
@@ -12,7 +13,7 @@ const API = "https://api.unsplash.com";
 const TIMEOUT_MS = 8_000;
 
 export type Orientation = "landscape" | "portrait" | "squarish";
-export type PhotoResult = Photo & { alt: string; thumbUrl: string };
+export type PhotoResult = Photo & { alt: string; thumbUrl: string; tags?: string[]; likes?: number; width?: number; height?: number };
 export type PhotoPage = { photos: PhotoResult[]; totalPages: number };
 
 export class PhotosUnavailableError extends Error {
@@ -45,6 +46,10 @@ type ApiPhoto = {
   color?: unknown;
   alt_description?: unknown;
   description?: unknown;
+  likes?: unknown;
+  width?: unknown;
+  height?: unknown;
+  tags?: { title?: unknown }[];
   urls?: { raw?: unknown; thumb?: unknown; small?: unknown };
   user?: { name?: unknown; links?: { html?: unknown } };
 };
@@ -63,7 +68,14 @@ export function toPhotoResult(raw: ApiPhoto): PhotoResult | null {
   });
   const thumbUrl = str(raw.urls?.small) || str(raw.urls?.thumb);
   if (!photo.success || !thumbUrl.startsWith("https://images.unsplash.com/")) return null;
-  return { ...photo.data, alt: (str(raw.alt_description) || str(raw.description)).slice(0, 300), thumbUrl };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
+  const tags = Array.isArray(raw.tags) ? raw.tags.map((t) => str(t?.title).trim().slice(0, 40)).filter(Boolean).slice(0, 8) : [];
+  // What the photo shows (both descriptions: one is often missing) and how it was received.
+  const alt = [str(raw.alt_description), str(raw.description)].filter(Boolean).join(". ").slice(0, 300);
+  const likes = num(raw.likes);
+  const width = num(raw.width);
+  const height = num(raw.height);
+  return { ...photo.data, alt, thumbUrl, ...(tags.length ? { tags } : {}), ...(likes !== undefined ? { likes } : {}), ...(width && height ? { width, height } : {}) };
 }
 
 async function unsplash(path: string): Promise<Response> {
@@ -112,17 +124,44 @@ export function trackDownload(photoId: string): void {
   unsplash(`/photos/${photoId}/download`).catch(() => {});
 }
 
+/** Largest preview the look step downloads (a 320-pixel JPEG is about 20 KB). */
+const PREVIEW_MAX_BYTES = 250_000;
+
 /**
- * Photo finder for the AI pipeline: best few results for each slide's words.
- * Never throws: no photos → the slide falls back to a text layout.
+ * Downloads a small, cropped preview for the AI to look at (v4 Sprint 20A). Only from the
+ * Unsplash image CDN (no API quota used); never throws.
  */
-export async function findSlidePhotos(query: string, opts: { orientation?: Orientation } = {}): Promise<(Photo & { alt?: string })[]> {
+export async function previewPhoto(url: string): Promise<ImageData | null> {
   try {
-    // Several results, so the pipeline can choose by relevance (v4 Sprint 19C); the frame's shape decides the orientation.
-    const { photos } = await searchPhotos(query, { perPage: 8, orientation: opts.orientation ?? "portrait" });
-    return photos.map((p) => ({ provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl, ...(p.color ? { color: p.color } : {}), ...(p.alt ? { alt: p.alt } : {}) }));
+    if (new URL(url).host !== "images.unsplash.com") return null;
+    const res = await fetch(url, { signal: AbortSignal.timeout(6_000), cache: "no-store" });
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) return null;
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (!bytes.length || bytes.length > PREVIEW_MAX_BYTES) return null;
+    return { mediaType: type.split(";")[0], data: bytes.toString("base64") };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Photo finder for the AI pipeline: several results for each slide's words, with what
+ * Unsplash says about them, so the pipeline can rank and look. Never throws: no photos →
+ * the slide falls back to a text layout.
+ */
+async function find(query: string, opts: { orientation?: Orientation } = {}): Promise<PhotoCandidate[]> {
+  try {
+    const { photos } = await searchPhotos(query, { perPage: 10, orientation: opts.orientation ?? "portrait" });
+    return photos.map((p) => ({
+      provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl,
+      ...(p.color ? { color: p.color } : {}), ...(p.alt ? { alt: p.alt } : {}), ...(p.tags ? { tags: p.tags } : {}),
+      ...(p.likes !== undefined ? { likes: p.likes } : {}), ...(p.width && p.height ? { width: p.width, height: p.height } : {})
+    }));
   } catch (error) {
     console.warn(`[photos] search failed reason=${error instanceof PhotosUnavailableError ? error.reason : "unknown"}`);
     return [];
   }
 }
+
+export const findSlidePhotos: PhotoFinder = Object.assign(find, { preview: previewPhoto });

@@ -1,7 +1,7 @@
 import type { Photo } from "@/slide-engine/schema";
 
 /** One search result from /api/photos/search. */
-export type PhotoResult = Photo & { alt: string; thumbUrl: string };
+export type PhotoResult = Photo & { alt: string; thumbUrl: string; tags?: string[]; likes?: number; width?: number; height?: number };
 
 export class PhotoSearchError extends Error {
   constructor(message: string, public readonly code: string) {
