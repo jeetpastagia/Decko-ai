@@ -9,7 +9,7 @@ import type { Theme } from "@/slide-engine/themes";
 import { chartMatrix } from "@/slide-engine/charts/data";
 import { mix, readableOn, seriesColors } from "@/slide-engine/charts/palette";
 import { tableFontSize } from "@/slide-engine/charts/TableView";
-import { graphLevels } from "@/slide-engine/charts/DiagramView";
+import { graphLevels, timelineParts } from "@/slide-engine/charts/DiagramView";
 
 type Box = { x: number; y: number; w: number; h: number };
 const hex = (c: string) => c.replace("#", "").toUpperCase();
@@ -142,7 +142,9 @@ export function planDiagram(el: DiagramElement, b: Box, theme: Theme): PlannedDi
       connectors.push({ x1: r3(b.x + b.w / (2 * n)), y1: r3(b.y + b.h / 2), x2: r3(b.x + b.w - b.w / (2 * n)), y2: r3(b.y + b.h / 2), arrow: false, color: muted });
       for (let i = 0; i < Math.min(10, n); i++) {
         const w = Math.min(0.28, 1 / n + 0.06);
-        put(i, Math.max(0, Math.min(1 - w, (i + 0.5) / n - w / 2)), i % 2 ? 0.56 : 0.08, w, 0.36, colors[i % 2 ? 1 : 0]);
+        // Same as on screen: the date, the name, then the point's caption (v4 Sprint 20A).
+        const { date, caption } = timelineParts(nodes[i].detail);
+        put(i, Math.max(0, Math.min(1 - w, (i + 0.5) / n - w / 2)), i % 2 ? 0.54 : 0.04, w, 0.42, colors[i % 2 ? 1 : 0], "roundRect", [date, caption].filter(Boolean).join(" — "));
       }
       break;
     }

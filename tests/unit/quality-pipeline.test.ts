@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildSlide, BODY_MIN, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { sequentialIds } from "@/slide-engine/ids";
-import { brokenWordIds, fits, inspectFit, notesProblem } from "@/features/quality/inspect";
-import { inspectPlanned, moveExtraToNotes, repairLayouts, type RepairSlide } from "@/lib/ai/repair";
-import { groundedNote } from "@/lib/ai/fit-content";
+import { brokenWordIds, fits, inspectFit, isThinSlide, notesProblem } from "@/features/quality/inspect";
+import { inspectPlanned, repairLayouts, type RepairSlide } from "@/lib/ai/repair";
+import { fillThin, fitLayout, groundedNote } from "@/lib/ai/fit-content";
 import { ensureTimeline, visualFor } from "@/lib/ai/visuals";
 import { firstYear, yearsOutOfOrder } from "@/features/quality/content-checks";
 import { orientationFor, photoRelevance, repairDeck, withAgenda } from "@/lib/ai/orchestrator";
-import { createMockProvider } from "@/lib/ai/providers/mock";
 import { planDiagram } from "@/features/export/pptx-visuals";
+import { timelineParts } from "@/slide-engine/charts/DiagramView";
 import { getTheme } from "@/slide-engine/themes";
 import { fontsToInstall } from "@/components/editor/ShareExportDialog";
 import type { DiagramElement, PresentationDocument } from "@/slide-engine/schema";
@@ -60,26 +60,44 @@ describe("Repair", () => {
     expect(fits(inspectPlanned(slides[1]))).toBe(true);
   });
 
-  it("moves extra points into the notes (never cut silently), keeping at least two", () => {
-    const p = plan("photo-left", { bullets: Array.from({ length: 6 }, (_, i) => `${longer.slice(0, 150)} (${i})`) }, "Intro.");
-    const { slide, moved } = moveExtraToNotes(p);
-    expect(moved).toBeGreaterThan(0);
-    expect(slide.content.bullets!.length).toBeGreaterThanOrEqual(2);
-    expect(slide.content.bullets!.length + moved).toBe(6);
-    expect(slide.speakerNotes).toContain("Also:");
+  it("never shortens, cuts or moves content to fit: a crowded slide keeps every point (v4 Sprint 20A)", () => {
+    const deck = [plan("title", {}), plan("cards", { items: items(6, longer) }), plan("terms", { items: items(6, longer) }), plan("closing", { title: "Thank you" })];
+    const out = repairDeck(deck, []);
+    out.forEach((p, i) => {
+      expect(p.content.items?.length ?? 0).toBe(deck[i].content.items?.length ?? 0);
+      expect(p.speakerNotes).toBe(deck[i].speakerNotes);
+    });
+    const kept = out.flatMap((p) => (p.content.items ?? []).map((it) => it.text)).join(" ");
+    expect(kept.split(longer).length - 1).toBe(12);
   });
 
-  it("the whole pass leaves every slide fitting, with at most one AI call", async () => {
-    let calls = 0;
-    const mock = createMockProvider();
-    const provider = { ...mock, generateStructured: (req: Parameters<typeof mock.generateStructured>[0]) => { calls++; return mock.generateStructured(req); } };
-    const deck = [plan("title", {}), plan("cards", { items: items(6, longer) }), plan("terms", { items: items(6, longer) }), plan("closing", { title: "Thank you" })];
-    const out = await repairDeck(provider, deck, [], 5000);
-    expect(calls).toBeLessThanOrEqual(1);
-    out.forEach((p) => expect(fits(inspectPlanned(p))).toBe(true));
-    // Nothing lost: whatever left the slide is in the notes.
-    const kept = out.flatMap((p) => [...(p.content.items ?? []).map((it) => it.text), ...(p.content.bullets ?? []), p.speakerNotes]).join(" ");
-    expect(kept.split(longer).length - 1).toBeGreaterThanOrEqual(12);
+  it("more points than cards hold go to the numbered list, never cut", () => {
+    const out = fitLayout("cards", { title: "Eight", items: items(8, "One point.") }, 2);
+    expect(out.layoutId).toBe("agenda");
+    expect(out.content.items).toHaveLength(8);
+  });
+});
+
+describe("thin slides (v4 Sprint 20A)", () => {
+  it("a rejected chart keeps the slide's own points, not just its subtitle", () => {
+    const out = fitLayout("chart", { title: "ARPANET", subtitle: "Explain the foundational technology.", chart: { type: "bar", categories: ["1969", "1971"], series: [{ label: "Nodes", values: [4, 15] }] } }, 2, "no numbers here");
+    expect(out.layoutId).toBe("bullets");
+    const filled = fillThin(out, ["Packet switching splits messages into small blocks sent separately", "ARPANET linked four university computers in 1969"]);
+    expect(filled.content.bullets).toEqual(["Packet switching splits messages into small blocks sent separately", "ARPANET linked four university computers in 1969"]);
+  });
+
+  it("an instruction written as a point is replaced by the outline's points; a full slide is untouched", () => {
+    const thin = { layoutId: "bullets" as LayoutId, content: { title: "T", bullets: ["Explain the foundational technology that made data transfer possible."] } };
+    expect(fillThin(thin, ["Point one about packets and routing", "Point two about the first message"]).content.bullets).toHaveLength(2);
+    const full = { layoutId: "bullets" as LayoutId, content: { title: "T", bullets: ["Too much time goes into formatting slides", "Too little time goes into the story itself"] } };
+    expect(fillThin(full, ["Another point"])).toEqual(full);
+  });
+
+  it("the Check tab finds slides with almost nothing on them", () => {
+    expect(isThinSlide(buildSlide("bullets", { title: "T", bullets: ["Explain the foundational technology that made it possible."] }, sequentialIds("t")))).toBe(true);
+    expect(isThinSlide(buildSlide("diagram", { title: "T", diagram: { type: "timeline", items: [{ label: "Core Functions" }, { label: "Development", detail: "1970" }, { label: "Standardization", detail: "1983" }] } }, sequentialIds("u")))).toBe(true);
+    expect(isThinSlide(buildSlide("bullets", { title: "T", bullets: ["Too much time goes into formatting", "Too little time goes into the story", "Decko helps people focus on the message"] }, sequentialIds("v")))).toBe(false);
+    expect(isThinSlide(buildSlide("stat", { title: "Faster", stat: "4×" }, sequentialIds("w")))).toBe(false);
   });
 });
 
@@ -94,27 +112,43 @@ describe("chart sources", () => {
 });
 
 describe("timelines and order", () => {
-  it("a 'process' of dated events becomes a timeline in year order, sentences kept in the notes", () => {
+  it("a 'process' of dated events becomes a timeline in year order, each sentence kept on the slide", () => {
     const p = { layoutId: "diagram" as LayoutId, speakerNotes: "", content: { title: "The web", diagram: { type: "process" as const, items: [
-      { label: "Public domain", detail: "CERN released it in 1993." }, { label: "Invention", detail: "Created in 1989 at CERN." }, { label: "First browser", detail: "Debuted in 1990." }, { label: "Core tech", detail: "HTML, HTTP and URIs." }] } } };
+      { label: "Public domain", detail: "CERN released it in 1993." }, { label: "Invention", detail: "Created in 1989 at CERN." }, { label: "First browser", detail: "Debuted in 1990." }] } } };
     const out = visualFor(p);
     expect(out.content.diagram?.type).toBe("timeline");
-    expect(out.content.diagram?.items.map((n) => n.detail)).toEqual(["", "1989", "1990", "1993"].sort((a, b) => Number(a) - Number(b)));
-    expect(out.speakerNotes).toContain("CERN released it in 1993.");
+    expect(out.content.diagram?.items.map((n) => timelineParts(n.detail))).toEqual([
+      { date: "1989", caption: "Created in 1989 at CERN." }, { date: "1990", caption: "Debuted in 1990." }, { date: "1993", caption: "CERN released it in 1993." }]);
+    expect(out.speakerNotes).toBe("");
+  });
+
+  it("steps that are not all dated stay a process with their sentences (no undated point on a timeline)", () => {
+    const p = { layoutId: "diagram" as LayoutId, speakerNotes: "", content: { title: "TCP/IP", diagram: { type: "process" as const, items: [
+      { label: "Core Functions", detail: "TCP splits data into packets; IP routes them." }, { label: "Development", detail: "Cerf and Kahn designed it in 1974." }, { label: "Standardization", detail: "ARPANET switched over in 1983." }] } } };
+    const out = visualFor(p);
+    expect(out.content.diagram?.type).toBe("process");
+    expect(out.content.diagram?.items[0].detail).toBe("TCP splits data into packets; IP routes them.");
+  });
+
+  it("timeline points: date, name and caption", () => {
+    expect(timelineParts("1983 · ARPANET switched to TCP/IP.")).toEqual({ date: "1983", caption: "ARPANET switched to TCP/IP." });
+    expect(timelineParts("1983")).toEqual({ date: "1983" });
+    expect(timelineParts(undefined)).toEqual({});
   });
 
   it("a deck moving through the years gets one timeline; a deck without years does not", () => {
     const slide = (title: string, bullets: string[]): { layoutId: LayoutId; content: SlideContent } => ({ layoutId: "bullets", content: { title, bullets } });
-    const history = [slide("Cover", []), slide("Origins in 1969", ["ARPANET links four sites"]), slide("Protocols", ["TCP/IP designed in 1974", "Adopted on 1 January 1983", "NSFNET opened in 1986", "Commercial traffic allowed"]),
+    const history = [slide("Cover", []), slide("Origins in 1969", ["ARPANET links four sites"]), slide("Protocols", ["TCP/IP designed in 1974", "Adopted on 1 January 1983", "NSFNET opened in 1986", "Commercial traffic allowed in 1991"]),
       slide("The web in 1989", ["CERN"]), slide("Mobile era 2007", ["Phones"]), slide("Cloud 2010", ["AWS"]), slide("Thanks", [])];
     const out = ensureTimeline(history);
     expect(out.filter((p) => p.content.diagram?.type === "timeline")).toHaveLength(1);
     expect(out[2].layoutId).toBe("diagram");
+    expect(out[2].content.diagram?.items[0]).toEqual({ label: "TCP/IP designed in 1974", detail: "1974" });
     const plain = [slide("Cover", []), slide("Benefits", ["a", "b", "c"]), slide("Risks", ["d", "e", "f"]), slide("Thanks", [])];
     expect(ensureTimeline(plain)).toEqual(plain);
   });
 
-  it("history decks without dated points: the agenda (by title or label) or a recap slide becomes the timeline", () => {
+  it("history decks without dated points: the agenda (by title or label) becomes the timeline; a recap keeps its content", () => {
     const slide = (title: string, bullets: string[], eyebrow?: string, layoutId: LayoutId = "bullets"): { layoutId: LayoutId; content: SlideContent; speakerNotes: string } => ({ layoutId, content: { title, bullets, ...(eyebrow ? { eyebrow } : {}) }, speakerNotes: "" });
     const body = [slide("First launch", ["A rocket flew in 1963"]), slide("First satellite", ["Launched in 1975"]), slide("Launch vehicle", ["Flew in 1980"]), slide("Workhorse rocket", ["First success in 1994"]), slide("Mars mission", ["Reached Mars in 2014"])];
     const withAgenda = [slide("Cover", []), slide("What We Will Cover", ["Beginnings", "Satellites", "Rockets"], "Roadmap", "agenda"), ...body, slide("Thanks", [])];
@@ -123,9 +157,7 @@ describe("timelines and order", () => {
     expect(a[1].content.diagram?.items.map((n) => n.detail)).toEqual(["1963", "1975", "1980", "1994", "2014"]);
     expect(a[1].speakerNotes).toContain("Satellites");
     const withRecap = [slide("Cover", []), ...body, slide("Summary of the journey", ["Small start", "Big results", "Next steps"]), slide("Thanks", [])];
-    const r = ensureTimeline(withRecap);
-    expect(r[6].content.diagram?.type).toBe("timeline");
-    expect(r.filter((p) => p.content.diagram).length).toBe(1);
+    expect(ensureTimeline(withRecap)[6].content.bullets).toEqual(["Small start", "Big results", "Next steps"]);
   });
 
   it("card number badges are readable (never below the 14-unit minimum)", () => {
@@ -160,6 +192,14 @@ describe("agenda, photos, export", () => {
     const slide = { title: "Early computer networks", bullets: ["ARPANET connected university computers"], imageQuery: "vintage computer network cables" };
     expect(photoRelevance("old computer with network cables in a lab", slide)).toBeGreaterThan(photoRelevance("woman smiling at a cafe", slide));
     expect(photoRelevance(undefined, slide)).toBe(0);
+  });
+
+  it("PowerPoint: a timeline point keeps its date and its caption", () => {
+    const el: DiagramElement = { id: "t", type: "diagram", x: 6, y: 30, width: 88, height: 55, diagramType: "timeline", edges: [],
+      nodes: [{ id: "a", label: "Standardization", detail: "1983 · ARPANET switched to TCP/IP on 1 January." }, { id: "b", label: "Web", detail: "1989" }] } as DiagramElement;
+    const planned = planDiagram(el, { x: 0.8, y: 2.2, w: 11.7, h: 4.1 }, getTheme("paper-light"));
+    expect(planned.boxes[0]).toMatchObject({ label: "Standardization", detail: "1983 — ARPANET switched to TCP/IP on 1 January." });
+    expect(planned.boxes[1]).toMatchObject({ label: "Web", detail: "1989" });
   });
 
   it("PowerPoint: a process with sentences puts names in chevrons and sentences below as text", () => {

@@ -73,3 +73,34 @@ export function notesProblem(slide: Slide): "short" | "long" | "repeat" | null {
   if (n > 120) return "long";
   return null;
 }
+
+/** Layouts built around one big thing (cover, divider, number, quote, chart, table, ending): little text is right. */
+const SPARSE_OK = new Set(["title", "cover-photo", "cover-split", "section", "stat", "quote", "chart", "table", "closing"]);
+/** A content slide with fewer words than this, or fewer than 2 points, is thin (v4 Sprint 20A). */
+export const THIN_WORDS = 15;
+
+/** Words of a slide's content: body text, captions and diagram points (not its title or label). */
+export function contentWords(slide: Slide): number {
+  return slide.elements.reduce((n, e) => {
+    if (e.type === "text" && e.role !== "title" && e.role !== "label") return n + words(e.content);
+    if (e.type === "diagram") return n + e.nodes.reduce((k, node) => k + words(`${node.label} ${node.detail ?? ""}`), 0);
+    if (e.type === "table") return n + words(e.rows.flat().join(" "));
+    return n;
+  }, 0);
+}
+
+/** Points on a slide: lines of body text, diagram points and table rows. */
+export function contentPoints(slide: Slide): number {
+  return slide.elements.reduce((n, e) => {
+    if (e.type === "text" && (e.role === "body" || e.role === "caption")) return n + e.content.split("\n").filter((l) => l.trim()).length;
+    if (e.type === "diagram") return n + e.nodes.length;
+    if (e.type === "table") return n + Math.max(0, e.rows.length - 1);
+    return n;
+  }, 0);
+}
+
+/** A content slide with almost nothing on it (a rejected visual, a one-line slide, bare timeline labels). */
+export function isThinSlide(slide: Slide): boolean {
+  if (SPARSE_OK.has(slide.layoutId)) return false;
+  return contentWords(slide) < THIN_WORDS || contentPoints(slide) < 2;
+}

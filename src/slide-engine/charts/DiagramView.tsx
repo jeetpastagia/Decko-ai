@@ -140,6 +140,18 @@ export const processBand = (n: number) => (n <= 4 ? "7cqw" : "6cqw");
 /** Caption size below a process (cqw): never under the readable minimum of 1.4cqw for up to 4 steps. */
 export const processCaptionSize = (n: number) => (n <= 4 ? "1.5cqw" : n <= 6 ? "1.3cqw" : "1.15cqw");
 
+/**
+ * A timeline point's second line (v4 Sprint 20A): "1983 · ARPANET switched to TCP/IP"
+ * is a date and a caption; a short line alone ("1983") is the date; a long one a caption.
+ */
+export function timelineParts(detail: string | undefined): { date?: string; caption?: string } {
+  const d = (detail ?? "").trim();
+  if (!d) return {};
+  const m = /^(.{1,24}?) · ([\s\S]+)$/.exec(d);
+  if (m) return { date: m[1], caption: m[2] };
+  return d.length <= 24 ? { date: d } : { caption: d };
+}
+
 function Timeline({ el, theme, H }: Part & { H: number }) {
   const nodes = el.nodes.slice(0, 10);
   const accent = theme.colors.accent;
@@ -157,8 +169,9 @@ function Timeline({ el, theme, H }: Part & { H: number }) {
         const w = Math.min(28, 100 / n + 6);
         return (
           <div key={node.id} className="deck-diagram-node" style={{ position: "absolute", left: `${(100 * (i + 0.5)) / n - w / 2}%`, width: `${w}%`, ...(up ? { bottom: "56%" } : { top: "56%" }), textAlign: "center", fontSize: fit(n, 1.3, 0.9), lineHeight: 1.25, animationDelay: `${i * 90}ms` }}>
-            {node.detail && <span style={{ display: "block", color: accent, fontWeight: 700, fontSize: "0.9em" }}>{node.detail}</span>}
+            {timelineParts(node.detail).date && <span style={{ display: "block", color: accent, fontWeight: 700, fontSize: "0.9em" }}>{timelineParts(node.detail).date}</span>}
             <span style={{ display: "block", fontWeight: 600 }}>{node.label}</span>
+            {timelineParts(node.detail).caption && <span style={{ display: "block", fontWeight: 400, fontSize: "0.78em", lineHeight: 1.3, marginTop: "0.3em", opacity: 0.85 }}>{timelineParts(node.detail).caption}</span>}
           </div>
         );
       })}
