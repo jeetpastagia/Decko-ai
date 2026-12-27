@@ -15,6 +15,7 @@ import { cleanOutline, OutlineEditor } from "./OutlineEditor";
 import { SlideLengthPicker } from "./SlideLengthPicker";
 import { describePromptRules, readPromptRules } from "@/features/generation/prompt-rules";
 import { ResearchSources } from "./ResearchSources";
+import { OutlinePlan } from "./OutlinePlan";
 import { AppShell } from "@/components/shell/AppShell";
 import { AttachButton, AttachmentChips, useAttachments } from "@/components/attachments/Attachments";
 import { clearPendingAttachments, peekPendingAttachments } from "@/features/attachments/handoff";
@@ -126,7 +127,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     }
   }
 
-  async function makeOutline() {
+  /** Plan the outline. `topic` replaces the prompt first (a clarification or a reframed topic). */
+  async function makeOutline(topic?: string) {
     // Guest trial: no account needed. A guest session starts on the first "Create".
     if (auth.status === "signed-out") {
       setBusy("outline");
@@ -139,7 +141,8 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       }
     }
     // With files attached, the text box is optional: the files are the content.
-    const request = tray.items.length && form.topic.trim().length < 3 ? { ...form, topic: DEFAULT_FILES_TOPIC } : form;
+    const base = topic !== undefined ? { ...form, topic } : form;
+    const request = tray.items.length && base.topic.trim().length < 3 ? { ...base, topic: DEFAULT_FILES_TOPIC } : base;
     if (request.topic.trim().length < 3) {
       setError(new GenerationClientError("Describe your topic in at least 3 characters, or attach a file.", "INVALID_REQUEST", false));
       return;
@@ -182,9 +185,19 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
 
   const cancel = () => abortRef.current?.abort();
   const retry = () => (step === "details" ? makeOutline() : makeSlides());
+  // A clarification replaces any earlier one; both stay visible (and editable) in the prompt box.
+  const withLine = (line: string) => {
+    const kept = form.topic.replace(/\n?Clarification: .*$/u, "").trimEnd();
+    return `${kept.slice(0, 1000 - line.length - 1)}\n${line}`;
+  };
+  const clarify = (answer: string) => makeOutline(withLine(`Clarification: ${answer}`));
+  // Blocked topics: most are fine framed as education or awareness (v4 Sprint 19A).
+  const REFRAME = "Treat it as an educational awareness presentation.";
+  const reframe = () => makeOutline(form.topic.includes(REFRAME) ? form.topic : `${form.topic.trimEnd().slice(0, 1000 - REFRAME.length - 1)} ${REFRAME}`);
   const decksLeft = usage.status === "ready" ? Math.max(0, usage.usage.deck.limit - usage.usage.deck.used) : null;
 
-  const promptRuleNote = describePromptRules(readPromptRules(form.topic));
+  const promptRules = readPromptRules(form.topic);
+  const promptRuleNote = describePromptRules(promptRules);
 
   // The topic box stays our big prompt box (owner's choice), in both steps.
   const promptBox = (compact: boolean) => (
@@ -194,7 +207,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         <textarea className={`${field} ${compact ? "min-h-[96px]" : "min-h-[130px] text-[14px]"} resize-y`} value={form.topic} maxLength={1000} autoFocus={!compact} onChange={(e) => set("topic", e.target.value)} onPaste={tray.dropProps.onPaste}
           placeholder={tray.items.length ? "What should the presentation do with these files? e.g. Summarise this report for my team in 8 slides" : "e.g. How AI is changing education — benefits, risks and what teachers can do"} />
       </label>
-      {promptRuleNote && <p className="mt-1.5 text-[11px] font-semibold text-[var(--ed-accent)]" role="status">{promptRuleNote} This overrides the length settings.</p>}
+      {promptRuleNote && <p className="mt-1.5 text-[11px] font-semibold text-[var(--ed-accent)]" role="status">{promptRuleNote}{promptRules.slides || promptRules.thankYouSlide !== undefined ? " This overrides the length settings." : ""}</p>}
       <div {...tray.dropProps} className="mt-2 rounded-lg">
         <div className="flex flex-wrap items-center gap-2">
           <AttachButton tray={tray} label={compact ? "Add source document" : "Attach files or photos"} />
@@ -359,9 +372,10 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
                   <h2 id="outline-heading" className={panelTitle}>Review your outline</h2>
                   <p className="m-0 mt-0.5 text-[12px] text-[var(--ed-muted)]">Edit, reorder or remove slides. Nothing is written until you generate.</p>
                 </div>
-                <button type="button" disabled={busy !== null} onClick={makeOutline} className="soft-button"><RotateCcw size={14} /> Regenerate outline</button>
+                <button type="button" disabled={busy !== null} onClick={() => makeOutline()} className="soft-button"><RotateCcw size={14} /> Regenerate outline</button>
               </div>
               <div className="space-y-4">
+                {outline.plan && <OutlinePlan plan={outline.plan} disabled={busy !== null} onClarify={clarify} />}
                 <ResearchSources outline={outline} />
                 <OutlineEditor outline={outline} onChange={setOutline} />
               </div>
@@ -387,6 +401,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
           <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ed-bad-line)] bg-[var(--ed-bad-bg)] px-4 py-3 text-[12px] text-[var(--ed-bad-ink)]">
             <span>{error.message}</span>
             {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
+            {error.code === "AI_BLOCKED" && !form.topic.includes(REFRAME) && <button type="button" onClick={reframe} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold">Try as an educational topic</button>}
             {error.code === "GUEST_QUOTA_EXCEEDED" && <Link href={`/login?mode=sign-up&next=${encodeURIComponent("/create")}`} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Create free account</Link>}
             {error.code === "UNAUTHENTICATED" && <Link href={signInHref} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Sign in</Link>}
           </div>

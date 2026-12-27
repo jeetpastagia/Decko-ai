@@ -8,7 +8,9 @@ import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { readPromptRules } from "@/features/generation/prompt-rules";
 import { planStructure } from "./structure";
-import { AIOutline, AISlide, AISlides, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
+import { applyChartRequests, cleanPlan, lockHeadings, slidesForHeadings } from "./prompt-plan";
+import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
+import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { newId } from "@/slide-engine/ids";
@@ -133,7 +135,10 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
   // Rules written in the prompt ("8 slides", "no thank-you slide") beat the picker settings.
   const rules = readPromptRules(request.topic);
   const thankYouSlide = rules.thankYouSlide ?? request.thankYouSlide;
-  const range = rules.slides ?? outlineRange({ ...request, thankYouSlide });
+  const base = rules.slides ?? outlineRange({ ...request, thankYouSlide });
+  // Fixed headings need room: the cover, one slide each, and the closing slide (unless the prompt set a count).
+  const need = rules.headings && !rules.slides ? slidesForHeadings(rules.headings, thankYouSlide) : 0;
+  const range = need > base.min ? { min: need, max: Math.min(MAX_OUTLINE_SLIDES, Math.max(base.max, need)) } : base;
   const template = getTemplate(request.templateId);
   const { found, unavailable } = await researchFor(provider, request, timeoutMs);
   const webSources = found?.sources ?? [];
@@ -152,6 +157,8 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         slideCountRange: range,
         detail: request.detail,
         endWithThankYouSlide: thankYouSlide,
+        ...(rules.headings ? { requiredHeadings: rules.headings } : {}),
+        ...(rules.charts ? { requestedCharts: rules.charts } : {}),
         ...(template ? { templateStructure: templateStructure(template).map(({ position, role }) => ({ position, role })) } : {}),
         ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {}),
         ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {}),
@@ -164,17 +171,21 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
     // The model is held to the range by the response schema itself.
     AIOutline.extend({ slides: AIOutline.shape.slides.min(range.min).max(range.max) })
   );
-  const slides: OutlineSlide[] = raw.slides.slice(0, range.max).map((slide, i, all) => ({
-    title: clip(slide.title, 120) ?? "Untitled",
+  const written: OutlineSlide[] = raw.slides.slice(0, range.max).map((slide, i, all) => ({
+    title: clip(fixDoubledWords(slide.title), 120) ?? "Untitled",
     purpose: clip(slide.purpose, 240) ?? "",
-    keyPoints: (slide.keyPoints ?? []).map((p) => clip(p, 200)).filter((p): p is string => Boolean(p)).slice(0, 6),
+    keyPoints: (slide.keyPoints ?? []).map((p) => clip(fixDoubledWords(p), 200)).filter((p): p is string => Boolean(p)).slice(0, 6),
     ...(thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
   }));
+  // Headings the user fixed win over the model's titles (v4 Sprint 19A).
+  const slides = rules.headings ? lockHeadings(written, rules.headings) : written;
+  const plan = cleanPlan(raw.plan);
   // The brief only matters when files were attached; otherwise it would just repeat the outline.
   const brief = attachments.length ? clip(raw.brief, 3000) : undefined;
   const outline = Outline.safeParse({
-    title: clip(raw.title, 120) ?? request.topic.slice(0, 120),
+    title: clip(fixDoubledWords(raw.title), 120) ?? request.topic.slice(0, 120),
     slides,
+    ...(plan ? { plan } : {}),
     ...(brief ? { brief } : {}),
     ...(sources.length ? { sources } : {}),
     ...(found ? { research: found.research } : {}),
@@ -197,6 +208,7 @@ export async function generateDeck(
 
   const total = outline.slides.length;
   const template = getTemplate(request.templateId);
+  const { charts } = readPromptRules(request.topic);
   // The template's layout for each position; its last layout (the closing) goes to the last slide.
   const suggested = (i: number) => !template ? undefined : i === total - 1 ? template.slides[template.slides.length - 1].layout : i < template.slides.length - 1 ? template.slides[i].layout : undefined;
   const results = await Promise.all(
@@ -215,6 +227,8 @@ export async function generateDeck(
             deckTitle: outline.title,
             // Whole story for context; only `writeSlides` are written in this call.
             storyline: outline.slides.map((s, i) => `${i + 1}. ${s.title}`),
+            ...(outline.plan ? { deckPlan: { purpose: outline.plan.purpose, audienceLevel: outline.plan.audienceLevel, deckType: outline.plan.deckType } } : {}),
+            ...(charts ? { requestedCharts: charts } : {}),
             ...(outline.brief ? { sourceBrief: outline.brief } : {}),
             ...(outline.sources?.length ? { sources: sourceList(outline.sources) } : {}),
             ...(outline.research?.brief ? { webResearch: outline.research.brief } : {}),
@@ -244,13 +258,17 @@ export async function generateDeck(
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>
     positions.map((index, i) => {
       const plan = outline.slides[index];
-      const raw = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
+      const given = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
+      // "the the" and other doubled words never reach a slide (v4 Sprint 19A).
+      const raw = mapStrings(given, fixDoubledWords);
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       const fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
       return { ...fitted, speakerNotes: clip(raw.speakerNotes, 2000) ?? "", cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
-  const photoPlan = findPhotos ? choosePhotoSlides(planned) : planned;
+  // Charts the user gave numbers for are drawn with exactly those numbers.
+  const charted = applyChartRequests(planned, charts);
+  const photoPlan = findPhotos ? choosePhotoSlides(charted) : charted;
   // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18).
   const withPhotos = template ? photoPlan : planStructure(photoPlan);
   const photos = await pickPhotos(withPhotos, findPhotos);

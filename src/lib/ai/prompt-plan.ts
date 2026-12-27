@@ -1,0 +1,139 @@
+/**
+ * Code that holds the deck to what the prompt fixed (v4 Sprint 19A, ADR-043): the
+ * headings the user listed and the charts they gave numbers for. The model is told
+ * about both; these functions make sure the result keeps them even when it doesn't.
+ * Generic rules only, nothing topic-specific.
+ */
+import type { ChartRequest } from "@/features/generation/prompt-rules";
+import { audienceLevels, DeckPlan, deckTypes, MAX_OUTLINE_SLIDES, type AIOutline, type OutlineSlide } from "@/features/generation/schemas";
+import type { LayoutId, SlideContent } from "@/slide-engine/layouts";
+import type { z } from "zod";
+import { clip } from "./fit-content";
+
+const COVER = /^(?:the\s+)?(?:title|cover|title\s+slide|cover\s+slide|title\s+page|cover\s+page)$/iu;
+const CLOSING = /^(?:questions?|any\s+questions\??|q\s*&\s*a|questions?\s+(?:and|&)\s+answers?|thank\s*you|thanks|thank\s+you\s*(?:&|and)\s*questions?)$/iu;
+
+export const isCoverHeading = (h: string) => COVER.test(h.trim());
+export const isClosingHeading = (h: string) => CLOSING.test(h.trim());
+
+const STOP = new Set(["a", "an", "the", "of", "and", "or", "to", "in", "on", "for", "with", "how", "what", "why", "is", "are", "its", "your", "our", "&"]);
+const tokens = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t && !STOP.has(t)));
+
+/** Share of the shorter title's words found in the other (0–1). */
+export function titleOverlap(a: string, b: string): number {
+  const [x, y] = [tokens(a), tokens(b)];
+  if (!x.size || !y.size) return 0;
+  let common = 0;
+  for (const t of x) if (y.has(t)) common++;
+  return common / Math.min(x.size, y.size);
+}
+
+/** Slides the deck needs to hold the headings: the cover, each heading, and a closing slide if any. */
+export function slidesForHeadings(headings: string[], thankYouSlide: boolean | undefined): number {
+  const body = headings.filter((h) => !isCoverHeading(h) && !isClosingHeading(h)).length;
+  const closing = thankYouSlide || headings.some(isClosingHeading) ? 1 : 0;
+  return Math.min(MAX_OUTLINE_SLIDES, 1 + body + closing);
+}
+
+/**
+ * Makes the outline's titles the user's headings, in their order. A heading goes to the
+ * first remaining slide whose title matches it closely; when none does, it renames the
+ * next slide. "Title"/"Cover" stays on slide 1 and "Questions"/"Thank you" on the last.
+ */
+export function lockHeadings(slides: OutlineSlide[], headings: string[]): OutlineSlide[] {
+  const out = slides.map((s) => ({ ...s }));
+  const last = out.length - 1;
+  const rename = (i: number, heading: string) => { out[i] = { ...out[i], title: heading.slice(0, 120) }; };
+  const body = headings.filter((h) => !isCoverHeading(h) && !isClosingHeading(h));
+  const closing = headings.find(isClosingHeading);
+  if (closing && last > 0) rename(last, closing);
+  // The cover keeps the deck title unless the headings need every slide.
+  const reserved = new Set([0, ...(closing || out[last]?.kind === "thank-you" ? [last] : [])]);
+  let slots = out.map((_, i) => i).filter((i) => !reserved.has(i));
+  if (body.length > slots.length) slots = out.map((_, i) => i).filter((i) => !(closing && i === last));
+  let at = 0;
+  body.forEach((heading, k) => {
+    if (at >= slots.length) return;
+    const left = body.length - k; // headings still to place, this one included
+    let pick = at;
+    for (let j = at; j <= slots.length - left; j++) {
+      if (titleOverlap(out[slots[j]].title, heading) >= 0.5) { pick = j; break; }
+    }
+    rename(slots[pick], heading);
+    at = pick + 1;
+  });
+  return out;
+}
+
+type Planned = { layoutId: LayoutId; content: SlideContent };
+
+/** Every word and number a slide shows, for finding where the user's numbers are discussed. */
+function slideText(c: SlideContent): string {
+  return [c.title, c.subtitle, c.stat, ...(c.bullets ?? []), ...(c.leftBullets ?? []), ...(c.rightBullets ?? []), ...(c.items ?? []).flatMap((i) => [i.label, i.text, i.value])].filter(Boolean).join(" ");
+}
+
+const mentions = (text: string, value: number) => new RegExp(`(?<![\\d.])${String(value).replace(".", "\\.")}(?![\\d])`).test(text);
+
+/**
+ * Charts the user asked for get exactly the user's numbers. A chart slide already showing
+ * most of them is corrected in place; otherwise the slide at the position they named, or
+ * the one that talks about those numbers most, or a middle slide becomes the chart.
+ * Never the first or last slide.
+ */
+export function applyChartRequests<T extends Planned>(planned: T[], charts: ChartRequest[] | undefined): T[] {
+  if (!charts?.length || planned.length < 3) return planned;
+  const out = [...planned];
+  const used = new Set<number>();
+  const inner = out.map((_, i) => i).filter((i) => i > 0 && i < out.length - 1);
+  for (const want of charts) {
+    const free = inner.filter((i) => !used.has(i));
+    if (!free.length) break;
+    const hits = (i: number) => {
+      const c = out[i].content;
+      const shown = c.chart ? c.chart.series.flatMap((s) => s.values).join(" ") : slideText(c);
+      return want.values.filter((v) => mentions(shown, v)).length;
+    };
+    const existing = free.find((i) => out[i].layoutId === "chart" && hits(i) * 2 >= want.values.length);
+    const named = want.position !== undefined && free.includes(want.position) ? want.position : undefined;
+    const talked = [...free].sort((a, b) => hits(b) - hits(a)).find((i) => hits(i) > 0);
+    const middle = [...free].sort((a, b) => Math.abs(a - (out.length - 1) / 2) - Math.abs(b - (out.length - 1) / 2))[0];
+    const target = existing ?? named ?? talked ?? middle;
+    const c = out[target].content;
+    out[target] = {
+      ...out[target],
+      layoutId: "chart",
+      content: {
+        ...(c.eyebrow ? { eyebrow: c.eyebrow } : {}),
+        title: c.title,
+        ...(c.subtitle ? { subtitle: c.subtitle } : {}),
+        chart: {
+          type: want.type,
+          categories: want.categories.map((l) => l.slice(0, 40)),
+          series: [{ label: c.chart?.series[0]?.label ?? "Value", values: want.values }],
+          ...(want.valueSuffix ? { valueSuffix: want.valueSuffix } : {}),
+          note: "Source: your prompt"
+        }
+      }
+    };
+    used.add(target);
+  }
+  return out;
+}
+
+/** The model's "what I understood" block, cleaned; undefined when it is missing or empty. */
+export function cleanPlan(raw: z.infer<typeof AIOutline>["plan"]): DeckPlan | undefined {
+  const purpose = clip(raw?.purpose, 240);
+  if (!raw || !purpose) return undefined;
+  const pick = <T extends readonly string[]>(list: T, value: string | undefined, fallback: T[number]): T[number] =>
+    (list as readonly string[]).includes((value ?? "").toLowerCase().trim()) ? ((value ?? "").toLowerCase().trim() as T[number]) : fallback;
+  const options = (raw.conflict?.options ?? []).map((o) => clip(o, 80)).filter((o): o is string => Boolean(o)).slice(0, 4);
+  const question = clip(raw.conflict?.question, 200);
+  const plan = DeckPlan.safeParse({
+    purpose,
+    audienceLevel: pick(audienceLevels, raw.audienceLevel, "mixed"),
+    deckType: pick(deckTypes, raw.deckType, "other"),
+    assumptions: (raw.assumptions ?? []).map((a) => clip(a, 160)).filter(Boolean).slice(0, 4),
+    ...(question && options.length >= 2 ? { conflict: { question, options } } : {})
+  });
+  return plan.success ? plan.data : undefined;
+}

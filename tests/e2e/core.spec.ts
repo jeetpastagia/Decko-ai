@@ -793,3 +793,21 @@ test("v4 baseline: a slide count written in the prompt is shown as a rule", asyn
   await page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i }).fill("Electric vehicles in India, 12 slides, no thank you slide");
   await expect(page.getByText("From your prompt: exactly 12 slides, no thank-you slide.")).toBeVisible();
 });
+
+test("v4 prompt intelligence: Decko shows what it understood and asks when the prompt conflicts", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/create");
+  const box = page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i });
+  await box.fill("Solar power conflict test. Headings in this order: Why solar, How panels work, Costs. Add a pie chart: Homes 60%, Offices 40%");
+  await expect(page.getByText(/3 fixed headings in your order, a pie chart with your numbers/)).toBeVisible();
+  await page.getByRole("button", { name: /Generate outline/ }).click();
+  const plan = page.getByLabel("What Decko understood");
+  await expect(plan).toContainText("an educational deck for beginners");
+  await expect(page.getByLabel("Slide 2 title")).toHaveValue("Why solar");
+  await expect(page.getByLabel("Slide 4 title")).toHaveValue("Costs");
+  // Answering the question plans the outline again, with the answer added to the prompt.
+  await plan.getByRole("button", { name: "Short overview" }).click();
+  await expect(box).toHaveValue(/\nClarification: Short overview$/);
+  await expect(plan.getByText("Short overview or detailed deep dive?")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

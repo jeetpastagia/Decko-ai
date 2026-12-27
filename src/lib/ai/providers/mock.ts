@@ -30,8 +30,17 @@ function defaultResponder(input: StructuredRequest): unknown {
   };
   if (input.task === "outline") {
     const count = user.slideCountRange?.max ?? 5;
+    // "conflict" in the topic makes the mock ask a clarifying question (tests the outline step).
+    const conflict = /\bconflict\b/i.test(user.topic ?? "") && !/Clarification:/i.test(user.topic ?? "");
     return {
       title: `Sample deck: ${user.topic ?? "Topic"}`,
+      plan: {
+        purpose: "Explain the topic clearly (mock provider).",
+        audienceLevel: "beginner",
+        deckType: "educational",
+        assumptions: ["The audience is new to the topic (mock)."],
+        ...(conflict ? { conflict: { question: "Short overview or detailed deep dive?", options: ["Short overview", "Detailed deep dive"] } } : {})
+      },
       slides: Array.from({ length: count }, (_, i) =>
         user.endWithThankYouSlide && i === count - 1
           ? { title: "Thank you", purpose: "Thank the audience and invite questions.", keyPoints: ["Questions?"] }

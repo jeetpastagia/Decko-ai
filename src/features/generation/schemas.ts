@@ -76,9 +76,27 @@ export const OutlineSlide = z.object({
 });
 export type OutlineSlide = z.infer<typeof OutlineSlide>;
 
+export const audienceLevels = ["beginner", "intermediate", "expert", "mixed"] as const;
+export const deckTypes = ["educational", "business", "pitch", "report", "training", "academic", "awareness", "personal", "other"] as const;
+
+/**
+ * What Decko understood from the prompt (v4 Sprint 19A), written by the outline call:
+ * shown on the outline step and given to the slide writer.
+ */
+export const DeckPlan = z.object({
+  purpose: z.string().trim().max(240),
+  audienceLevel: z.enum(audienceLevels),
+  deckType: z.enum(deckTypes),
+  assumptions: z.array(z.string().trim().min(1).max(160)).max(4).default([]),
+  /** Two parts of the prompt pull in different directions: one question, 2–4 answers. */
+  conflict: z.object({ question: z.string().trim().min(1).max(200), options: z.array(z.string().trim().min(1).max(80)).min(2).max(4) }).optional()
+});
+export type DeckPlan = z.infer<typeof DeckPlan>;
+
 export const Outline = z.object({
   title: z.string().trim().min(1).max(120),
   slides: z.array(OutlineSlide).min(MIN_SLIDES).max(MAX_OUTLINE_SLIDES),
+  plan: DeckPlan.optional(),
   /**
    * Key facts, figures and terms taken from the user's attached files (ADR-023),
    * written by the outline step and given to the slide writer, so slides can use
@@ -111,6 +129,13 @@ export type SlidesRequest = z.infer<typeof SlidesRequest>;
 export const AIOutline = z.object({
   title: z.string(),
   brief: z.string().optional(),
+  plan: z.object({
+    purpose: z.string().optional(),
+    audienceLevel: z.string().optional(),
+    deckType: z.string().optional(),
+    assumptions: z.array(z.string()).optional(),
+    conflict: z.object({ question: z.string(), options: z.array(z.string()) }).optional()
+  }).optional(),
   slides: z.array(z.object({ title: z.string(), purpose: z.string().optional(), keyPoints: z.array(z.string()).optional() }))
 });
 

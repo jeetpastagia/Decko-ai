@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Check, Circle, CloudOff, Download, ImageIcon, Loader2, Minus, MonitorPlay, Pencil, Play, Redo2, Share2, Sparkles, Square, Star, Stethoscope, Table2, Wand2, Triangle, Type, Undo2, Workflow } from "lucide-react";
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation, type PhotoChoice } from "@/features/editing/operations";
+import { fixDoubledWords } from "@/features/quality/content-checks";
 import { checkDeck, insideSlide, matchingFont, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
 import { deckTheme, themes } from "@/slide-engine/themes";
 import { newId } from "@/slide-engine/ids";
@@ -124,6 +125,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     } else if (issue.fix === "match_font" && el.type === "text") {
       const style = matchingFont(doc, theme, el as TextElement);
       if (style) dispatch({ type: "update_text_style", slideId: target.id, elementId: el.id, style });
+    } else if (issue.fix === "remove_doubled_word" && el.type === "text") {
+      dispatch({ type: "update_text", slideId: target.id, elementId: el.id, content: fixDoubledWords((el as TextElement).content) });
     }
     setActiveIndex(issue.slideIndex);
   }

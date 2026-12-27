@@ -3,6 +3,7 @@
  * fix before presenting or exporting. Pure function: the editor measures text
  * overflow in the browser and passes the result in.
  */
+import { doubledWords, fillerPhrases, overclaims, repeatedSentences } from "./content-checks";
 import type { ImageElement, PresentationDocument, ShapeElement, Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
@@ -14,8 +15,10 @@ export type IssueKind =
   // v3 Sprint 15 part 2: the extended quality checker.
   | "overlap" | "off_slide" | "too_many_fonts" | "odd_font" | "low_resolution" | "empty_photo" | "missing_alt"
   // v3 Sprint 16 part 2: a figure or strong claim with no source on the slide.
-  | "unsourced_claim";
-export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font";
+  | "unsourced_claim"
+  // v4 Sprint 19A: writing checks (content-checks.ts).
+  | "doubled_word" | "filler_phrase" | "overclaim" | "repeated_sentence";
+export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font" | "remove_doubled_word";
 
 export type Issue = {
   id: string;
@@ -158,6 +161,8 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
   const titleSeen = new Map<string, number>();
   // In a deck that cites sources, a missing one matters more.
   const deckHasSources = doc.slides.some((s) => s.sources.length > 0);
+  // Later slide → the earlier slide it repeats a sentence from.
+  const repeats = new Map(repeatedSentences(doc.slides.map((s) => s.elements.filter((e): e is TextElement => e.type === "text").map((e) => e.content).join("\n"))).map(([a, b]) => [b, a]));
 
   doc.slides.forEach((slide, slideIndex) => {
     const add = (issue: Omit<Issue, "id" | "slideId" | "slideIndex">) =>
@@ -230,6 +235,17 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
     if (total > LIMITS.maxWordsPerSlide) {
       add({ kind: "too_many_words", severity: "warning", message: `${total} words on one slide — audiences read instead of listening. Aim for under ${LIMITS.maxWordsPerSlide}.` });
     }
+
+    // Writing: one issue per kind per slide, on the first text box that has it.
+    const firstWith = (find: (text: string) => string[]) => texts.map((t) => ({ t, hits: find(t.content) })).find((x) => x.hits.length);
+    const doubled = firstWith(doubledWords);
+    if (doubled) add({ kind: "doubled_word", severity: "warning", elementId: doubled.t.id, message: `"${doubled.hits[0]} ${doubled.hits[0]}" — the same word twice in a row.`, fix: "remove_doubled_word" });
+    const filler = firstWith(fillerPhrases);
+    if (filler) add({ kind: "filler_phrase", severity: "tip", elementId: filler.t.id, message: `"${filler.hits[0]}" sounds generic. Say the specific thing instead.` });
+    const overclaim = firstWith(overclaims);
+    if (overclaim) add({ kind: "overclaim", severity: "tip", elementId: overclaim.t.id, message: `"${overclaim.hits[0]}" may overstate it. Is it really true in every case?` });
+    const repeat = repeats.get(slideIndex);
+    if (repeat !== undefined) add({ kind: "repeated_sentence", severity: "tip", message: `Says nearly the same thing as slide ${repeat + 1}. Cut one, or make this slide add something new.` });
 
     if (!slide.speakerNotes.trim()) add({ kind: "missing_notes", severity: "tip", message: "No speaker notes yet." });
 

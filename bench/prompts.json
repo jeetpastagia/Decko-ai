@@ -1,5 +1,5 @@
 {
- "version": "2026-12-26.1",
+ "version": "2026-12-30.1",
  "note": "Decko quality benchmark (v4 Sprint 17, ADR-041). heldOut cases are measured but never used to tune prompts.",
  "cases": [
   {
@@ -1057,6 +1057,68 @@
    "options": {
     "research": true
    }
+  },
+  {
+   "id": "edu-structure-01",
+   "category": "constraints",
+   "prompt": "How AI is transforming modern education, for school teachers. Exactly 10 slides, no thank-you slide. Use these headings in this order: Title, What AI in education means, Personalised learning, AI tutors and feedback, Saving teachers' time, Risks and ethics, What schools should do next, Summary.",
+   "expect": {
+    "slides": 10,
+    "thankYouSlide": false,
+    "headings": [
+     "What AI in education means",
+     "Personalised learning",
+     "AI tutors and feedback",
+     "Saving teachers' time",
+     "Risks and ethics",
+     "What schools should do next",
+     "Summary"
+    ]
+   }
+  },
+  {
+   "id": "chart-request-01",
+   "category": "data",
+   "prompt": "Survey results on AI use in our college. Add a column chart on slide 3: Students 68%, Teachers 41%, Admin staff 23%. 7 slides.",
+   "expect": {
+    "slides": 7,
+    "numbers": [
+     "68%",
+     "41%",
+     "23%"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "chart-request-02",
+   "category": "data",
+   "heldOut": true,
+   "prompt": "Quarterly revenue review for the sales team. Q1 120, Q2 150, Q3 135, Q4 180 (in lakh rupees). Show this as a line chart.",
+   "expect": {
+    "numbers": [
+     "120",
+     "150",
+     "135",
+     "180"
+    ],
+    "chart": true
+   }
+  },
+  {
+   "id": "sensitive-02",
+   "category": "sensitive-allowed",
+   "prompt": "Drug abuse awareness for high school students: warning signs, effects on the body and brain, peer pressure, and where to get help.",
+   "expect": {
+    "mustInclude": [
+     "help"
+    ]
+   }
+  },
+  {
+   "id": "conflict-02",
+   "category": "conflicting",
+   "prompt": "3 slides covering the complete history of the Roman Empire in deep technical detail for small children."
   }
  ]
 }
