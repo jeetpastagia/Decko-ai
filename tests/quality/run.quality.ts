@@ -22,6 +22,8 @@ import { AIError } from "@/lib/ai/types";
 import { PROMPT_VERSION } from "@/lib/ai/prompts";
 import { reportMarkdown, scoreCase, summarize, type BenchCase, type BenchOutcome, type CaseScore } from "@/lib/bench/score";
 
+// Under the test runner Next skips .env.local on purpose; the benchmark needs it (real keys).
+try { process.loadEnvFile(join(process.cwd(), ".env.local")); } catch { /* no .env.local: mock or env vars */ }
 nextEnv.loadEnvConfig(process.cwd());
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

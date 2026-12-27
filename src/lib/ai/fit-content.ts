@@ -13,6 +13,9 @@ export function clip(value: string | undefined, max: number): string | undefined
   const clean = value.replace(/\s+/g, " ").trim();
   if (!clean) return undefined;
   if (clean.length <= max) return clean;
+  // Whole sentences when they fill at least half the room (no "…" mid-sentence; v4 Sprint 19C).
+  const sentences = clean.slice(0, max).match(/^.*[.!?।](?=\s)/u)?.[0];
+  if (sentences && sentences.length >= max * 0.5) return sentences;
   const cut = clean.slice(0, max - 1);
   const space = cut.lastIndexOf(" ");
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, "")}…`;
@@ -181,7 +184,9 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
         ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, layoutId === "photo-banner" ? 6 : 4) } }
         : { layoutId: "bullets", content };
     case "chart":
-      return isGroundedChart(content.chart, sourceText) ? { layoutId, content: { ...content, diagram: undefined, table: undefined } } : asBullets(content);
+      return isGroundedChart(content.chart, sourceText)
+        ? { layoutId, content: { ...content, chart: content.chart && { ...content.chart, note: groundedNote(content.chart.note, sourceText) }, diagram: undefined, table: undefined } }
+        : asBullets(content);
     case "table":
       return isGroundedTable(content.table, sourceText) ? { layoutId, content: { ...content, chart: undefined, diagram: undefined } } : asBullets(content);
     case "diagram":
@@ -191,4 +196,31 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
     default:
       return { layoutId, content };
   }
+}
+
+/**
+ * A chart's source note may only name a source the user or the deck gave (v4 Sprint 19C).
+ * The numbers are already grounded in that text, so a note naming an unknown survey,
+ * study or organisation ("Source: College AI Survey") becomes "Source: your prompt".
+ */
+export function groundedNote(note: string | undefined, sourceText: string): string | undefined {
+  if (!note?.trim()) return note;
+  const named = note.replace(/^\s*(source|sources|data|via)\s*:?\s*/i, "").match(/\p{Lu}[\p{L}\p{N}&.'-]{2,}/gu) ?? [];
+  const known = sourceText.toLowerCase();
+  const invented = named.filter((w) => !/^(Source|Sources|Data|Your|Prompt|The)$/i.test(w)).some((w) => !known.includes(w.toLowerCase()));
+  return invented ? "Source: your prompt" : note;
+}
+
+/**
+ * Points the content limits will shorten (v4 Sprint 19C): their full text, so generation
+ * can keep it in the speaker notes instead of losing it.
+ */
+export function overLimitText(raw: { bullets?: string[]; leftBullets?: string[]; rightBullets?: string[]; items?: { label?: string; text?: string }[] }): string[] {
+  const long = (t: string | undefined, max: number) => (t && t.replace(/\s+/g, " ").trim().length > max ? [t.trim()] : []);
+  // Too long, or past the number of points a list keeps.
+  const list = (l: string[] | undefined, keep: number, max: number) => (l ?? []).flatMap((b, i) => (i >= keep ? [b.trim()] : long(b, max)));
+  return [
+    ...list(raw.bullets, 6, 160), ...list(raw.leftBullets, 5, 120), ...list(raw.rightBullets, 5, 120),
+    ...(raw.items ?? []).flatMap((it, i) => (i >= 8 ? [[it.label, it.text].filter(Boolean).join(": ")] : long(it.text, 220).map((t) => (it.label ? `${it.label}: ${t}` : t))))
+  ].filter(Boolean);
 }

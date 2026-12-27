@@ -94,11 +94,17 @@ function Comparison({ el, theme }: Part) {
   );
 }
 
+/**
+ * Process: one chevron per step. Steps with a sentence keep only their name in the
+ * chevron and the sentence below it as readable text (v4 Sprint 19C): a sentence
+ * squeezed inside a chevron broke words and was cut off.
+ */
 function Process({ el, theme }: Part) {
   const nodes = el.nodes.slice(0, 8);
   const colors = seriesColors(theme, 2);
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.4cqw", height: "100%" }}>
+  const captions = nodes.some((n) => n.detail);
+  const chevrons = (
+    <div style={{ display: "flex", alignItems: "center", gap: "0.4cqw", height: captions ? "auto" : "100%", flex: "none" }}>
       {nodes.map((n, i) => {
         const fill = mix(colors[0], colors[1], nodes.length > 1 ? i / (nodes.length - 1) : 0);
         const first = i === 0;
@@ -106,15 +112,33 @@ function Process({ el, theme }: Part) {
           ? "polygon(0 0, calc(100% - 1.6cqw) 0, 100% 50%, calc(100% - 1.6cqw) 100%, 0 100%)"
           : "polygon(0 0, calc(100% - 1.6cqw) 0, 100% 50%, calc(100% - 1.6cqw) 100%, 0 100%, 1.6cqw 50%)";
         return (
-          <div key={n.id} className="deck-diagram-node" style={{ flex: 1, height: "min(100%, 15cqw)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", padding: `0.6cqw ${first ? "1.8cqw" : "2.4cqw"} 0.6cqw ${first ? "1cqw" : "2.4cqw"}`, background: fill, color: readableOn(fill), clipPath: clip, fontSize: fit(nodes.length, 1.4, 0.95), lineHeight: 1.25, animationDelay: `${i * 100}ms`, minWidth: 0 }}>
+          <div key={n.id} className="deck-diagram-node" style={{ flex: 1, height: captions ? processBand(nodes.length) : "min(100%, 15cqw)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", padding: `0.6cqw ${first ? "1.8cqw" : "2.4cqw"} 0.6cqw ${first ? "1cqw" : "2.4cqw"}`, background: fill, color: readableOn(fill), clipPath: clip, fontSize: fit(nodes.length, 1.5, 1.1), lineHeight: 1.2, animationDelay: `${i * 100}ms`, minWidth: 0, overflowWrap: "normal", wordBreak: "keep-all", hyphens: "manual" }}>
             <b>{n.label}</b>
-            {n.detail && <span style={{ fontSize: "0.82em", opacity: 0.85, marginTop: "0.2em" }}>{n.detail}</span>}
+            {!captions && n.detail && <span style={{ fontSize: "0.82em", opacity: 0.85, marginTop: "0.2em" }}>{n.detail}</span>}
           </div>
         );
       })}
     </div>
   );
+  if (!captions) return chevrons;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "1.2cqw", height: "100%", justifyContent: "center" }}>
+      {chevrons}
+      <div style={{ display: "flex", gap: "0.4cqw" }}>
+        {nodes.map((n, i) => (
+          <p key={n.id} className="deck-diagram-node" style={{ flex: 1, minWidth: 0, margin: 0, padding: "0 0.8cqw", fontSize: processCaptionSize(nodes.length), lineHeight: 1.35, color: theme.colors.text, animationDelay: `${i * 100 + 60}ms` }}>
+            {n.detail}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
 }
+
+/** Chevron height when captions sit below (cqw). */
+export const processBand = (n: number) => (n <= 4 ? "7cqw" : "6cqw");
+/** Caption size below a process (cqw): never under the readable minimum of 1.4cqw for up to 4 steps. */
+export const processCaptionSize = (n: number) => (n <= 4 ? "1.5cqw" : n <= 6 ? "1.3cqw" : "1.15cqw");
 
 function Timeline({ el, theme, H }: Part & { H: number }) {
   const nodes = el.nodes.slice(0, 10);

@@ -75,8 +75,8 @@ export function slideText(slide: Slide): string {
   const parts: string[] = [];
   for (const el of slide.elements) {
     if (el.type === "text") parts.push(el.content);
-    else if (el.type === "table") parts.push(el.rows.flat().join(" "));
-    else if (el.type === "diagram") parts.push(el.nodes.map((n) => `${n.label} ${n.detail ?? ""}`).join(" "));
+    else if (el.type === "table") parts.push(el.rows.flat().join("\n")); // cells are separate texts
+    else if (el.type === "diagram") parts.push(el.nodes.map((n) => `${n.label}\n${n.detail ?? ""}`).join("\n"));
     else if (el.type === "chart") parts.push(el.title, ...el.data.flatMap((row) => Object.values(row).map(String)), ...el.series.map((s) => s.label));
   }
   return parts.join("\n");

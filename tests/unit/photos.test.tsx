@@ -102,7 +102,7 @@ describe("AI decks with photos", () => {
     expect(deck.slides[1].layoutId).toBe("photo");
     expect(slidePhoto(deck.slides[1])?.id).toBe("p1");
     expect(slidePhoto(deck.slides[2])?.id).toBe("p2");
-    expect(finder).toHaveBeenCalledWith("lava flow");
+    expect(finder).toHaveBeenCalledWith("lava flow", expect.objectContaining({ orientation: expect.any(String) }));
   });
 
   it("uses a text layout when photos are off or nothing is found", async () => {

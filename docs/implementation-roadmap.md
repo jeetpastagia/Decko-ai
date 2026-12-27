@@ -442,6 +442,44 @@ Inputs: an expert reviewer's 8 points (prompt intelligence, content, cover desig
 - **19B — cover, visuals, storytelling:** cover designs (full-bleed photo with dark overlay, split photo and title, bold type) with AI-chosen cover photo words, label and promise line; visuals chosen from the content's shape (steps → process or timeline, dates → timeline, "vs" → panels or table, numbers → chart or key numbers, roles → columns); banner and background photo placements; story arcs per deck type; agenda and section dividers from 10 slides; every deck of 8+ slides gets at least one diagram, timeline or comparison, and no card design more than twice.
 - **19C — quality check, notes, design:** a validator (rules, design, compliance) and one bounded AI repair batch, with a report in the Check tab; overlap, overflow, tiny text and empty-space checks with automatic split or switch; body text at least about 16 pt on cards and photo slides; speaker notes with an opening, explanation, example and link to the next slide (40–120 words), flagging notes that only repeat the slide; PowerPoint export check (card text at the bottom); the full benchmark before and after (needs the owner's OK, uses the free Gemini quota).
 
+### v4 Sprint 19C — plan update after the second review (2026-12-27)
+The reviewer saw the second Decko deck ("History of the Internet", kept local) and asked to improve the engine globally — **"Make every deck smarter: accurate content, intelligent layouts and professional presentation quality without manual corrections."** No fixes for one deck, topic or template; apply across topics, languages, themes, audiences and custom prompts; keep everything editable. The deck showed: process diagrams with whole sentences squeezed into chevrons (broken words, text cut off in the app, spilling out in PowerPoint), body text 13–15 pt, notes 22–44 words, years on every slide but no timeline, no agenda in a 10-slide deck, two slides near 90 words, no sources.
+
+| Reviewer's point | Sprint 19C (now) | Already done | Later |
+|---|---|---|---|
+| **Adaptive layouts** | Code picks the layout from meaning, length and complexity: too much text for a layout → a roomier layout (cards → numbered list → two columns), short points → cards, sentences in a process → captions under the steps | 18/19B: layout from content shape | — |
+| **Text fitting** | No word ever breaks mid-word (size from the longest word); a floor on shrinking (body ≥ 16 pt); overflow and overlap found by measuring, then the layout is switched; nothing is cut silently — extra text goes to the speaker notes and is reported | 19B: cover stack fit | — |
+| **Cover design** | Photos chosen in landscape for wide frames; the cover photo picked by relevance (below); title position balanced by length | 19B: three covers | Sprint 20: more cover variants |
+| **Visual storytelling** | Process diagrams put sentences under the steps (in the app and in PowerPoint); a chronological deck gets a timeline; agenda added by code for 10+ slides | 19B: timeline, process, comparison from content shape | Sprint 20: infographics, icons |
+| **Content accuracy** | A check that years run in order through a history deck; numbers the user typed keep "Source: your prompt" in Copilot too; slides with specific facts and no source get a tip | 19A: no invented numbers, no overclaims | **Sprint 20: claim tracking and citations** (verify facts against sources) |
+| **Image intelligence** | Each photo is chosen from several results by how well its description matches the slide and the deck (not just the first search hit); photo words include the deck's subject | — | — |
+| **Automatic quality control** | **Render → Inspect → Repair → Validate** before a deck is delivered and before export: inspect every slide (overflow, overlap, tiny text, broken words, crowding, empty space, notes), repair in code (switch layout, move extra text to notes, enlarge), at most one AI repair call for slides still failing, validate again; report in the Check tab and in the export dialog | 19A: writing checks | — |
+| (19C from the first review) | Speaker notes 40–120 words (opening, explanation, example, link to the next slide); PowerPoint export fidelity (diagrams, card text); full benchmark before and after | — | — |
+
+### v4 Sprint 19C — quality pipeline, readable text, timelines (2026-12-27, branch `feat/s19c-quality`, ADR-045)
+- **Render → Inspect → Repair → Validate** before every AI deck is delivered: each slide is built and inspected (overflow, broken words, body text under ~16 pt); a slide that does not fit switches to a roomier layout; slides that still fail go to one AI call that shortens them (at most one per deck); anything left moves into the speaker notes — nothing is cut silently. Regenerate and Copilot slides get the code repairs. The Check tab shows broken words, small body text, short / long / repeating notes and years out of order; the export dialog already sends you to Review issues first.
+- **Readable text:** body text never below about 16 pt, card labels 15; no word ever breaks mid-word (the size follows the longest word); card number badges readable; one-row cards leave room under the last line.
+- **Diagrams:** process steps with sentences put the step's name in the chevron and the sentence below it — in the app and in PowerPoint (fixes the broken diagrams in the reviewed deck). A "process" of dated events becomes a timeline. A deck that moves through the years gets a timeline: its dated slide, else the agenda (found by title or label) as a timeline of the slides that follow, else a recap slide.
+- **Agenda:** English decks of 10+ slides get one as slide 2 when the AI left it out (not when the prompt fixes the count or headings).
+- **Speaker notes:** 60–110 words with an opening, the explanation, an example and a link to the next slide.
+- **Photos:** wide frames search for landscape photos; each photo is chosen from 8 results by how well its description matches the slide and the deck.
+- **Sources:** a chart note naming a survey or study nobody gave becomes "Source: your prompt" (Copilot too).
+- **PowerPoint export:** line spacing uses each font's own line height (card text no longer runs past the card), never tighter than 90% (no overlapping lines when PowerPoint swaps a missing font); the export dialog names fonts to install (e.g. Manrope) with a free download link.
+- **Doubled words** are checked within a line only (a label and a title starting with the same word were false alarms).
+- **10-prompt check on real Gemini** (ISRO history, World War II, cloud models, SDLC, renewable energy, investor update, fitness-tracker pitch, Hindi, education deck with fixed headings, Green Campus), same prompts before and after:
+
+| Measure | Before | After |
+|---|---|---|
+| Body text under 16 units | 12% | 0% |
+| Smallest body text | 13.4 pt | 15.4 pt |
+| Slides with a broken word | 1 | 0 |
+| Notes 40–120 words, not repeating the slide | 8% | 68% |
+| Average notes words | 30 | 48 |
+| Decks with an agenda | 0 | 1 |
+
+  Two fixes came after this run (card badges, agenda/recap timelines); their unit tests cover them. Photos could not be compared: the free Unsplash key (50 searches an hour, shared with the live site) ran out during the runs.
+- **Owner action (recommended):** apply for Unsplash "Production" access (free, 5,000 searches an hour) — with the demo key, about 10 decks an hour get photos across the whole site.
+
 ### v4 Sprint 19A — prompt and content intelligence (2026-12-27, branch `feat/s19a-prompt-content`, ADR-043)
 - **"Decko understood…"** above the outline: deck type, audience level, purpose and assumptions, from the same outline call (no extra AI call). When the prompt contradicts itself, Decko asks one question with answer buttons; picking one adds "Clarification: …" to the prompt and plans the outline again.
 - **Fixed headings:** "headings (in this order): A, B, C", "slide titles: …", "sections: …" or a list on the next lines. Decko keeps them as slide titles in that order (close matches stay where they are, otherwise the next slide is renamed); "Title"/"Cover" is slide 1, "Questions"/"Thank you" the last. The deck grows to fit them unless the prompt sets a slide count.

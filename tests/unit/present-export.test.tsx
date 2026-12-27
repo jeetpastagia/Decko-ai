@@ -64,7 +64,7 @@ describe("PowerPoint export plan", () => {
   it("converts geometry to inches and font size to points", () => {
     const el = newTextElement({ x: 10, y: 20, width: 50, height: 10, style: { ...newTextElement().style, fontSize: 50, fontWeight: 700, lineHeight: 1.2 } });
     const t = planSlide(slideWith(el), theme).items[0] as PlannedText;
-    expect(t).toMatchObject({ kind: "text", x: 1.333, y: 1.5, w: 6.667, h: 0.75, fontSize: 48, bold: true, lineSpacingMultiple: 1 });
+    expect(t).toMatchObject({ kind: "text", x: 1.333, y: 1.5, w: 6.667, h: 0.75, fontSize: 48, bold: true, lineSpacingMultiple: 0.92 }); // 1.2 line height ÷ the font's own 1.30 line (Sprint 19C)
     expect(t.fontFace).toBe(theme.fonts.body.pptx);
   });
 
