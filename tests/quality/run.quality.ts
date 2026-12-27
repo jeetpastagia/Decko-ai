@@ -8,6 +8,7 @@
  *   BENCH_HELDOUT=only|exclude                  held-out cases only / without them
  *   BENCH_GAP_MS=4000                           pause between decks (free-tier rate limits)
  *   AI_PROVIDER=mock npm run bench:quality      dry run, no AI calls
+ *   BENCH_PROMPTS=path/to/cases.json            another list of cases (same format)
  *
  * Writes bench/results/<time>/results.json and report.md (git-ignored).
  * Prints only ids and scores; keys are never printed.
@@ -64,7 +65,7 @@ async function runCase(test: BenchCase, timeoutMs: number): Promise<BenchOutcome
 }
 
 it("quality benchmark", async () => {
-  const file = JSON.parse(readFileSync(join(process.cwd(), "bench/prompts.json"), "utf8")) as { version: string; cases: BenchCase[] };
+  const file = JSON.parse(readFileSync(process.env.BENCH_PROMPTS || join(process.cwd(), "bench/prompts.json"), "utf8")) as { version: string; cases: BenchCase[] };
   const cases = pickCases(file.cases);
   const { getServerEnv } = await import("@/lib/config/server-env");
   const env = getServerEnv();

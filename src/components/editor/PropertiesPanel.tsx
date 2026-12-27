@@ -5,6 +5,7 @@ import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, Ch
 import { shapeKinds, type ColorToken, type ImageElement, type ModelElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
 import { buildSlide, isPhotoLayout, layouts, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
 import { searchPhotos, toPhoto, trackPhoto } from "@/features/photos/client";
+import { rankPhotos } from "@/lib/ai/photo-pick";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { sequentialIds } from "@/slide-engine/ids";
 import { authorLink, photoSrc } from "@/slide-engine/photos";
@@ -434,7 +435,8 @@ function LayoutPicker({ slide, theme, dispatch }: { slide: Slide; theme: Theme; 
     setFinding(layoutId);
     let photo;
     try {
-      const [first] = (await searchPhotos(content.imageQuery || content.title || "", 1)).photos;
+      // Best match for this slide, not just the first result (v4 Sprint 20A): no photos of signs or text, the frame's shape.
+      const [first] = rankPhotos((await searchPhotos(content.imageQuery || content.title || "", 1)).photos, { slide: content, layoutId });
       if (first) { photo = toPhoto(first); trackPhoto(first.id); }
     } catch {
       // Photos unavailable: switch anyway; the frame can be filled from the photo panel.

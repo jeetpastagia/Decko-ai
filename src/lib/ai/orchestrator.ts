@@ -20,7 +20,7 @@ import { getTemplate, templateStructure } from "@/features/templates/catalog";
 import { PresentationDocument, SCHEMA_VERSION, type Photo, type Slide } from "@/slide-engine/schema";
 import { defaultThemeId, getTheme } from "@/slide-engine/themes";
 import { AIError, type DeckoAIProvider, type StructuredRequest } from "./types";
-import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, repairSystemPrompt, slidesSystemPrompt } from "./prompts";
+import { copilotSystemPrompt, criticSystemPrompt, motionSystemPrompt, photoLookSystemPrompt, redesignSystemPrompt, outlineSystemPrompt, PROMPT_VERSION, regenerateSystemPrompt, repairSystemPrompt, slidesSystemPrompt } from "./prompts";
 import { inspectPlanned, moveExtraToNotes, REPAIRABLE, repairLayouts, wordBudget, type RepairSlide } from "./repair";
 import { fits, fitScore } from "@/features/quality/inspect";
 import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
@@ -35,71 +35,166 @@ import { buildSourcesSlides } from "@/features/research/slide";
 import type { SourceReference } from "@/slide-engine/schema";
 import { clip, fitContent, fitLayout, fitPosition, overLimitText, tidyEyebrow } from "./fit-content";
 
-/**
- * Finds stock photos for a few search words (best first). Injected so the
- * orchestrator stays provider-agnostic and testable; omitted = no photos, and
- * "photo" slides fall back to a text layout.
- */
-export type PhotoFinder = (query: string, opts?: { orientation?: "landscape" | "portrait" | "squarish" }) => Promise<(Photo & { alt?: string })[]>;
-
-/** The photo shape a frame needs: wide frames get landscape photos, side frames portrait. */
-export function orientationFor(layoutId: LayoutId): "landscape" | "portrait" | "squarish" {
-  if (layoutId === "cover-photo" || layoutId === "photo-banner" || layoutId === "photo-background") return "landscape";
-  if (layoutId === "cover-split") return "squarish";
-  return "portrait";
-}
-
-const STOP = new Set(["the", "and", "for", "with", "from", "that", "this", "into", "your", "their", "about", "how", "what", "are", "was", "has", "its", "our", "you"]);
-const wordsOf = (text: string) => new Set((text.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !STOP.has(w)));
+import { frameAspect, isCover, lookRequest, orientationFor, photoQueries, photoScore, previewUrl, rankPhotos, isAbstractSlide, type ImageData, type PhotoCandidate, type PhotoFinder } from "./photo-pick";
+export type { PhotoFinder } from "./photo-pick";
+export { orientationFor } from "./photo-pick";
 
 /**
- * Relevance of a photo to its slide (v4 Sprint 19C): how many of the photo's described
- * words appear in the slide's words (its search words count double) and the deck's title.
- * The search engine's order breaks ties, so a photo without a description still works.
+ * Relevance of a photo to its slide from its description (kept for callers; the full
+ * ranking, with marks for text, shape and repeats, is photoScore in photo-pick).
  */
 export function photoRelevance(alt: string | undefined, slide: SlideContent, deckTitle = ""): number {
   if (!alt) return 0;
-  const a = wordsOf(alt);
-  const hit = (set: Set<string>) => [...set].filter((w) => a.has(w) || [...a].some((x) => x.length > 4 && w.length > 4 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))))).length;
-  const text = [slide.title, slide.subtitle, ...(slide.bullets ?? []), ...(slide.items ?? []).flatMap((it) => [it.label, it.text])].filter(Boolean).join(" ");
-  return hit(wordsOf(slide.imageQuery ?? "")) * 2 + hit(wordsOf(text)) + hit(wordsOf(deckTitle)) * 0.5;
+  return Math.max(0, photoScore({ ...PROBE, alt }, { slide, layoutId: "photo", deckTitle, aspect: 1 }));
 }
+const PROBE: PhotoCandidate = { provider: "unsplash", id: "probe", url: "https://images.unsplash.com/probe", author: "probe", authorUrl: "https://unsplash.com/" };
 
-const asPhoto = (p: Photo & { alt?: string }): Photo => ({ provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl, ...(p.color ? { color: p.color } : {}) });
+const asPhoto = (p: PhotoCandidate): Photo => ({ provider: p.provider, id: p.id, url: p.url, author: p.author, authorUrl: p.authorUrl, ...(p.color ? { color: p.color } : {}) });
 
 /** Text-only fallback for a photo slide when no photo was found: covers become the typographic cover. */
 const withoutPhoto = (content: SlideContent, layoutId?: LayoutId): { layoutId: LayoutId; content: SlideContent } =>
   ({ layoutId: layoutId && isCoverLayout(layoutId) ? "title" : "bullets", content: { ...content, imageQuery: undefined } });
 
+/** How many candidates of each slide the model looks at, and how many slides at most. */
+const LOOK_CANDIDATES = 3;
+const LOOK_SLIDES = 8;
+/** A photo with a clearly bad description (text, repeats) is not used without being seen. */
+const MIN_BLIND_SCORE = -1.5;
+/** Searches with the model's better words, at most (the free photo quota is small). */
+const MAX_RESEARCH = 3;
+
+const AIPhotoLook = z.object({
+  picks: z.array(z.object({
+    slide: z.number().int().min(1).max(200),
+    photo: z.string().max(12).nullable(),
+    betterSearch: z.string().max(80).optional()
+  })).max(LOOK_SLIDES)
+});
+
 /**
- * Picks a photo for every "photo" slide. Searches run in parallel; then each
- * slide takes its best result not already used on an earlier slide.
+ * Picks a photo for every photo slide (v4 Sprint 20A, ADR-046): searches run in parallel
+ * with each slide's own words; candidates are ranked in code; then, when the provider can
+ * see images and the finder can preview them, one AI call looks at the top candidates,
+ * cropped as each frame shows them, and picks one per slide or rejects them all (one more
+ * search with its better words, ranked in code). Without the look step, the code ranking
+ * decides. A slide left without a photo falls back to a text layout.
  */
-async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }[], findPhotos?: PhotoFinder, deckTitle = ""): Promise<(Photo | undefined)[]> {
-  const candidates = await Promise.all(
-    planned.map((p) => (isPhotoLayout(p.layoutId) && p.content.imageQuery && findPhotos ? findPhotos(p.content.imageQuery, { orientation: orientationFor(p.layoutId) }).catch(() => []) : Promise.resolve([])))
-  );
+async function pickPhotos(planned: { layoutId: LayoutId; content: SlideContent }[], findPhotos?: PhotoFinder, deckTitle = "", provider?: DeckoAIProvider, timeoutMs = 30_000): Promise<(Photo | undefined)[]> {
+  if (!findPhotos) return planned.map(() => undefined);
+  const queries = photoQueries(planned, deckTitle, (p) => isPhotoLayout(p.layoutId));
+  const search = async (query: string, layoutId: LayoutId) => {
+    const found = await findPhotos(query, { orientation: orientationFor(layoutId) }).catch(() => [] as PhotoCandidate[]);
+    // Long, specific words can find nothing: try once with fewer words.
+    const shorter = shorterSearch(query);
+    return found.length || !shorter ? found : findPhotos(shorter, { orientation: orientationFor(layoutId) }).catch(() => [] as PhotoCandidate[]);
+  };
+  const candidates = await Promise.all(planned.map((p, i) => (queries[i] ? search(queries[i]!, p.layoutId) : Promise.resolve([] as PhotoCandidate[]))));
+  const empty = queries.filter((q, i) => q && !candidates[i].length).length;
+  if (empty) console.info(`[photos] slides without results=${empty}`);
+  const aspects = planned.map((p, i) => (queries[i] ? frameAspect(p) : 1));
+  const ctx = (i: number, chosen: PhotoCandidate[]) => ({ slide: planned[i].content, layoutId: planned[i].layoutId, deckTitle, aspect: aspects[i], chosen });
+
+  // Code ranking, slide by slide: the cover first (it matters most), then in order.
+  const order = planned.map((_, i) => i).filter((i) => candidates[i].length).sort((a, b) => Number(isCover(planned[b])) - Number(isCover(planned[a])) || a - b);
   const used = new Set<string>();
-  return candidates.map((list, i) => {
-    // The most relevant unused photo; the search order breaks ties.
-    const ranked = list.map((c, k) => ({ c, score: photoRelevance(c.alt, planned[i].content, deckTitle) - k * 0.01 })).sort((a, b) => b.score - a.score);
-    const photo = ranked.find(({ c }) => !used.has(c.id))?.c ?? list[0];
-    if (photo) used.add(photo.id);
-    return photo ? asPhoto(photo) : undefined;
-  });
+  const chosen: PhotoCandidate[] = [];
+  const ranked: PhotoCandidate[][] = planned.map(() => []);
+  const picks: (PhotoCandidate | undefined)[] = planned.map(() => undefined);
+  for (const i of order) {
+    ranked[i] = rankPhotos(candidates[i], ctx(i, chosen), used);
+    const best = ranked[i][0];
+    if (best && photoScore(best, ctx(i, chosen)) >= MIN_BLIND_SCORE) {
+      picks[i] = best;
+      used.add(best.id);
+      chosen.push(best);
+    }
+  }
+
+  const look = provider?.getCapabilities().vision && findPhotos.preview ? await lookAtPhotos(provider, findPhotos, planned, order, ranked, aspects, deckTitle, timeoutMs) : undefined;
+  if (look) {
+    const taken = new Set<string>();
+    let searches = 0;
+    for (const i of order) {
+      const verdict = look.get(i);
+      if (!verdict) continue;
+      if (verdict.pick) {
+        picks[i] = verdict.pick;
+      } else if (verdict.betterSearch && searches++ < MAX_RESEARCH) {
+        const more = await search(verdict.betterSearch, planned[i].layoutId);
+        const best = rankPhotos(more, { ...ctx(i, chosen), slide: { ...planned[i].content, imageQuery: verdict.betterSearch } }, new Set([...taken, ...ranked[i].map((c) => c.id)]))[0];
+        picks[i] = best && photoScore(best, { ...ctx(i, chosen), slide: { ...planned[i].content, imageQuery: verdict.betterSearch } }) >= 0 ? best : undefined;
+      } else {
+        picks[i] = undefined;
+      }
+      // Two slides never share a photo: the later one takes its next candidate.
+      if (picks[i] && taken.has(picks[i]!.id)) picks[i] = ranked[i].find((c) => !taken.has(c.id));
+      if (picks[i]) taken.add(picks[i]!.id);
+    }
+  }
+  return picks.map((p) => (p ? asPhoto(p) : undefined));
 }
+
+type LookVerdict = { pick?: PhotoCandidate; betterSearch?: string };
+
+/** The look step: one call with small previews; any failure returns undefined (code ranking stands). */
+async function lookAtPhotos(provider: DeckoAIProvider, findPhotos: PhotoFinder, planned: { layoutId: LayoutId; content: SlideContent }[], order: number[], ranked: PhotoCandidate[][], aspects: number[], deckTitle: string, timeoutMs: number): Promise<Map<number, LookVerdict> | undefined> {
+  const slides = order.slice(0, LOOK_SLIDES).map((i) => ({ slide: i + 1, index: i, isCover: isCover(planned[i]), candidates: ranked[i].slice(0, LOOK_CANDIDATES), aspect: aspects[i] })).filter((s) => s.candidates.length);
+  if (!slides.length) return undefined;
+  try {
+    const images = await Promise.all(slides.map((s) => Promise.all(s.candidates.map((c) => findPhotos.preview!(previewUrl(c, s.aspect)).catch(() => null)))));
+    // A candidate the model could not see is not offered.
+    const shown = slides.map((s, k) => ({ ...s, candidates: s.candidates.filter((_, j) => images[k][j]), images: images[k].filter((x): x is ImageData => Boolean(x)) })).filter((s) => s.candidates.length);
+    if (!shown.length) return undefined;
+    const started = Date.now();
+    const answer = await callValidated(provider, {
+      task: "photo_look",
+      system: photoLookSystemPrompt,
+      user: lookRequest(shown, planned, deckTitle),
+      attachments: shown.flatMap((s) => s.images.map((img, j) => ({ name: `S${s.slide}-${String.fromCharCode(65 + j)}`, mediaType: img.mediaType, kind: "binary" as const, data: img.data }))),
+      timeoutMs: Math.min(timeoutMs, 30_000)
+    }, AIPhotoLook);
+    const out = new Map<number, LookVerdict>();
+    for (const p of answer.picks) {
+      const s = shown.find((x) => x.slide === p.slide);
+      if (!s) continue;
+      const m = /^S?\d*-?([A-Z])$/i.exec((p.photo ?? "").trim());
+      const pick = m ? s.candidates[m[1].toUpperCase().charCodeAt(0) - 65] : undefined;
+      out.set(s.index, pick ? { pick } : { betterSearch: cleanSearch(p.betterSearch) });
+    }
+    const rejected = [...out.values()].filter((v) => !v.pick).length;
+    console.info(`[ai] task=photo_look slides=${shown.length} images=${shown.reduce((n, s) => n + s.images.length, 0)} rejected=${rejected} ms=${Date.now() - started}`);
+    return out;
+  } catch (error) {
+    console.warn(`[ai] task=photo_look failed code=${error instanceof AIError ? error.code : "unknown"}`);
+    return undefined;
+  }
+}
+
+/** The search with its last words dropped (3 words left), or undefined when it is already short. */
+export function shorterSearch(query: string): string | undefined {
+  const words = query.trim().split(/\s+/).filter((w) => !/^(?:a|an|the|at|on|in|of|for|with|and|to|by|from|into|during)$/i.test(w));
+  const short = words.slice(0, 3).join(" ");
+  return words.length >= 2 && short.toLowerCase() !== query.trim().toLowerCase() ? short : undefined;
+}
+
+const cleanSearch = (q?: string) => {
+  const t = (q ?? "").replace(/[^\p{L}\p{N}\s'-]/gu, " ").replace(/\s+/g, " ").trim();
+  return t.split(" ").length >= 2 ? t.slice(0, 80) : undefined;
+};
 
 /**
  * Models often skip the photo layout, so code makes sure a deck gets some:
  * about one content slide in four (at least one from 4 slides up). The model's
  * own photo slides count first; then plain bullet slides with search words and
  * at most 4 points (so nothing is cut) are converted, never two photos in a row.
+ * Slides that list or sum up others (agenda, recap, conclusion) never get a stock
+ * photo: there is nothing concrete to show (v4 Sprint 20A).
  */
 export function choosePhotoSlides<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[]): T[] {
   const total = planned.length;
   const content = Math.max(0, total - 2);
   const target = total >= 4 ? Math.max(1, Math.round(content / 4)) : 0;
-  const out = [...planned];
+  const out = planned.map((p, i) => (i > 0 && isPhotoLayout(p.layoutId) && !isCoverLayout(p.layoutId) && isAbstractSlide(p.content) ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p));
   const isPhoto = (i: number) => out[i]?.layoutId === "photo";
   let count = out.filter((p) => p.layoutId === "photo").length;
   // Spread picks out: walk the middle slides in an order that starts near the middle.
@@ -107,7 +202,7 @@ export function choosePhotoSlides<T extends { layoutId: LayoutId; content: Slide
   for (const i of order) {
     if (count >= target) break;
     const p = out[i];
-    const ok = p.layoutId === "bullets" && p.content.imageQuery && (p.content.bullets?.length ?? 0) >= 2 && (p.content.bullets?.length ?? 0) <= 4;
+    const ok = p.layoutId === "bullets" && p.content.imageQuery && !isAbstractSlide(p.content) && (p.content.bullets?.length ?? 0) >= 2 && (p.content.bullets?.length ?? 0) <= 4;
     if (ok && !isPhoto(i - 1) && !isPhoto(i + 1)) {
       out[i] = { ...p, layoutId: "photo" };
       count++;
@@ -320,7 +415,7 @@ export async function generateDeck(
   // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18)
   // and picks visuals from the content's shape, a cover and an agenda (Sprint 19B).
   const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
-  const photos = await pickPhotos(withPhotos, findPhotos, outline.title);
+  const photos = await pickPhotos(withPhotos, findPhotos, outline.title, provider, timeoutMs);
   // Render → Inspect → Repair → Validate before the deck is delivered (Sprint 19C).
   const checked = await repairDeck(provider, withPhotos.map((p, i) => (isPhotoLayout(p.layoutId) && !photos[i] ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p)), photos, timeoutMs);
   const accessedAt = new Date().toISOString();
@@ -500,7 +595,7 @@ export async function regenerateSlide(provider: DeckoAIProvider, input: Regenera
     // the editor keeps the existing photo (replace_slide), saving a search.
     const keep = input.keepPhoto && query.toLowerCase() === (c.imageQuery ?? "").trim().toLowerCase();
     if (!keep) {
-      [photo] = await pickPhotos([fitted], findPhotos);
+      [photo] = await pickPhotos([fitted], findPhotos, input.deckTitle, provider, timeoutMs);
       if (!photo) fitted = withoutPhoto(fitted.content, fitted.layoutId);
     }
   }
