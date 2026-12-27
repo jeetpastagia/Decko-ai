@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, AlignCenter, Box, AlignLeft, AlignRight, ChevronDown, ChevronUp, ImageIcon, Italic, Trash2, Underline, Bold, ChevronRight, RemoveFormatting, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Group, Ungroup, RotateCw } from "lucide-react";
 import { shapeKinds, type ColorToken, type ImageElement, type ModelElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "@/slide-engine/schema";
-import { buildSlide, layouts, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
+import { buildSlide, isPhotoLayout, layouts, slidePhoto, slideToContent, type LayoutId } from "@/slide-engine/layouts";
+import { searchPhotos, toPhoto, trackPhoto } from "@/features/photos/client";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import { sequentialIds } from "@/slide-engine/ids";
 import { authorLink, photoSrc } from "@/slide-engine/photos";
@@ -414,13 +415,32 @@ function LayoutPicker({ slide, theme, dispatch }: { slide: Slide; theme: Theme; 
     const photo = slidePhoto(slide);
     return Object.values(layouts).map((l) => ({ id: l.id, name: l.name, slide: buildSlide(l.id, content, sequentialIds(`p-${l.id}-`), undefined, photo ? { photo } : undefined) }));
   }, [slide]);
+  const [finding, setFinding] = useState<string | null>(null);
+  // A photo layout chosen for a slide without a photo gets one found from its words,
+  // so a cover never shows an empty frame under its wash. No photo found = empty frame to fill.
+  const choose = async (layoutId: LayoutId) => {
+    const hasPicture = slide.elements.some((e) => e.type === "image" && (e.photo || e.upload));
+    if (!isPhotoLayout(layoutId) || hasPicture) return dispatch({ type: "change_layout", slideId: slide.id, layoutId });
+    const content = slideToContent(slide);
+    setFinding(layoutId);
+    let photo;
+    try {
+      const [first] = (await searchPhotos(content.imageQuery || content.title || "", 1)).photos;
+      if (first) { photo = toPhoto(first); trackPhoto(first.id); }
+    } catch {
+      // Photos unavailable: switch anyway; the frame can be filled from the photo panel.
+    }
+    setFinding(null);
+    dispatch({ type: "change_layout", slideId: slide.id, layoutId, ...(photo ? { photo } : {}) });
+  };
   return (
     <div>
+      {finding && <p role="status" className="m-0 mb-2 text-[11px] text-[var(--ed-muted)]">Finding a photo for this slide…</p>}
       <div role="radiogroup" aria-label="Layout" className="grid grid-cols-2 gap-2">
         {previews.map((p) => {
           const on = slide.layoutId === p.id;
           return (
-            <button key={p.id} type="button" role="radio" aria-checked={on} aria-label={p.name} title={p.name} onClick={() => !on && dispatch({ type: "change_layout", slideId: slide.id, layoutId: p.id as LayoutId })}
+            <button key={p.id} type="button" role="radio" aria-checked={on} aria-label={p.name} title={p.name} disabled={Boolean(finding)} onClick={() => { if (!on) void choose(p.id as LayoutId); }}
               className={`block rounded-lg border-2 bg-transparent p-0.5 text-left ${on ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)] hover:border-[var(--ed-accent-line)]"}`}>
               <span aria-hidden className="pointer-events-none block overflow-hidden rounded-md"><SlideRenderer slide={p.slide} theme={theme} /></span>
               <span className={`mt-0.5 block truncate px-0.5 text-[10px] font-semibold ${on ? "text-[var(--ed-accent)]" : "text-[var(--ed-muted)]"}`}>{p.name}</span>

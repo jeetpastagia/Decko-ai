@@ -181,6 +181,18 @@ describe("editing photos", () => {
     expect(imageOf(doc.slides[0])).toMatchObject({ x: 57, altText: "beach" });
     expect(slidePhoto(doc.slides[0])?.id).toBe("k1");
   });
+
+  it("a slide without a photo switched to a photo cover takes the photo found for it (never an empty frame)", () => {
+    let doc = applyOperation(base(), { type: "change_layout", slideId: "s1", layoutId: "cover-photo", photo: photo("c1") });
+    expect(doc.slides[0].layoutId).toBe("cover-photo");
+    expect(slidePhoto(doc.slides[0])?.id).toBe("c1");
+    // The slide's own photo wins over a found one; a photo from outside Unsplash is ignored.
+    doc = applyOperation(doc, { type: "change_layout", slideId: "s1", layoutId: "cover-split", photo: photo("c2") });
+    expect(slidePhoto(doc.slides[0])?.id).toBe("c1");
+    const bad = applyOperation(base(), { type: "change_layout", slideId: "s1", layoutId: "cover-photo", photo: { ...photo("x"), url: "https://evil.example/x.jpg" } });
+    expect(slidePhoto(bad.slides[0])).toBeUndefined();
+    expect(PresentationDocument.safeParse(doc).success).toBe(true);
+  });
 });
 
 describe("drawing and exporting photos", () => {

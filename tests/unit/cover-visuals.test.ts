@@ -77,7 +77,7 @@ describe("covers (v4 Sprint 19B)", () => {
     expect(fitPosition("cover-split", cover, 2, 5).layoutId).toBe("section");
     expect(fitPosition("bullets", cover, 0, 5).layoutId).toBe("title");
     expect(coverFor("pitch")).toBe("cover-split");
-    expect(coverFor("academic")).toBe("title");
+    expect(coverFor("academic")).toBe("cover-split");
     expect(coverFor("educational")).toBe("cover-photo");
     expect(coverFor(undefined)).toBe("cover-photo");
 
