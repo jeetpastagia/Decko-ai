@@ -95,8 +95,34 @@ export function fitCode(raw: { language?: string; text?: string } | undefined): 
   return { code: { language, text } };
 }
 
+/**
+ * Items the model split into headings and texts — "A", "B", "C" then "a…", "b…", "c…", or
+ * alternating — are paired back into whole items (real-deck check, Sprint 20C part 2: cards
+ * showed a heading with an empty box under it, next to cards with text and no heading).
+ */
+export function pairItems<T extends { label?: string; text?: string; value?: string; icon?: string }>(items: T[]): T[] {
+  const labelOnly = (it: T) => Boolean(it.label?.trim()) && !it.text?.trim();
+  const textOnly = (it: T) => Boolean(it.text?.trim()) && !it.label?.trim();
+  const n = items.length;
+  if (n >= 4 && n % 2 === 0) {
+    const k = n / 2;
+    if (items.slice(0, k).every(labelOnly) && items.slice(k).every(textOnly)) return items.slice(0, k).map((it, i) => ({ ...it, text: items[k + i].text, icon: it.icon ?? items[k + i].icon }));
+  }
+  // Alternating, or a few split items among whole ones: a heading followed by a text joins it.
+  const out: T[] = [];
+  for (let i = 0; i < n; i++) {
+    const it = items[i];
+    const next = items[i + 1];
+    if (labelOnly(it) && next && textOnly(next)) {
+      out.push({ ...it, text: next.text, icon: it.icon ?? next.icon });
+      i++;
+    } else out.push(it);
+  }
+  return out;
+}
+
 function fitItems(raw: AISlide["content"]["items"]): Pick<SlideContent, "items"> {
-  const items = (raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16), icon: isIconName(it.icon?.trim().toLowerCase()) ? it.icon!.trim().toLowerCase() : undefined }))
+  const items = pairItems(raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16), icon: isIconName(it.icon?.trim().toLowerCase()) ? it.icon!.trim().toLowerCase() : undefined }))
     .filter((it) => it.label || it.text).slice(0, 8)
     .map((it) => Object.fromEntries(Object.entries(it).filter(([, v]) => v)) as SlideItem);
   return items.length >= 2 ? { items } : {};
@@ -163,6 +189,13 @@ const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
  * (v4 Sprint 20A). Never removes anything the slide already says.
  */
 export function fillThin(p: { layoutId: LayoutId; content: SlideContent }, keyPoints: string[] = [], minWords = 15): { layoutId: LayoutId; content: SlideContent } {
+  // A diagram of bare step names (empty space under every step) gets the outline's points as
+  // its explanations, when there is one point per step (Sprint 20C part 2).
+  const d = p.content.diagram;
+  const points = keyPoints.map((k) => k.replace(/\s*\[\d+(?:,\s*\d+)*\]/g, "").trim()).filter((k) => k && !INSTRUCTION.test(k));
+  if (p.layoutId === "diagram" && d && ["process", "timeline", "flowchart", "cycle", "comparison"].includes(d.type) && d.items.every((it) => !it.detail) && points.length === d.items.length) {
+    return { layoutId: p.layoutId, content: { ...p.content, diagram: { ...d, items: d.items.map((it, i) => ({ ...it, detail: points[i].slice(0, TEXT_MAX.diagramDetail) })) } } };
+  }
   if (SPARSE_LAYOUTS.has(p.layoutId) || isCoverLayout(p.layoutId)) return p;
   const c = p.content;
   const lines = [...(c.bullets ?? []), ...(c.items ?? []).map((it) => [it.label, it.text].filter(Boolean).join(" ")), ...(c.leftBullets ?? []), ...(c.rightBullets ?? [])];
@@ -229,6 +262,9 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       // More points than cards hold: the numbered list holds up to 8 (never cut, v4 Sprint 20A).
       const items = itemsFrom(content);
       if (items.length > 6) return fitLayout("agenda", content, index, sourceText);
+      // A card with a heading and nothing under it would be a blank box: the numbered list shows
+      // short headings as rows instead (Sprint 20C part 2).
+      if (items.length >= 2 && items.some((it) => it.label && !it.text) && items.some((it) => it.text)) return fitLayout("agenda", content, index, sourceText);
       // Every card gets an icon (the model's, or one its words suggest), or all keep numbers (Sprint 20C).
       const icons = iconsFor(items);
       const shown = items.map((it, i) => ({ ...it, icon: icons?.[i] }));

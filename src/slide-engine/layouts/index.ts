@@ -228,6 +228,11 @@ export function bulletsToItems(bullets: string[] | undefined): SlideItem[] {
 
 /** A layout's items: its own, or the bullets turned into items (layout switches keep the text). */
 const itemsOf = (c: SlideContent, max: number): SlideItem[] => (c.items?.length ? c.items : bulletsToItems(c.bullets)).slice(0, max);
+/**
+ * For boxes with a heading area and a text area (cards, columns): an item with only a heading
+ * would leave its text area empty, so its words move into the text area (Sprint 20C part 2).
+ */
+const boxed = (items: SlideItem[]): SlideItem[] => items.map((it) => (it.label && !it.text ? { ...it, label: undefined, text: it.label } : it));
 
 /** A circle (16:9: height = width × 16/9) with a number in it. */
 function badge(id: () => string, n: string, x: number, y: number, w: number, icon?: IconName): SlideElement[] {
@@ -347,8 +352,11 @@ function termRows(id: () => string, items: SlideItem[]): SlideElement[] {
     return [
       card(id, { x: 6, y, width: 88, height: rowH }),
       shape(id, "rectangle", { x: 6, y, width: 0.7, height: rowH }, "accent"),
-      fitted(id, it.label ?? "", { x: 8.5, y: y + 1, width: 24, height: rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 800, colorToken: "accent", verticalAlign: "middle" }, LABEL_MIN),
-      fitted(id, it.text ?? "", { x: 34, y: y + 1, width: 58, height: rowH - 2 }, "body", { fontSize: 17, verticalAlign: "middle", lineHeight: 1.3 }, BODY_MIN)
+      // A row with only a term or only a meaning uses the whole row, no empty half (Sprint 20C part 2).
+      ...(it.label && it.text ? [
+        fitted(id, it.label, { x: 8.5, y: y + 1, width: 24, height: rowH - 2 }, "subtitle", { ...heading, fontSize: 19, fontWeight: 800, colorToken: "accent", verticalAlign: "middle" }, LABEL_MIN),
+        fitted(id, it.text, { x: 34, y: y + 1, width: 58, height: rowH - 2 }, "body", { fontSize: 17, verticalAlign: "middle", lineHeight: 1.3 }, BODY_MIN)
+      ] : [fitted(id, it.text ?? it.label ?? "", { x: 8.5, y: y + 1, width: 83.5, height: rowH - 2 }, "body", { fontSize: 17, verticalAlign: "middle", lineHeight: 1.3 }, BODY_MIN)])
     ];
   });
 }
@@ -384,8 +392,17 @@ function chartFromContent(id: () => string, c: SlideContent): ChartElement {
   };
 }
 
+/** The slide's own points as diagram steps (a layout switch from a list, Sprint 20C part 2). */
+function diagramFromPoints(c: SlideContent): NonNullable<SlideContent["diagram"]> | undefined {
+  const items = itemsOf(c, 8).filter((it) => it.label || it.text);
+  if (items.length < 2) return undefined;
+  const short = (t: string) => (t.length <= 80 ? t : `${t.slice(0, 79).replace(/\s+\S*$/, "")}…`);
+  // A point without a heading: its first words name the step, the whole point explains it.
+  return { type: "process", items: items.map((it) => (it.label ? { label: it.label.slice(0, 80), ...(it.text ? { detail: it.text.slice(0, TEXT_MAX.diagramDetail) } : {}) } : { label: short(it.text!.split(/[.:;,—–]/)[0].trim().split(/\s+/).slice(0, 5).join(" ")), detail: it.text!.slice(0, TEXT_MAX.diagramDetail) })) };
+}
+
 function diagramFromContent(id: () => string, c: SlideContent): DiagramElement {
-  const d = c.diagram ?? { type: "process" as const, items: [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }] };
+  const d = c.diagram ?? diagramFromPoints(c) ?? { type: "process" as const, items: [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }] };
   const items = d.type === "swot" ? d.items.slice(0, 4) : d.items;
   const nodes = items.map((it) => ({ id: id(), label: it.label, ...(it.detail ? { detail: it.detail } : {}) }));
   const edges = d.type === "flowchart" ? nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id }))
@@ -394,7 +411,14 @@ function diagramFromContent(id: () => string, c: SlideContent): DiagramElement {
 }
 
 function tableFromContent(id: () => string, c: SlideContent): TableElement {
-  const rows = c.table ?? [["Item", "Detail"], ["", ""], ["", ""]];
+  // Without a table: the slide's own points as rows (heading | text), never an empty grid (Sprint 20C part 2).
+  const points = itemsOf(c, 7).filter((it) => it.label || it.text);
+  const fromPoints = points.length >= 1
+    ? points.some((it) => it.label)
+      ? [["Point", "Details"], ...points.map((it) => [(it.label ?? "").slice(0, 300), (it.text ?? "").slice(0, 300)])]
+      : [["#", "Point"], ...points.map((it, i) => [String(i + 1), (it.text ?? "").slice(0, 300)])]
+    : undefined;
+  const rows = c.table ?? fromPoints ?? [["Item", "Detail"], ["", ""], ["", ""]];
   const cols = Math.max(...rows.map((r) => r.length));
   return { id: id(), type: "table", ...visualBox, rows: rows.map((r) => [...r, ...Array(cols - r.length).fill("")]) };
 }
@@ -540,7 +564,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     id: "cards",
     name: "Cards",
     purpose: "3–6 parallel points (features, components, reasons, tips) as cards with icons. Needs \"items\": each a label (2–5 words), text (one full sentence) and an \"icon\" from the icon list that pictures the point.",
-    build: (c, id) => [...pageHeader(id, c), ...uniform(cardGrid(id, itemsOf(c, 6)))]
+    build: (c, id) => [...pageHeader(id, c), ...uniform(cardGrid(id, boxed(itemsOf(c, 6))))]
   },
   agenda: {
     id: "agenda",
@@ -552,7 +576,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     id: "columns",
     name: "Columns",
     purpose: "2–4 groups side by side with a coloured header each (user roles, pillars, phases, departments). Needs \"items\": label (the header) and text (2–3 sentences).",
-    build: (c, id) => [...pageHeader(id, c), ...uniform(headerColumns(id, itemsOf(c, 4)))]
+    build: (c, id) => [...pageHeader(id, c), ...uniform(headerColumns(id, boxed(itemsOf(c, 4))))]
   },
   "two-column": {
     id: "two-column",
@@ -560,15 +584,24 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     purpose: "Compare two sides: pros and cons, before and after, problem and solution, two options. Needs leftHeading/leftBullets and rightHeading/rightBullets.",
     build: (c, id) => {
       // Panels as tall as the longer list needs (34–65% of the slide), so short lists don't float in empty boxes.
-      const listHeight = (list: string[] | undefined) => (list ?? []).reduce((h, line) => h + textHeight(line.length + 3, 19, 36, 1.45) + 1.2, 0);
-      const h = Math.min(65, Math.max(34, 18 + Math.max(listHeight(c.leftBullets), listHeight(c.rightBullets))));
+      // From a plain list (a layout switch): the points split over the two panels (Sprint 20C part 2).
+      const all = c.bullets ?? itemsOf(c, 10).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""));
+      const half = Math.ceil(all.length / 2);
+      const left = c.leftBullets ?? (c.rightBullets ? undefined : all.slice(0, half));
+      const right = c.rightBullets ?? (c.leftBullets ? undefined : all.slice(half));
+      const listHeight = (list: string[] | undefined) => (list ?? []).reduce((hh, line) => hh + textHeight(line.length + 3, 19, 36, 1.45) + 1.2, 0);
+      const headed = Boolean(c.leftHeading?.trim() || c.rightHeading?.trim());
+      const h = Math.min(65, Math.max(34, (headed ? 18 : 8) + Math.max(listHeight(left), listHeight(right))));
+      // No headings: no empty heading bars; the points start at the top of the panel.
       const side = (x: number, fill: "accent" | "accent2", headingText: string | undefined, list: string[] | undefined): SlideElement[] => [
         card(id, { x, y: BODY_TOP + 1, width: 43, height: h }),
-        shape(id, "rectangle", { x, y: BODY_TOP + 1, width: 43, height: 10 }, fill),
-        fitted(id, headingText ?? "", { x: x + 2.5, y: BODY_TOP + 1.8, width: 38, height: 8.4 }, "subtitle", { ...heading, fontSize: 22, fontWeight: 800, colorToken: "onAccent", verticalAlign: "middle" }, LABEL_MIN),
-        fitted(id, (list ?? []).join("\n"), { x: x + 2.5, y: BODY_TOP + 14, width: 38, height: h - 16 }, "body", { fontSize: 19, listStyle: "bullet", lineHeight: 1.45 }, BODY_MIN)
+        ...(headed ? [
+          shape(id, "rectangle", { x, y: BODY_TOP + 1, width: 43, height: 10 }, fill),
+          fitted(id, headingText ?? "", { x: x + 2.5, y: BODY_TOP + 1.8, width: 38, height: 8.4 }, "subtitle", { ...heading, fontSize: 22, fontWeight: 800, colorToken: "onAccent", verticalAlign: "middle" }, LABEL_MIN)
+        ] : []),
+        fitted(id, (list ?? []).join("\n"), { x: x + 2.5, y: BODY_TOP + (headed ? 14 : 4), width: 38, height: h - (headed ? 16 : 6) }, "body", { fontSize: 19, listStyle: "bullet", lineHeight: 1.45 }, BODY_MIN)
       ];
-      return [...pageHeader(id, c), ...uniform([...side(6, "accent", c.leftHeading, c.leftBullets), ...side(51, "accent2", c.rightHeading, c.rightBullets)])];
+      return [...pageHeader(id, c), ...uniform([...side(6, "accent", c.leftHeading, left), ...side(51, "accent2", c.rightHeading, right)])];
     }
   },
   terms: {
@@ -645,12 +678,18 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     id: "stat",
     name: "Big number",
     purpose: "Highlight one striking number with context.",
-    build: (c, id) => [
-      ...eyebrow(id, c.eyebrow, 12),
-      text(id, c.stat ?? "", { x: 8, y: 20, width: 46, height: 40 }, "title", { ...heading, fontSize: 130, colorToken: "accent", verticalAlign: "middle" }),
-      fitted(id, c.title, { x: 56, y: 24, width: 36, height: 22 }, "subtitle", { ...heading, fontSize: 32, verticalAlign: "bottom" }, 22),
-      ...(c.subtitle ? [fitted(id, c.subtitle, { x: 56, y: 50, width: 36, height: 38 }, "body", { fontSize: 20, colorToken: "muted" }, BODY_MIN)] : [])
-    ]
+    build: (c, id) => {
+      // Switched here from a slide without a stat (Sprint 20C part 2): the first figure in its own
+      // text, and its points as the context — never an empty number area or hidden points.
+      const points = c.subtitle ?? (c.bullets?.length ? c.bullets.join("\n") : undefined);
+      const figure = c.stat ?? /[$€£₹¥]?\d[\d,.]*\s?(?:%|[kKmMbB]n?\b|x\b)?/.exec([c.subtitle, ...(c.bullets ?? [])].filter(Boolean).join(" "))?.[0]?.trim().slice(0, 16);
+      return [
+        ...eyebrow(id, c.eyebrow, 12),
+        text(id, figure || "—", { x: 8, y: 20, width: 46, height: 40 }, "title", { ...heading, fontSize: 130, colorToken: "accent", verticalAlign: "middle" }),
+        fitted(id, c.title, { x: 56, y: 24, width: 36, height: 22 }, "subtitle", { ...heading, fontSize: 32, verticalAlign: "bottom" }, 22),
+        ...(points ? [fitted(id, points, { x: 56, y: 50, width: 36, height: 38 }, "body", { fontSize: 20, colorToken: "muted" }, BODY_MIN)] : [])
+      ];
+    }
   },
   chart: {
     id: "chart",
@@ -675,7 +714,8 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     name: "Code",
     purpose: "Teach with a short, real code example (3–20 lines) and 2–4 points explaining what it does. Needs \"code\" (language and text) and \"bullets\".",
     build: (c, id) => {
-      const snippet = c.code ?? { language: "plain" as const, text: "" };
+      // No code yet (a layout switch): a hint to fill in, not an empty panel (Sprint 20C part 2).
+      const snippet = c.code ?? { language: "plain" as const, text: "Type or paste your code here" };
       const points = c.bullets ?? itemsOf(c, 4).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""));
       // Code on the left (wider when it has long lines), the explanation on the right; full width without points.
       const longest = Math.max(...snippet.text.split("\n").map((l) => l.length));
@@ -765,9 +805,11 @@ export function slideToContent(slide: Slide): SlideContent {
       break;
     case "stat": {
       // stat layout: big number is the "title" role, headline is a subtitle
-      content.stat = content.title;
+      content.stat = content.title === "—" ? undefined : content.title;
       content.title = subtitles[0]?.content.trim() || content.title;
       content.subtitle = bodies[0]?.content.trim();
+      // Several lines of context are the slide's points: they come back as points (Sprint 20C part 2).
+      if (bodies[0] && lines(bodies[0].content).length > 1) content.bullets = lines(bodies[0].content);
       break;
     }
     default:
