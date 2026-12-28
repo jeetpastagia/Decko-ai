@@ -1,5 +1,6 @@
 "use client";
 
+import { SuggestInput } from "./SuggestInput";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -231,11 +232,11 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   // Audience, tone, language and theme: the "presentation setup" panel (UI PDF p4).
   const setup = (
     <div className="space-y-4">
-      <label className="block"><span className={label}>AUDIENCE</span><input className={field} list="audience-suggestions" value={form.audience} maxLength={100} onChange={(e) => set("audience", e.target.value)} /><datalist id="audience-suggestions">{audienceSuggestions.map((a) => <option key={a} value={a} />)}</datalist></label>
+      <div><span className={label} aria-hidden>AUDIENCE</span><SuggestInput className={field} label="Audience" value={form.audience} maxLength={100} options={audienceSuggestions} onChange={(v) => set("audience", v)} /></div>
       <label className="block"><span className={label}>TONE</span>
         <select className={field} value={form.tone} onChange={(e) => set("tone", e.target.value)}>{tones.map((t) => <option key={t}>{t}</option>)}</select>
       </label>
-      <label className="block"><span className={label}>LANGUAGE</span><input className={field} list="language-suggestions" value={form.language} maxLength={40} onChange={(e) => set("language", e.target.value)} /><datalist id="language-suggestions">{languageSuggestions.map((l) => <option key={l} value={l} />)}</datalist></label>
+      <div><span className={label} aria-hidden>LANGUAGE</span><SuggestInput className={field} label="Language" value={form.language} maxLength={40} options={languageSuggestions} onChange={(v) => set("language", v)} /></div>
       <fieldset className="m-0 border-0 p-0">
         <legend className={label}>THEME</legend>
         <div className="grid grid-cols-2 gap-2">
