@@ -29,17 +29,24 @@ function sameMap(a: Map<string, number>, b: Map<string, number>) {
   return true;
 }
 
-type Props = { slides: Slide[]; theme: Theme; onMeasure: (overflow: Map<string, number>) => void };
+type Props = {
+  slides: Slide[];
+  theme: Theme;
+  onMeasure: (overflow: Map<string, number>) => void;
+  /** Called after every measurement, changed or not (a repair waits for it, D06). */
+  onSettled?: (overflow: Map<string, number>) => void;
+};
 
 /**
  * Renders every slide off-screen at a fixed size and reports text that is
  * taller than its box. Re-measures after edits and once web fonts load.
  */
-export function OverflowProbe({ slides, theme, onMeasure }: Props) {
+export function OverflowProbe({ slides, theme, onMeasure, onSettled }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const lastRef = useRef<Map<string, number>>(new Map());
   const onMeasureRef = useRef(onMeasure);
-  useEffect(() => { onMeasureRef.current = onMeasure; });
+  const onSettledRef = useRef(onSettled);
+  useEffect(() => { onMeasureRef.current = onMeasure; onSettledRef.current = onSettled; });
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +57,7 @@ export function OverflowProbe({ slides, theme, onMeasure }: Props) {
         lastRef.current = next;
         onMeasureRef.current(next);
       }
+      onSettledRef.current?.(next);
     };
     const timer = window.setTimeout(run, 250);
     document.fonts?.ready.then(run).catch(() => undefined);

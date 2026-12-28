@@ -169,8 +169,12 @@ const CLAIM_PATTERNS = [
 /** The first figure or strong claim in `text`, if any (e.g. "68%"). */
 export function findClaim(text: string): string | null {
   for (const pattern of CLAIM_PATTERNS) {
-    const match = pattern.exec(text);
-    if (match) return match[0].trim();
+    // An all-zero figure ("$0B", "0%", "000+") is a placeholder to replace, not a claim (D05).
+    const match = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g");
+    for (const m of text.matchAll(match)) {
+      const figure = /^\D*([\d,.]*\d)/.exec(text.slice(m.index))?.[1];
+      if (!figure || /[1-9]/.test(figure)) return m[0].trim();
+    }
   }
   return null;
 }
@@ -199,7 +203,9 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
     for (const el of all) {
       const label = el.role === "title" ? "The title" : el.code ? "The code" : "A text box";
       const ratio = overflow.get(el.id);
-      if (ratio !== undefined && ratio > 1) {
+      // A lone decorative glyph (the big quote mark) isn't text a reader can lose (D05).
+      const decorative = el.role === "label" && /^\p{P}$/u.test(el.content.trim());
+      if (ratio !== undefined && ratio > 1 && !decorative) {
         add({ kind: "overflow", severity: "error", elementId: el.id, message: `${label} doesn't fit its box — about ${Math.round((ratio - 1) * 100)}% of the text is cut off.`, fix: "shrink_text" });
       }
       if (!el.content.trim()) {
@@ -280,7 +286,8 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
     for (const id of smallBodyIds(slide).slice(0, 1)) {
       add({ kind: "small_body_text", severity: "tip", elementId: id, message: "Body text is under about 16 pt — hard to read from the back of a room. Make the box bigger or switch to a roomier layout." });
     }
-    if (slideIndex > 0 && slideIndex < doc.slides.length - 1 && isThinSlide(slide)) {
+    // A template slide is short on purpose: it says what to put there (D05).
+    if (doc.origin !== "template" && slideIndex > 0 && slideIndex < doc.slides.length - 1 && isThinSlide(slide)) {
       add({ kind: "thin_slide", severity: "warning", message: "This slide has very little on it. Add the points it should teach, or regenerate it." });
     }
     const back = backwards.get(slideIndex);
@@ -420,4 +427,19 @@ export function worstBySlide(issues: Issue[]): Map<string, IssueSeverity> {
 export function shrunkFontSize(fontSize: number, overflowRatio: number): number {
   const next = Math.floor(fontSize / Math.sqrt(overflowRatio) * 0.96);
   return Math.max(8, Math.min(fontSize - 1, next));
+}
+
+/** How many shrink steps "Shrink text to fit" may take before it reports what's left (D06). */
+export const SHRINK_STEPS = 6;
+
+/**
+ * One step of "Shrink text to fit" (Sprint 20C part 2, D06): after each shrink the editor
+ * measures again and re-runs the check. Fixed when the issue is gone; otherwise shrink
+ * again, but not below the smallest readable size, then say what's left.
+ */
+export function shrinkStep(fontSize: number, stillThere: boolean, overflowRatio: number | undefined, steps: number):
+  { done: "fixed" } | { done: "stuck" } | { fontSize: number } {
+  if (!stillThere) return { done: "fixed" };
+  if (steps >= SHRINK_STEPS || fontSize <= LIMITS.minFontSize) return { done: "stuck" };
+  return { fontSize: Math.max(LIMITS.minFontSize, shrunkFontSize(fontSize, Math.max(1.05, overflowRatio ?? 1.1))) };
 }

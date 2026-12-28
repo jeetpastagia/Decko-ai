@@ -84,7 +84,7 @@ export const templates: Template[] = [
       { layout: "title", content: { eyebrow: "Quarterly report", title: "Q_ results and business update", subtitle: "Performance, highlights and the outlook for next quarter." } },
       { layout: "stat", content: { eyebrow: "01 / Headline", stat: "+0%", title: "Your headline result", subtitle: "Replace with your main number and what it means." } },
       { layout: "chart", content: { eyebrow: "02 / Financial performance", title: "Revenue by month", chart: { type: "line", categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ label: "Revenue", values: [120, 132, 128, 150, 162, 175] }, { label: "Target", values: [125, 130, 135, 140, 145, 150] }], valueSuffix: "k", note: EXAMPLE_DATA_NOTE } } },
-      { layout: "bullets", content: { eyebrow: "03 / Highlights", title: "What went well", bullets: ["Your biggest win this quarter", "A second highlight", "A third highlight"] } },
+      { layout: "bullets", content: { eyebrow: "03 / Highlights", title: "What went well", bullets: ["Your main win this quarter", "A second highlight", "A third highlight"] } },
       { layout: "table", content: { eyebrow: "04 / Key numbers", title: "Results against plan", table: [["Measure", "Plan", "Actual", "Change"], ["Revenue", "—", "—", "—"], ["New customers", "—", "—", "—"], ["Costs", "—", "—", "—"]] } },
       { layout: "two-column", content: { eyebrow: "05 / Risks", title: "Risks and actions", leftHeading: "Risks", leftBullets: ["What could slow you down", "A second risk"], rightHeading: "Actions", rightBullets: ["What you'll do about it", "Who owns it"] } },
       { layout: "closing", content: { eyebrow: "Next quarter", title: "Your focus for the quarter ahead.", subtitle: "Team or department · date" } }

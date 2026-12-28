@@ -669,7 +669,8 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     name: "Quote / key message",
     purpose: "Emphasise a single memorable statement.",
     build: (c, id) => [
-      text(id, "\u201C", { x: 8, y: 6, width: 12, height: 22 }, "label", { ...heading, fontSize: 140, colorToken: "accent" }),
+      // The mark is sized to fit its box (Sprint 20C part 2, D05: at 140 it was flagged as cut off).
+      text(id, "\u201C", { x: 8, y: 5, width: 12, height: 23 }, "label", { ...heading, fontSize: 128, lineHeight: 1, verticalAlign: "top", colorToken: "accent" }),
       fitted(id, c.title, { x: 8, y: 28, width: 82, height: 38 }, "title", { ...heading, fontSize: 48, fontWeight: 700, verticalAlign: "middle" }, 28),
       ...(c.attribution ? [text(id, `\u2014 ${c.attribution}`, { x: 8, y: 72, width: 70, height: 8 }, "caption", { fontSize: 20, colorToken: "muted" })] : [])
     ]
