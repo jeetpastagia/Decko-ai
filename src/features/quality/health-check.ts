@@ -9,6 +9,7 @@ import type { Theme } from "@/slide-engine/themes";
 import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { fonts, type FontId } from "@/slide-engine/fonts";
 import { brokenWordIds, isThinSlide, notesProblem, smallBodyIds } from "./inspect";
+import { slideFactText, stillSays } from "@/features/research/facts";
 
 export type IssueSeverity = "error" | "warning" | "tip";
 export type IssueKind =
@@ -20,7 +21,9 @@ export type IssueKind =
   // v4 Sprint 19A: writing checks (content-checks.ts).
   | "doubled_word" | "filler_phrase" | "overclaim" | "repeated_sentence"
   // v4 Sprint 19C: text fitting and speaker notes (inspect.ts), years out of order.
-  | "broken_word" | "small_body_text" | "notes_short" | "notes_long" | "notes_repeat" | "out_of_order" | "thin_slide";
+  | "broken_word" | "small_body_text" | "notes_short" | "notes_long" | "notes_repeat" | "out_of_order" | "thin_slide"
+  // v4 Sprint 20B: a fact generation couldn't find in the research, files, prompt or outline.
+  | "unverified_fact";
 export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font" | "remove_doubled_word";
 
 export type Issue = {
@@ -289,7 +292,18 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
       if (notes === "repeat") add({ kind: "notes_repeat", severity: "tip", message: "Speaker notes mostly repeat the slide. Add what you'll say beyond it: an example, a reason, a story." });
     }
 
-    if (!slide.sources.length && slideIndex > 0 && !NO_SOURCE_LAYOUTS.has(slide.layoutId)) {
+    // Facts generation couldn't find anywhere (Sprint 20B), while the slide still says them.
+    const factText = slide.unverified?.length ? slideFactText(slide).all : "";
+    const open = (slide.unverified ?? []).filter((f) => stillSays(factText, f.text));
+    if (open.length) {
+      const named = open.slice(0, 3).map((f) => `"${f.text}"`).join(", ") + (open.length > 3 ? ` and ${open.length - 3} more` : "");
+      const where = open[0].against === "research" ? "in the research, your files or your prompt" : "in your outline or prompt";
+      const holder = texts.find((t) => stillSays(t.content, open[0].text));
+      add({ kind: "unverified_fact", severity: open[0].against === "research" ? "warning" : "tip", ...(holder ? { elementId: holder.id } : {}),
+        message: `${named} ${open.length > 1 ? "weren't" : "wasn't"} found ${where}. Check ${open.length > 1 ? "them" : "it"} before presenting, and add a source if you have one.` });
+    }
+
+    if (!open.length && !slide.sources.length && slideIndex > 0 && !NO_SOURCE_LAYOUTS.has(slide.layoutId)) {
       const claim = texts.map((t) => ({ t, found: findClaim(t.content) })).find((c) => c.found);
       const chart = slide.elements.find((e) => e.type === "chart" && !e.dataNote?.trim());
       if (claim) {

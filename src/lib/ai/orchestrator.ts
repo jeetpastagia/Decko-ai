@@ -32,8 +32,9 @@ import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan"
 import { researchTopic } from "./research";
 import { documentSources, type ResearchSource } from "@/features/research/sources";
 import { buildSourcesSlides } from "@/features/research/slide";
+import { buildEvidence, checkFacts, slideFacts, unverifiedFacts } from "@/features/research/facts";
 import type { SourceReference } from "@/slide-engine/schema";
-import { clip, fillThin, fitContent, fitLayout, fitPosition, overLimitText, tidyEyebrow } from "./fit-content";
+import { clip, fillThin, fitContent, fitLayout, fitPosition, manyPoints, overLimitText, tidyEyebrow } from "./fit-content";
 
 import { frameAspect, isCover, lookRequest, orientationFor, photoQueries, photoScore, previewUrl, rankPhotos, isAbstractSlide, type ImageData, type PhotoCandidate, type PhotoFinder } from "./photo-pick";
 export type { PhotoFinder } from "./photo-pick";
@@ -410,7 +411,8 @@ export async function generateDeck(
       const plan = outline.slides[index];
       const given = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
       // "the the" and other doubled words never reach a slide (v4 Sprint 19A).
-      const raw = mapStrings(given, fixDoubledWords);
+      // 7–8 points become a numbered list rather than losing any (Sprint 20B).
+      const raw = manyPoints(mapStrings(given, fixDoubledWords));
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       // A slide left nearly empty (a rejected visual, one line, an instruction) gets the outline's points.
       const fitted = index > 0 && index < total - 1 && plan.kind !== "thank-you" ? fillThin(fitLayout(placed.layoutId, placed.content, index, sourceText), plan.keyPoints) : fitLayout(placed.layoutId, placed.content, index, sourceText);
@@ -436,6 +438,8 @@ export async function generateDeck(
     return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
   });
   for (const slide of slides) slide.id = newId("sl");
+  // Claim tracking (Sprint 20B): every fact is looked for in the research, files, prompt and outline.
+  trackFacts(slides, outline, request.topic, accessedAt);
   // A researched deck ends with its sources, before the thank-you slide if there is one.
   if (outline.sources?.length) {
     const listed = buildSourcesSlides(outline.sources.map((s) => toReference(s, accessedAt)), () => newId("el"));
@@ -509,6 +513,48 @@ export function designDeck<T extends { layoutId: LayoutId; content: SlideContent
 /** A numbered source as it is kept on a slide. */
 function toReference(s: ResearchSource, accessedAt: string): SourceReference {
   return { id: newId("src"), title: s.title, kind: s.kind, ...(s.url ? { url: s.url, accessedAt } : {}), ...(s.publisher ? { publisher: s.publisher } : {}) };
+}
+
+/**
+ * Claim tracking (v4 Sprint 20B, ADR-047). For each content slide (not the cover, not the
+ * closing): its numbers, dates and names are looked for in the research, the user's files,
+ * the prompt and the approved outline. A fact a research line states adds that line's
+ * sources to the slide; facts found nowhere are listed in `unverified` for the Check tab.
+ * Slide text is never changed. In a researched deck, slides with sourced facts show a source line.
+ */
+export function trackFacts(slides: Slide[], outline: Outline, prompt: string, accessedAt: string): { checked: number; sourced: number; unverified: number } {
+  const researched = Boolean(outline.sources?.length);
+  const fileSources = (outline.sources ?? []).filter((s) => s.kind === "document").map((s) => s.n);
+  const evidence = buildEvidence({
+    research: outline.research?.brief,
+    files: outline.brief,
+    fileSources,
+    prompt,
+    outline: [outline.title, ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints])]
+  });
+  const totals = { checked: 0, sourced: 0, unverified: 0 };
+  const last = slides.length - 1;
+  slides.forEach((slide, i) => {
+    if (i === 0 || (i === last && (slide.layoutId === "closing" || outline.slides[outline.slides.length - 1]?.kind === "thank-you"))) return;
+    if (slide.layoutId === "closing" || slide.layoutId === "sources") return;
+    const checked = checkFacts(slideFacts(slide), evidence);
+    if (!checked.length) return;
+    const found = checked.flatMap((f) => f.sources);
+    if (found.length && outline.sources?.length) {
+      const have = new Set(slide.sources.map((s) => s.title + (s.url ?? "")));
+      const extra = citedSources(found, outline.sources, accessedAt).filter((s) => !have.has(s.title + (s.url ?? "")));
+      slide.sources = [...slide.sources, ...extra].slice(0, 10);
+    }
+    const unverified = unverifiedFacts(checked, researched);
+    if (unverified.length) slide.unverified = unverified.slice(0, 20).map((f) => ({ text: f.text.slice(0, 80), against: researched ? "research" : "outline" }));
+    if (researched && slide.sources.length && checked.some((f) => f.status === "sourced")) slide.showSources = true;
+    totals.checked += checked.length;
+    totals.sourced += checked.filter((f) => f.status === "sourced").length;
+    totals.unverified += unverified.length;
+  });
+  // Counts only — never the facts themselves.
+  console.info(`[ai] task=facts checked=${totals.checked} sourced=${totals.sourced} unverified=${totals.unverified} researched=${researched}`);
+  return totals;
 }
 
 /** The sources a slide cites, by number; unknown numbers are dropped. */

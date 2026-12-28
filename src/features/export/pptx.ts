@@ -14,6 +14,7 @@ import { deckTheme, type Theme } from "@/slide-engine/themes";
 import { fonts } from "@/slide-engine/fonts";
 import { bulletChars, isListStyle, isNumbered, type ListStyle } from "@/slide-engine/lists";
 import { authorLink, photoCredit, photoSrc } from "@/slide-engine/photos";
+import { sourceLineBox, sourceLineText } from "@/slide-engine/source-line";
 import { planChart, planDiagram, planTable, type PlannedChart, type PlannedDiagram, type PlannedTable } from "./pptx-visuals";
 
 export const SLIDE_W_IN = 13.333;
@@ -82,7 +83,9 @@ export type PlannedItem = PlannedText | PlannedShape | PlannedLine | PlannedPlac
 
 /** Brand Kit marks (v3 Sprint 14): footer text bottom left, logo bottom right, on every slide. */
 export type PlannedBrand = { footer?: { text: string; color: string; fontFace: string }; logo?: { data: string; x: number; y: number; w: number; h: number } };
-export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string; brand?: PlannedBrand };
+/** v4 Sprint 20B: the slide's "Source: …" line, bottom right (inches). */
+export type PlannedSourceLine = { text: string; x: number; y: number; w: number; h: number; color: string; fontFace: string };
+export type PlannedSlide = { background: string; items: PlannedItem[]; notes: string; brand?: PlannedBrand; sourceLine?: PlannedSourceLine };
 export type DeckPlan = { title: string; headingFont: string; bodyFont: string; slides: PlannedSlide[] };
 
 const hex = (color: string) => color.replace("#", "").toUpperCase();
@@ -198,7 +201,12 @@ function planElement(el: SlideElement, theme: Theme): PlannedItem {
 export function planSlide(slide: Slide, theme: Theme): PlannedSlide {
   const ordered = slide.elements.map((el, i) => ({ el, z: el.zIndex ?? i, i })).sort((a, b) => a.z - b.z || a.i - b.i);
   const brand = planBrand(theme);
-  return { background: hex(theme.colors.background), items: ordered.map(({ el }) => planElement(el, theme)), notes: slide.speakerNotes, ...(brand ? { brand } : {}) };
+  const text = sourceLineText(slide);
+  const box = sourceLineBox(Boolean(theme.brand?.logo));
+  const sourceLine = text
+    ? { text, x: SLIDE_W_IN * (1 - (box.right + box.width) / 100), y: SLIDE_H_IN * (1 - (box.bottom + box.height) / 100), w: SLIDE_W_IN * (box.width / 100), h: SLIDE_H_IN * (box.height / 100), color: hex(theme.colors.muted), fontFace: theme.fonts.body.pptx }
+    : undefined;
+  return { background: hex(theme.colors.background), items: ordered.map(({ el }) => planElement(el, theme)), notes: slide.speakerNotes, ...(brand ? { brand } : {}), ...(sourceLine ? { sourceLine } : {}) };
 }
 
 /** Same places as on screen: footer at 4% / 2.4% from the bottom, logo 5% high at 3% / 2%. */
@@ -391,6 +399,10 @@ export async function buildPptx(doc: PresentationDocument) {
       slide.addText(f.text, { x: SLIDE_W_IN * 0.04, y: SLIDE_H_IN * 0.93, w: SLIDE_W_IN * 0.6, h: SLIDE_H_IN * 0.05, margin: 0, fontSize: 10, color: f.color, fontFace: f.fontFace, valign: "bottom", fit: "shrink" });
     }
     if (planned.brand?.logo) slide.addImage({ ...planned.brand.logo, altText: "Logo" });
+    if (planned.sourceLine) {
+      const l = planned.sourceLine;
+      slide.addText(l.text, { x: l.x, y: l.y, w: l.w, h: l.h, margin: 0, fontSize: 9, color: l.color, fontFace: l.fontFace, align: "right", valign: "bottom", fit: "shrink" });
+    }
     if (planned.notes.trim()) slide.addNotes(planned.notes);
   }
   return pptx;

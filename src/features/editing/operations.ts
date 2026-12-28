@@ -53,6 +53,8 @@ export type Operation =
   | { type: "update_notes"; slideId: string; speakerNotes: string }
   /** The slide's sources (v3 Sprint 16 part 2). */
   | { type: "set_sources"; slideId: string; sources: SourceReference[] }
+  /** Show or hide the slide's "Source: …" line (v4 Sprint 20B). */
+  | { type: "set_show_sources"; slideId: string; show: boolean }
   /** Link a text box to a web page (http/https), or remove its link with null. */
   | { type: "set_text_link"; slideId: string; elementId: string; href: string | null }
   // AI Copilot (v3 Sprint 15)
@@ -375,6 +377,9 @@ function applyInner(doc: PresentationDocument, op: Operation): PresentationDocum
       if (!sources.success) throw new OperationError("Invalid sources");
       return withSlide(doc, op.slideId, (slide) => ({ ...slide, sources: sources.data }));
     }
+
+    case "set_show_sources":
+      return withSlide(doc, op.slideId, (slide) => ({ ...slide, showSources: Boolean(op.show) }));
 
     case "set_text_link":
       return withElement(doc, op.slideId, op.elementId, (el) => {

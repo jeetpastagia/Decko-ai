@@ -19,6 +19,7 @@ import { DiagramView } from "../charts/DiagramView";
 import { TableView } from "../charts/TableView";
 import { isListStyle, isNumbered, listMarker } from "../lists";
 import { authorLink, photoSrc, unsplashLink } from "../photos";
+import { sourceLineBox, sourceLineText } from "../source-line";
 
 const color = (token: ColorToken | undefined) => (token ? `var(--deck-${token})` : "transparent");
 
@@ -262,6 +263,19 @@ export function SlideRenderer({ slide, theme, label, className, build, ambient, 
         );
       })}
       {theme.brand && <BrandMarks brand={theme.brand} />}
+      <SourceLine slide={slide} hasLogo={Boolean(theme.brand?.logo)} />
+    </div>
+  );
+}
+
+/** The slide's sources in one small line, bottom right (v4 Sprint 20B). */
+function SourceLine({ slide, hasLogo }: { slide: Slide; hasLogo: boolean }) {
+  const text = sourceLineText(slide);
+  if (!text) return null;
+  const box = sourceLineBox(hasLogo);
+  return (
+    <div data-source-line style={{ position: "absolute", right: `${box.right}%`, bottom: `${box.bottom}%`, maxWidth: `${box.width}%`, zIndex: 5000, color: "var(--deck-muted)", fontFamily: "var(--deck-font-body)", fontSize: "1.05cqw", lineHeight: 1.2, textAlign: "right", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>
+      {text}
     </div>
   );
 }

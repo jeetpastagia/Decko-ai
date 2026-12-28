@@ -12,6 +12,7 @@ import { timelineParts } from "@/slide-engine/charts/DiagramView";
 import { getTheme } from "@/slide-engine/themes";
 import { fontsToInstall } from "@/components/editor/ShareExportDialog";
 import type { DiagramElement, PresentationDocument } from "@/slide-engine/schema";
+import type { AISlide } from "@/features/generation/schemas";
 
 const long = "Vint Cerf and Bob Kahn created Transmission Control Protocol and Internet Protocol in the 1970s to connect separate networks reliably across continents.";
 // Near the 220-character limit of one point.
@@ -234,8 +235,21 @@ describe("content limits never lose text silently", () => {
     const text = "Indian scientists developed cryogenic upper stages after facing technology denial regimes. This mastery of low-temperature rocket fuel provided independent access to high-energy orbits for heavy satellites and crewed missions.";
     expect(clip(text, 160)).toBe("Indian scientists developed cryogenic upper stages after facing technology denial regimes.");
     expect(clip("short", 160)).toBe("short");
-    const lost = overLimitText({ items: [{ label: "Cryogenics", text: text + " " + text }], bullets: ["a", "b", "c", "d", "e", "f", "seventh point"] });
+    // A two-sentence point of ~440 characters is no longer cut (Sprint 20B limits); only extremes are.
+    expect(overLimitText({ items: [{ label: "Cryogenics", text: text + " " + text }] })).toEqual([]);
+    const lost = overLimitText({ items: [{ label: "Cryogenics", text: [text, text, text].join(" ") }], bullets: ["a", "b", "c", "d", "e", "f", "seventh point"] });
     expect(lost).toContain("seventh point");
     expect(lost.some((l) => l.startsWith("Cryogenics: "))).toBe(true);
+  });
+
+  it("7–8 points become a numbered list that keeps every point (Sprint 20B)", async () => {
+    const { manyPoints } = await import("@/lib/ai/fit-content");
+    const bullets = ["One: first", "Two: second", "Three: third", "Four: fourth", "Five: fifth", "Six: sixth", "Seven: seventh", "Eight: eighth"];
+    const out = manyPoints<{ layoutId: string; content: AISlide["content"] }>({ layoutId: "bullets", content: { title: "Eight", bullets } });
+    expect(out.layoutId).toBe("agenda");
+    expect(out.content.items).toHaveLength(8);
+    expect(out.content.items?.[7]).toEqual({ label: "Eight", text: "eighth" });
+    const six = { layoutId: "bullets", content: { title: "Six", bullets: bullets.slice(0, 6) } };
+    expect(manyPoints(six)).toBe(six);
   });
 });

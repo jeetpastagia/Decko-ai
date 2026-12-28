@@ -55,6 +55,12 @@ export function SourcesSection({ slide, dispatch }: { slide: Slide; dispatch: (o
             </li>
           ))}
         </ol>
+      ) : null}
+      {sources.length ? (
+        <label className="flex items-center gap-1.5 text-[11.5px] text-[var(--ed-ink)]">
+          <input type="checkbox" checked={Boolean(slide.showSources)} onChange={(e) => dispatch({ type: "set_show_sources", slideId: slide.id, show: e.target.checked })} />
+          Show sources on the slide
+        </label>
       ) : (
         <p className="m-0 text-[11px] text-[var(--ed-muted)]">No sources on this slide. Add one where its facts or figures come from.</p>
       )}

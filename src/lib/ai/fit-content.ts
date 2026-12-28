@@ -26,11 +26,21 @@ function clipList(values: string[] | undefined, maxItems: number, maxLength: num
   return list.length ? list : undefined;
 }
 
+/**
+ * 7–8 bullets don't fit a bullet list (6 at most): they become a numbered agenda list that
+ * keeps every point (owner's full-content rule, Sprint 20B). Other slides are unchanged.
+ */
+export function manyPoints<T extends { layoutId: string; content: AISlide["content"] }>(slide: T): T {
+  const bullets = slide.content.bullets ?? [];
+  if (bullets.length <= 6 || slide.content.items?.length || slide.content.diagram || slide.content.chart || slide.content.table) return slide;
+  return { ...slide, layoutId: "agenda", content: { ...slide.content, bullets: undefined, items: bulletsToItems(bullets.slice(0, 8)) } };
+}
+
 export function fitContent(raw: AISlide["content"]): SlideContent {
   return {
     eyebrow: clip(raw.eyebrow, 60),
     title: clip(raw.title, 120) ?? "Untitled",
-    subtitle: clip(raw.subtitle, 240),
+    subtitle: clip(raw.subtitle, 400),
     bullets: clipList(raw.bullets, 6, TEXT_MAX.bullet),
     leftHeading: clip(raw.leftHeading, 60),
     leftBullets: clipList(raw.leftBullets, 5, TEXT_MAX.side),
@@ -70,7 +80,7 @@ function fitVisuals(raw: AISlide["content"]): Pick<SlideContent, "chart" | "diag
     if (items.length >= 2) out.diagram = { type: raw.diagram.type, items };
   }
   if (raw.table) {
-    const rows = raw.table.slice(0, 8).map((r) => r.slice(0, 5).map((c) => clip(c, 120) ?? "")).filter((r) => r.length >= 2);
+    const rows = raw.table.slice(0, 8).map((r) => r.slice(0, 5).map((c) => clip(c, 300) ?? "")).filter((r) => r.length >= 2);
     if (rows.length >= 2) out.table = rows;
   }
   return out;
