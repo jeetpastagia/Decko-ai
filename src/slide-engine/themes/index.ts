@@ -36,7 +36,7 @@ export const themes: Theme[] = [
     id: "paper-light",
     name: "Paper",
     description: "Clean white with violet accent",
-    colors: { background: "#ffffff", surface: "#f4f2fb", text: "#181725", muted: "#5d5b70", accent: "#6a4ee6", accent2: "#0e8fa3", onAccent: "#ffffff" },
+    colors: { background: "#ffffff", surface: "#f4f2fb", text: "#181725", muted: "#5d5b70", accent: "#6a4ee6", accent2: "#0a7a8c", onAccent: "#ffffff" },
     fonts: { heading: fonts.manrope, body: fonts.dmSans }
   },
   {

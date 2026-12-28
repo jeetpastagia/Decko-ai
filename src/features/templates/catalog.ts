@@ -39,19 +39,29 @@ export const templates: Template[] = [
     id: "startup-pitch",
     name: "Startup pitch",
     category: "Pitch decks",
-    blurb: "Problem, solution, traction and the ask: the story investors expect.",
+    blurb: "Problem, solution, market, traction and the ask: the story investors expect.",
     motionLabel: "Cinematic · Warp world",
     themeId: "midnight-violet",
     motion: { style: "cinematic", world: "space" },
     slides: [
       { layout: "title", content: { eyebrow: "Pitch deck", title: "Your company name", subtitle: "One sentence: what you do, and for whom." }, notes: "Open with the mission in one sentence." },
-      { layout: "bullets", content: { eyebrow: "01 / Problem", title: "The problem you solve", bullets: ["Who has this problem", "How they deal with it today", "Why that isn't good enough"] } },
+      { layout: "cards", content: { eyebrow: "01 / Problem", title: "The problem you solve", items: [
+        { label: "Who has it", text: "Describe the people or businesses who feel this problem most.", icon: "users" },
+        { label: "What it costs them", text: "The time, money or stress it causes them today.", icon: "clock" },
+        { label: "Why fixes fail", text: "Why the ways they deal with it now aren't good enough.", icon: "alert" }] } },
       { layout: "two-column", content: { eyebrow: "02 / Solution", title: "Your solution", leftHeading: "What it does", leftBullets: ["The main thing it does", "What makes it different"], rightHeading: "Why now", rightBullets: ["What changed in the market", "Why you can win"] } },
-      { layout: "stat", content: { eyebrow: "03 / Market", stat: "$0B", title: "Size of your market", subtitle: "Replace with your figure and say where it comes from." } },
+      { layout: "numbers", content: { eyebrow: "03 / Market", title: "Size of the opportunity", items: [
+        { value: "$0B", label: "Total market", text: "Everyone who could buy it. Say where the figure comes from." },
+        { value: "$0M", label: "Reachable market", text: "The part your product and channels can serve." },
+        { value: "$0M", label: "First target", text: "What you can win in the next few years." }] } },
       { layout: "chart", content: { eyebrow: "04 / Traction", title: "Growth so far", chart: { type: "column", categories: ["Q1", "Q2", "Q3", "Q4"], series: [{ label: "Customers", values: [40, 75, 130, 210] }], note: EXAMPLE_DATA_NOTE } } },
-      { layout: "bullets", content: { eyebrow: "05 / Business model", title: "How you make money", bullets: ["Who pays, and for what", "Price and how it's charged", "What keeps customers coming back"] } },
+      { layout: "agenda", content: { eyebrow: "05 / Business model", title: "How you make money", items: [
+        { label: "Who pays", text: "The customer who buys, and the person who decides." },
+        { label: "What they pay", text: "Your price, and how it is charged." },
+        { label: "Why they stay", text: "What keeps customers coming back and paying more." }] } },
       { layout: "diagram", content: { eyebrow: "06 / Team", title: "The team", diagram: { type: "org", items: [{ label: "Founder", detail: "Name · background" }, { label: "Co-founder", detail: "Name · background" }, { label: "First hire", detail: "Name · background" }] } } },
-      { layout: "closing", content: { eyebrow: "The ask", title: "What you're raising, and what it unlocks.", subtitle: "Your name · your email or website" } }
+      { layout: "stat", content: { eyebrow: "07 / The ask", stat: "$0M", title: "What you're raising", subtitle: "What it unlocks: the milestones this money gets you to." } },
+      { layout: "closing", content: { eyebrow: "Thank you", title: "Let's build this together.", subtitle: "Your name · your email or website" } }
     ]
   },
   {
@@ -64,10 +74,19 @@ export const templates: Template[] = [
     motion: { style: "smooth", ambient: "aurora" },
     slides: [
       { layout: "title", content: { eyebrow: "Company profile", title: "Your company name", subtitle: "Who you are, what you do, and the value you create." } },
-      { layout: "bullets", content: { eyebrow: "01 / About us", title: "Who we are", bullets: ["When and where you started", "What you do today", "Who you work with"] } },
-      { layout: "photo", content: { eyebrow: "02 / What we do", title: "Our work", bullets: ["Your main service or product", "A second one", "What customers value most"], imageQuery: "modern office team" } },
+      { layout: "columns", content: { eyebrow: "01 / About us", title: "Who we are", items: [
+        { label: "Mission", text: "Why the company exists, in one or two sentences." },
+        { label: "Vision", text: "Where you want to be in five to ten years." },
+        { label: "Values", text: "The two or three things your team always stands for." }] } },
+      { layout: "cards", content: { eyebrow: "02 / What we do", title: "Our services", items: [
+        { label: "Your main service", text: "What it is, and who it is for.", icon: "briefcase" },
+        { label: "A second service", text: "What it is, and the result it brings.", icon: "wrench" },
+        { label: "Ongoing support", text: "How you stay with clients after the work is done.", icon: "handshake" }] } },
       { layout: "diagram", content: { eyebrow: "03 / How we work", title: "Our process", diagram: { type: "process", items: [{ label: "Listen", detail: "Understand the need" }, { label: "Plan", detail: "Agree the approach" }, { label: "Deliver", detail: "Do the work" }, { label: "Support", detail: "Stay with the client" }] } } },
-      { layout: "stat", content: { eyebrow: "04 / Impact", stat: "000+", title: "Clients served", subtitle: "Replace with your own number." } },
+      { layout: "numbers", content: { eyebrow: "04 / Impact", title: "Our track record", items: [
+        { value: "000+", label: "Clients served", text: "Replace with your own number." },
+        { value: "00", label: "Years in business", text: "Since the year you started." },
+        { value: "00", label: "Team members", text: "The people behind the work." }] } },
       { layout: "quote", content: { title: "Add a short quote from a happy client here.", attribution: "Client name, company" } },
       { layout: "closing", content: { eyebrow: "Let's talk", title: "How we can work together.", subtitle: "Your website · your email · your phone" } }
     ]
@@ -82,12 +101,22 @@ export const templates: Template[] = [
     motion: { style: "subtle", world: "path" },
     slides: [
       { layout: "title", content: { eyebrow: "Quarterly report", title: "Q_ results and business update", subtitle: "Performance, highlights and the outlook for next quarter." } },
-      { layout: "stat", content: { eyebrow: "01 / Headline", stat: "+0%", title: "Your headline result", subtitle: "Replace with your main number and what it means." } },
+      { layout: "numbers", content: { eyebrow: "01 / Headlines", title: "The quarter at a glance", items: [
+        { value: "+0%", label: "Revenue", text: "Change on last quarter." },
+        { value: "000", label: "New customers", text: "Won this quarter." },
+        { value: "0%", label: "Margin", text: "After costs." }] } },
       { layout: "chart", content: { eyebrow: "02 / Financial performance", title: "Revenue by month", chart: { type: "line", categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ label: "Revenue", values: [120, 132, 128, 150, 162, 175] }, { label: "Target", values: [125, 130, 135, 140, 145, 150] }], valueSuffix: "k", note: EXAMPLE_DATA_NOTE } } },
-      { layout: "bullets", content: { eyebrow: "03 / Highlights", title: "What went well", bullets: ["Your main win this quarter", "A second highlight", "A third highlight"] } },
+      { layout: "cards", content: { eyebrow: "03 / Highlights", title: "What went well", items: [
+        { label: "Main win", text: "Your most important result this quarter.", icon: "trophy" },
+        { label: "Growth", text: "Where the business grew, and why.", icon: "trending-up" },
+        { label: "Team", text: "A team achievement worth naming.", icon: "users" }] } },
       { layout: "table", content: { eyebrow: "04 / Key numbers", title: "Results against plan", table: [["Measure", "Plan", "Actual", "Change"], ["Revenue", "—", "—", "—"], ["New customers", "—", "—", "—"], ["Costs", "—", "—", "—"]] } },
       { layout: "two-column", content: { eyebrow: "05 / Risks", title: "Risks and actions", leftHeading: "Risks", leftBullets: ["What could slow you down", "A second risk"], rightHeading: "Actions", rightBullets: ["What you'll do about it", "Who owns it"] } },
-      { layout: "closing", content: { eyebrow: "Next quarter", title: "Your focus for the quarter ahead.", subtitle: "Team or department · date" } }
+      { layout: "agenda", content: { eyebrow: "06 / Next quarter", title: "Our priorities", items: [
+        { label: "First priority", text: "What you will do, and how you'll know it worked." },
+        { label: "Second priority", text: "What you will do, and who leads it." },
+        { label: "Third priority", text: "What you will do, and by when." }] } },
+      { layout: "closing", content: { eyebrow: "Questions", title: "Thank you. Questions?", subtitle: "Team or department · date" } }
     ]
   },
   {
@@ -100,11 +129,17 @@ export const templates: Template[] = [
     motion: { style: "smooth", world: "orbit" },
     slides: [
       { layout: "title", content: { eyebrow: "Proposal", title: "A proposal for your client's name", subtitle: "A tailored solution to meet their goals." } },
-      { layout: "bullets", content: { eyebrow: "01 / Your goals", title: "What we heard", bullets: ["The client's main goal", "What's in the way today", "What success looks like for them"] } },
-      { layout: "two-column", content: { eyebrow: "02 / Our solution", title: "How we'll help", leftHeading: "What we'll do", leftBullets: ["First part of the work", "Second part of the work"], rightHeading: "What you get", rightBullets: ["The main result", "A second benefit"] } },
+      { layout: "agenda", content: { eyebrow: "01 / Your goals", title: "What we heard", items: [
+        { label: "Your main goal", text: "What the client wants to achieve, in their words." },
+        { label: "What's in the way", text: "The problem that stops them today." },
+        { label: "What success looks like", text: "How they will measure the result." }] } },
+      { layout: "columns", content: { eyebrow: "02 / Our solution", title: "How we'll help", items: [
+        { label: "Discover", text: "What you'll learn about their needs in the first weeks." },
+        { label: "Deliver", text: "The work you'll do, and what they receive." },
+        { label: "Support", text: "How you'll help after launch so results last." }] } },
       { layout: "diagram", content: { eyebrow: "03 / Plan", title: "How it will run", diagram: { type: "timeline", items: [{ label: "Week 1", detail: "Kick-off" }, { label: "Week 2–4", detail: "Set-up" }, { label: "Week 5", detail: "Launch" }, { label: "Ongoing", detail: "Support" }] } } },
       { layout: "table", content: { eyebrow: "04 / Investment", title: "Options and pricing", table: [["Option", "Includes", "Price"], ["Starter", "—", "—"], ["Standard", "—", "—"], ["Premium", "—", "—"]] } },
-      { layout: "stat", content: { eyebrow: "05 / Expected results", stat: "0×", title: "The result to expect", subtitle: "A target to agree together." } },
+      { layout: "stat", content: { eyebrow: "05 / Expected results", stat: "0×", title: "The result to expect", subtitle: "A target to agree together, and how you'll track it." } },
       { layout: "closing", content: { eyebrow: "Next step", title: "Agree the next step together.", subtitle: "Your name · your email · your phone" } }
     ]
   },
@@ -112,17 +147,26 @@ export const templates: Template[] = [
     id: "lesson",
     name: "Lesson",
     category: "Education",
-    blurb: "Core ideas, real-world examples and key takeaways for any class.",
+    blurb: "Learning goals, key words, the core idea and a recap for any class.",
     motionLabel: "Smooth · Drift background",
     themeId: "sunrise",
     motion: { style: "smooth", ambient: "drift" },
     slides: [
       { layout: "title", content: { eyebrow: "Lesson", title: "Your lesson title", subtitle: "Core ideas, real-world examples and key takeaways." } },
-      { layout: "bullets", content: { eyebrow: "Today", title: "What we'll learn", bullets: ["First learning goal", "Second learning goal", "Third learning goal"] } },
-      { layout: "section", content: { eyebrow: "01", title: "The key idea", subtitle: "Explain it in one sentence." } },
-      { layout: "two-column", content: { title: "Key concept", leftHeading: "What it is", leftBullets: ["A simple definition", "A detail that matters"], rightHeading: "Why it matters", rightBullets: ["Where it shows up", "Why it's useful to know"] } },
-      { layout: "photo", content: { eyebrow: "02 / In practice", title: "A real-world example", bullets: ["Where you can see it", "What happens, step by step"], imageQuery: "students classroom" } },
-      { layout: "diagram", content: { eyebrow: "03 / Step by step", title: "How it works", diagram: { type: "cycle", items: [{ label: "Step one" }, { label: "Step two" }, { label: "Step three" }, { label: "Step four" }] } } },
+      { layout: "agenda", content: { eyebrow: "Today", title: "What we'll learn", items: [
+        { label: "First learning goal", text: "What students will be able to explain or do." },
+        { label: "Second learning goal", text: "What students will be able to explain or do." },
+        { label: "Third learning goal", text: "What students will be able to explain or do." }] } },
+      { layout: "terms", content: { eyebrow: "01 / Key words", title: "Words to know", items: [
+        { label: "First term", text: "Its meaning in one clear sentence." },
+        { label: "Second term", text: "Its meaning in one clear sentence." },
+        { label: "Third term", text: "Its meaning in one clear sentence." }] } },
+      { layout: "two-column", content: { eyebrow: "02 / The key idea", title: "Key concept", leftHeading: "What it is", leftBullets: ["A simple definition", "A detail that matters"], rightHeading: "Why it matters", rightBullets: ["Where it shows up in real life", "Why it's useful to know"] } },
+      { layout: "diagram", content: { eyebrow: "03 / Step by step", title: "How it works", diagram: { type: "cycle", items: [{ label: "Step one", detail: "What happens first" }, { label: "Step two", detail: "What it leads to" }, { label: "Step three", detail: "What changes next" }, { label: "Step four", detail: "How it starts again" }] } } },
+      { layout: "cards", content: { eyebrow: "04 / Try it", title: "Check your understanding", items: [
+        { label: "Explain it", text: "A question that asks students to say it in their own words.", icon: "message" },
+        { label: "Spot it", text: "A question about where they see it in everyday life.", icon: "search" },
+        { label: "Use it", text: "A short task that puts the idea to work.", icon: "pen" }] } },
       { layout: "quote", content: { title: "One sentence to remember from today.", attribution: "Key takeaway" } },
       { layout: "closing", content: { eyebrow: "Recap", title: "Three things to remember.", subtitle: "Homework or next lesson" } }
     ]
@@ -131,17 +175,23 @@ export const templates: Template[] = [
     id: "project-status",
     name: "Project roadmap",
     category: "Reports",
-    blurb: "Plan, milestones, status and next steps for your team.",
+    blurb: "Status, milestones, owners, risks and next steps for your team.",
     motionLabel: "Subtle · Glow background",
     themeId: "forest",
     motion: { style: "subtle", ambient: "glow" },
     slides: [
       { layout: "title", content: { eyebrow: "Project update", title: "Your project name", subtitle: "Plan, milestones and next steps." } },
-      { layout: "stat", content: { eyebrow: "01 / Status", stat: "0%", title: "Complete so far", subtitle: "On track, at risk or late: say which, and why." } },
+      { layout: "numbers", content: { eyebrow: "01 / Status", title: "Where we are", items: [
+        { value: "0%", label: "Complete", text: "On track, at risk or late: say which." },
+        { value: "0 of 0", label: "Milestones met", text: "Name the next one due." },
+        { value: "0", label: "Open risks", text: "The ones that need a decision." }] } },
       { layout: "diagram", content: { eyebrow: "02 / Timeline", title: "Key milestones", diagram: { type: "timeline", items: [{ label: "Kick-off", detail: "Date" }, { label: "Design", detail: "Date" }, { label: "Build", detail: "Date" }, { label: "Launch", detail: "Date" }] } } },
       { layout: "table", content: { eyebrow: "03 / Workstreams", title: "Who's doing what", table: [["Workstream", "Owner", "Status"], ["—", "—", "—"], ["—", "—", "—"], ["—", "—", "—"]] } },
       { layout: "two-column", content: { eyebrow: "04 / Risks", title: "Risks and help needed", leftHeading: "Risks", leftBullets: ["What could delay the project", "A second risk"], rightHeading: "Help needed", rightBullets: ["Decisions you need", "People or budget you need"] } },
-      { layout: "bullets", content: { eyebrow: "05 / Next steps", title: "Next steps", bullets: ["What happens next", "Who does it", "By when"] } },
+      { layout: "agenda", content: { eyebrow: "05 / Next steps", title: "Next steps", items: [
+        { label: "What happens next", text: "The next piece of work, and its owner." },
+        { label: "Then", text: "What follows, and when it's due." },
+        { label: "Decision needed", text: "What you need from this group, and by when." }] } },
       { layout: "closing", content: { eyebrow: "Questions", title: "Thank you. Questions?", subtitle: "Project lead · team" } }
     ]
   }
