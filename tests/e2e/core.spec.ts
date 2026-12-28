@@ -489,8 +489,10 @@ test("charts, tables and diagrams: insert, paste data, present with motion, expo
   await page.getByLabel("Row 3, column 2").fill("3500");
   await expect.poll(async () => (await lastElement()).data[1].s1).toBe(3500);
 
-  // A table and a diagram.
+  // A table and a diagram: the chart filled the slide's free space, so each gets its own
+  // new slide instead of covering it (Sprint 20C part 2, D07).
   await page.getByRole("button", { name: "Add table" }).click();
+  await expect(page.getByText(/went on a new slide 2/)).toBeVisible();
   await page.getByLabel("Row 2, column 1").fill("Nordics");
   await expect(page.locator("[data-canvas] td", { hasText: "Nordics" })).toBeVisible();
   await page.getByRole("button", { name: "Add diagram" }).click();
@@ -500,6 +502,7 @@ test("charts, tables and diagrams: insert, paste data, present with motion, expo
   // Presenting: drawn on the slide, and still there after the draw-in.
   await page.goto("/present?slide=1");
   await expect(page.locator("svg[role=img][aria-label^='Line chart']")).toBeVisible();
+  await page.goto("/present?slide=2");
   await expect(page.getByText("Nordics")).toBeVisible();
 
   // PowerPoint: a real chart (editable data) and a real table.
@@ -510,10 +513,11 @@ test("charts, tables and diagrams: insert, paste data, present with motion, expo
   const zip = await JSZip.loadAsync(readFileSync(await download.path()));
   const files = Object.keys(zip.files);
   expect(files.some((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f))).toBe(true);
-  const slide1 = await zip.file("ppt/slides/slide1.xml")!.async("string");
-  expect(slide1).toContain("<a:tbl>");
-  expect(slide1).toContain("Nordics");
-  expect(slide1).toContain("Opportunities");
+  const slide2 = await zip.file("ppt/slides/slide2.xml")!.async("string");
+  expect(slide2).toContain("<a:tbl>");
+  expect(slide2).toContain("Nordics");
+  const slides = await Promise.all(files.filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).map((f) => zip.file(f)!.async("string")));
+  expect(slides.some((x) => x.includes("Opportunities"))).toBe(true);
   expect(errors).toEqual([]);
 });
 
