@@ -222,7 +222,7 @@ export const DiagramElement = BaseElement.extend({
     id,
     label: z.string().max(200),
     /** Second line (dates on a timeline, roles in an org chart, details in SWOT). */
-    detail: z.string().max(300).optional(),
+    detail: z.string().max(500).optional(),
     kind: z.string().max(32).optional()
   })).max(50),
   edges: z.array(z.object({ from: id, to: id, label: z.string().max(100).optional() })).max(100)
@@ -292,7 +292,16 @@ export const Slide = z.object({
   speakerNotes: z.string().max(10000),
   sources: z.array(SourceReference).max(50),
   /** Motion: how this slide arrives. */
-  transition: SlideTransition.optional()
+  transition: SlideTransition.optional(),
+  /** v4 Sprint 20B (ADR-047): a small "Source: …" line at the bottom of the slide, from `sources`. */
+  showSources: z.boolean().optional(),
+  /**
+   * v4 Sprint 20B: facts on the slide (numbers, dates, names) that generation could not find in
+   * what it checked them against — the research, the user's files and prompt ("research"), or,
+   * without research, the approved outline too ("outline"). Shown in the Check tab while the
+   * slide still says them; the text itself is never changed.
+   */
+  unverified: z.array(z.object({ text: z.string().min(1).max(80), against: z.enum(["research", "outline"]) })).max(20).optional()
 });
 
 /**

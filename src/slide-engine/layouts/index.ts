@@ -26,7 +26,7 @@ export type LayoutId = z.infer<typeof LayoutId>;
  * Longest text a point may hold (v4 Sprint 20A): generous on purpose — content is never
  * cut to fit a box; the layout makes room (or the user adjusts it).
  */
-export const TEXT_MAX = { bullet: 240, side: 200, item: 320, diagramDetail: 300 } as const;
+export const TEXT_MAX = { bullet: 500, side: 400, item: 500, diagramDetail: 450 } as const;
 
 export const SlideItem = z.object({
   label: z.string().trim().max(60).optional(),
@@ -43,7 +43,7 @@ export const isItemLayout = (id: string): id is (typeof itemLayouts)[number] => 
 export const SlideContent = z.object({
   eyebrow: z.string().trim().max(60).optional(),
   title: z.string().trim().min(1).max(120),
-  subtitle: z.string().trim().max(240).optional(),
+  subtitle: z.string().trim().max(400).optional(),
   bullets: z.array(z.string().trim().min(1).max(TEXT_MAX.bullet)).max(6).optional(),
   leftHeading: z.string().trim().max(60).optional(),
   leftBullets: z.array(z.string().trim().min(1).max(TEXT_MAX.side)).max(5).optional(),
@@ -68,7 +68,7 @@ export const SlideContent = z.object({
     items: z.array(z.object({ label: z.string().trim().min(1).max(80), detail: z.string().trim().max(TEXT_MAX.diagramDetail).optional() })).min(2).max(8)
   }).optional(),
   /** "table" layout: first row is the header. */
-  table: z.array(z.array(z.string().trim().max(120)).min(2).max(5)).min(2).max(8).optional(),
+  table: z.array(z.array(z.string().trim().max(300)).min(2).max(5)).min(2).max(8).optional(),
   /** Item layouts (cards, agenda, columns, terms, numbers). */
   items: z.array(SlideItem).min(2).max(8).optional()
 });
@@ -749,12 +749,13 @@ export function slideToContent(slide: Slide): SlideContent {
   return {
     eyebrow: cut(content.eyebrow, 60),
     title: cut(content.title, 120) ?? "Untitled slide",
-    subtitle: cut(content.subtitle, 240),
-    bullets: list(content.bullets, 6, 160),
+    subtitle: cut(content.subtitle, 400),
+    // Full text on a layout switch (owner's rule, Sprint 20A/B): only the content limits apply.
+    bullets: list(content.bullets, 6, TEXT_MAX.bullet),
     leftHeading: cut(content.leftHeading, 60),
-    leftBullets: list(content.leftBullets, 5, 120),
+    leftBullets: list(content.leftBullets, 5, TEXT_MAX.side),
     rightHeading: cut(content.rightHeading, 60),
-    rightBullets: list(content.rightBullets, 5, 120),
+    rightBullets: list(content.rightBullets, 5, TEXT_MAX.side),
     stat: cut(content.stat, 16),
     attribution: cut(content.attribution, 120),
     imageQuery: cut(content.imageQuery, 100),
@@ -821,7 +822,7 @@ function visualContent(slide: Slide): Pick<SlideContent, "chart" | "diagram" | "
   const items = diagram?.nodes.filter((n) => n.label.trim()).slice(0, 8).map((n) => ({ label: n.label.trim().slice(0, 80), ...(n.detail?.trim() ? { detail: n.detail.trim().slice(0, TEXT_MAX.diagramDetail) } : {}) }));
   if (diagram && items && items.length >= 2) out.diagram = { type: diagram.diagramType, items };
   const table = slide.elements.find((e): e is TableElement => e.type === "table");
-  if (table && table.rows.length >= 2 && table.rows[0].length >= 2) out.table = table.rows.slice(0, 8).map((r) => r.slice(0, 5).map((c) => c.trim().slice(0, 120)));
+  if (table && table.rows.length >= 2 && table.rows[0].length >= 2) out.table = table.rows.slice(0, 8).map((r) => r.slice(0, 5).map((c) => c.trim().slice(0, 300)));
   return out;
 }
 
