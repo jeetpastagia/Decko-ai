@@ -74,7 +74,8 @@ describe("photo layout", () => {
   it("falls back to bullets when the model gives no search words or no points", () => {
     expect(fitLayout("photo", { title: "x", bullets: ["a"] }, 2).layoutId).toBe("bullets");
     expect(fitLayout("photo", { title: "x", imageQuery: "forest" }, 2).layoutId).toBe("bullets");
-    expect(fitLayout("photo", { title: "x", bullets: ["a", "b", "c", "d", "e"], imageQuery: "forest" }, 2).content.bullets).toHaveLength(4);
+    // 5 points beside a photo don't fit: the banner photo shows all of them (never cut, Sprint 20C).
+    expect(fitLayout("photo", { title: "x", bullets: ["a", "b", "c", "d", "e"], imageQuery: "forest" }, 2)).toMatchObject({ layoutId: "photo-banner", content: { bullets: ["a", "b", "c", "d", "e"] } });
   });
 });
 

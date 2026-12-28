@@ -29,7 +29,7 @@ export function estimateOverflow(slide: Slide): Map<string, number> {
 /** Text boxes where a single word is wider than the box at its size, so it breaks mid-word. */
 export function brokenWordIds(slide: Slide): string[] {
   return slide.elements
-    .filter((el): el is TextElement => el.type === "text" && Boolean(el.content.trim()))
+    .filter((el): el is TextElement => el.type === "text" && !el.code && Boolean(el.content.trim()))
     .filter((el) => wordFitSize(el.content, el.width - (isList(el) ? 3 : 0), isHeading(el) ? 0.62 : 0.55) * 1.05 < el.style.fontSize)
     .map((el) => el.id);
 }
@@ -37,7 +37,7 @@ export function brokenWordIds(slide: Slide): string[] {
 /** Body text set below the readable floor (about 16 pt). */
 export function smallBodyIds(slide: Slide): string[] {
   return slide.elements
-    .filter((el): el is TextElement => el.type === "text" && el.role === "body" && Boolean(el.content.trim()) && el.style.fontSize < BODY_MIN)
+    .filter((el): el is TextElement => el.type === "text" && !el.code && el.role === "body" && Boolean(el.content.trim()) && el.style.fontSize < BODY_MIN)
     .map((el) => el.id);
 }
 
@@ -48,7 +48,9 @@ export type FitReport = { overflow: string[]; broken: string[]; small: string[] 
 
 /** What stops a slide from being delivered as it is. Empty lists = it fits. */
 export function inspectFit(slide: Slide): FitReport {
-  const overflow = [...estimateOverflow(slide)].filter(([, r]) => r > OVERFLOW_TOLERANCE).map(([id]) => id);
+  // Code is sized by its own lines (codeFontSize) and wraps rather than being cut: not estimated here.
+  const code = new Set(slide.elements.filter((e) => e.type === "text" && e.code).map((e) => e.id));
+  const overflow = [...estimateOverflow(slide)].filter(([id, r]) => r > OVERFLOW_TOLERANCE && !code.has(id)).map(([id]) => id);
   return { overflow, broken: brokenWordIds(slide), small: smallBodyIds(slide) };
 }
 

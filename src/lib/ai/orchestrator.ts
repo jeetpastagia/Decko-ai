@@ -30,6 +30,7 @@ import type { RedesignReport, RedesignRequest } from "@/features/redesign/schema
 import { chartAsLines, composeNotes, missingLines, originalLines, slideText, tableAsLines, withFullChart, withFullTable } from "@/features/redesign/keep";
 import { AIMotionPlan, type MotionPlanRequest } from "@/features/motion/ai-plan";
 import { researchTopic } from "./research";
+import { exampleKind, exampleSection } from "./prompts/examples";
 import { documentSources, type ResearchSource } from "@/features/research/sources";
 import { buildSourcesSlides } from "@/features/research/slide";
 import { buildEvidence, checkFacts, slideFacts, unverifiedFacts } from "@/features/research/facts";
@@ -366,7 +367,8 @@ export async function generateDeck(
         provider,
         {
           task: "slide_content",
-          system: slidesSystemPrompt,
+          // A sample of finished slides for this kind of deck (Sprint 20C): quality and format, not content.
+          system: `${slidesSystemPrompt}\n\n${exampleSection(exampleKind(`${request.topic} ${outline.title}`, outline.plan))}`,
           user: {
             topic: request.topic,
             audience: request.audience,
@@ -405,6 +407,7 @@ export async function generateDeck(
     // Research sources may be named in a chart's note.
     ...(outline.sources ?? []).flatMap((s) => [s.title, s.publisher ?? ""])].join("\n");
 
+  const technical = exampleKind(`${request.topic} ${outline.title}`, outline.plan) === "technical";
   // Slides map to positions by order. A missing slide falls back to the approved outline.
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>
     positions.map((index, i) => {
@@ -412,13 +415,18 @@ export async function generateDeck(
       const given = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
       // "the the" and other doubled words never reach a slide (v4 Sprint 19A).
       // 7–8 points become a numbered list rather than losing any (Sprint 20B).
-      const raw = manyPoints(mapStrings(given, fixDoubledWords));
+      const cleaned = manyPoints(mapStrings(given, fixDoubledWords));
+      // Code slides only in programming/tech decks; elsewhere a code field is ignored (Sprint 20C).
+      const raw = technical ? cleaned : { ...cleaned, layoutId: cleaned.layoutId === "code" ? ("bullets" as const) : cleaned.layoutId, content: { ...cleaned.content, code: undefined } };
       const placed = fitPosition(raw.layoutId, fitContent(raw.content), index, total);
       // A slide left nearly empty (a rejected visual, one line, an instruction) gets the outline's points.
       const fitted = index > 0 && index < total - 1 && plan.kind !== "thank-you" ? fillThin(fitLayout(placed.layoutId, placed.content, index, sourceText), plan.keyPoints) : fitLayout(placed.layoutId, placed.content, index, sourceText);
       // Text the content limits shorten is kept, in full, in the notes (never lost silently).
       const longer = overLimitText(raw.content);
-      const notes = [clip(raw.speakerNotes, 2000) ?? "", ...longer.map((t) => `Full point: ${t}`)].filter(Boolean).join("\n");
+      // Empty or junk notes ("test") are rebuilt from the approved outline (real-deck check, Sprint 20C).
+      const own = clip(raw.speakerNotes, 2000) ?? "";
+      const spoken = own.split(/\s+/).filter(Boolean).length >= 8 ? own : notesFromPlan(plan);
+      const notes = [spoken, ...longer.map((t) => `Full point: ${t}`)].filter(Boolean).join("\n");
       return { ...fitted, speakerNotes: notes.slice(0, 4000), cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
@@ -555,6 +563,12 @@ export function trackFacts(slides: Slide[], outline: Outline, prompt: string, ac
   // Counts only — never the facts themselves.
   console.info(`[ai] task=facts checked=${totals.checked} sourced=${totals.sourced} unverified=${totals.unverified} researched=${researched}`);
   return totals;
+}
+
+/** Speaker notes from the outline when the model left none: the slide's purpose, then its points. */
+export function notesFromPlan(plan: Pick<OutlineSlide, "purpose" | "keyPoints">): string {
+  const sentence = (t: string) => { const x = t.trim().replace(/\s*\[\d+(?:,\s*\d+)*\]/g, ""); return x ? (/[.!?]$/.test(x) ? x : `${x}.`) : ""; };
+  return [sentence(plan.purpose), ...plan.keyPoints.map(sentence)].filter(Boolean).join(" ").slice(0, 2000);
 }
 
 /** The sources a slide cites, by number; unknown numbers are dropped. */

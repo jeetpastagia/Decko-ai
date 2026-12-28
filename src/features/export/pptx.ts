@@ -15,6 +15,8 @@ import { fonts } from "@/slide-engine/fonts";
 import { bulletChars, isListStyle, isNumbered, type ListStyle } from "@/slide-engine/lists";
 import { authorLink, photoCredit, photoSrc } from "@/slide-engine/photos";
 import { sourceLineBox, sourceLineText } from "@/slide-engine/source-line";
+import { CODE_COLORS, highlight } from "@/slide-engine/code";
+import { iconSvg } from "@/slide-engine/icons";
 import { planChart, planDiagram, planTable, type PlannedChart, type PlannedDiagram, type PlannedTable } from "./pptx-visuals";
 
 export const SLIDE_W_IN = 13.333;
@@ -39,6 +41,10 @@ type Box = { x: number; y: number; w: number; h: number; rotate?: number };
 export type PlannedRun = {
   text: string;
   bullet?: { characterCode: string; indent: number } | { type: "number"; numberType: NumberType; indent: number };
+  /** Code (v4 Sprint 20C): a coloured token; `breakLine` ends its line. */
+  color?: string;
+  italic?: boolean;
+  breakLine?: boolean;
 };
 
 type NumberType = "arabicPeriod" | "arabicParenR" | "alphaLcPeriod" | "alphaUcPeriod" | "romanLcPeriod";
@@ -63,6 +69,8 @@ export type PlannedText = Box & {
 
 export type PlannedShape = Box & {
   kind: "shape";
+  /** v4 Sprint 20C: an icon on the shape, as an SVG picture (inches). */
+  icon?: { data: string; x: number; y: number; w: number; h: number; name: string };
   shape: "rect" | "roundRect" | "ellipse" | "triangle" | "diamond" | "pentagon" | "hexagon" | "star5";
   fill: string;
   /** 0–100, PowerPoint's fill transparency (v4 Sprint 19B). */
@@ -117,7 +125,16 @@ function planText(el: TextElement, theme: Theme): PlannedText {
   const listStyle = s.listStyle as ListStyle | undefined;
   const content = applyTextCase(el.content, s.textCase);
   let runs: PlannedRun[];
-  if (isListStyle(listStyle)) {
+  if (el.code) {
+    // One run per coloured token; empty lines keep their place.
+    const lines = highlight(el.content, el.code.language);
+    runs = lines.flatMap((row, i) => {
+      const last = i === lines.length - 1;
+      const tokens: PlannedRun[] = row.length ? row.map((t) => ({ text: t.text, color: hex(CODE_COLORS[t.kind]), ...(t.kind === "comment" ? { italic: true } : {}) })) : [{ text: " " }];
+      tokens[tokens.length - 1] = { ...tokens[tokens.length - 1], breakLine: !last };
+      return tokens.map((t, j) => (j < tokens.length - 1 ? { ...t, breakLine: false } : t));
+    });
+  } else if (isListStyle(listStyle)) {
     const indent = round(fontSize * (isNumbered(listStyle) ? 1.75 : 1.25), 1);
     const bullet: PlannedRun["bullet"] = isNumbered(listStyle)
       ? { type: "number", numberType: numberTypes[listStyle], indent }
@@ -133,7 +150,7 @@ function planText(el: TextElement, theme: Theme): PlannedText {
     runs,
     fontFace,
     fontSize,
-    color: hex(s.customColor ?? theme.colors[s.colorToken]),
+    color: el.code ? hex(CODE_COLORS.plain) : hex(s.customColor ?? theme.colors[s.colorToken]),
     bold: s.fontWeight >= 600,
     italic: Boolean(s.italic),
     underline: Boolean(s.underline),
@@ -167,8 +184,18 @@ function planShape(el: ShapeElement, theme: Theme): PlannedShape | PlannedLine {
     ...(el.opacity !== undefined && el.opacity < 1 ? { transparency: Math.round((1 - el.opacity) * 100) } : {}),
     line: strokeColor ? { color: hex(strokeColor), width: round((el.strokeWidth ?? 1) * PT_PER_UNIT, 2) } : undefined,
     // Renderer: 1.6% of slide width.
-    rectRadius: el.shape === "roundedRectangle" ? round(0.016 * SLIDE_W_IN) : undefined
+    rectRadius: el.shape === "roundedRectangle" ? round(0.016 * SLIDE_W_IN) : undefined,
+    ...(el.icon ? { icon: planIcon(el, theme) } : {})
   };
+}
+
+/** The shape's icon as an SVG picture, 58% of the shape, centred (same as the renderer). */
+function planIcon(el: ShapeElement, theme: Theme): NonNullable<PlannedShape["icon"]> {
+  const b = box(el);
+  const side = Math.min(b.w, b.h) * 0.58;
+  const svg = iconSvg(el.icon!, theme.colors[el.iconToken ?? "onAccent"]);
+  const base64 = typeof btoa === "function" ? btoa(svg) : Buffer.from(svg).toString("base64");
+  return { data: `data:image/svg+xml;base64,${base64}`, x: round(b.x + (b.w - side) / 2), y: round(b.y + (b.h - side) / 2), w: round(side), h: round(side), name: el.icon! };
 }
 
 function planElement(el: SlideElement, theme: Theme): PlannedItem {
@@ -336,7 +363,7 @@ export async function buildPptx(doc: PresentationDocument) {
       }
       if (item.kind === "text") {
         slide.addText(
-          item.runs.map((run, i) => ({ text: run.text, options: { breakLine: i < item.runs.length - 1, ...(run.bullet ? { bullet: run.bullet } : {}), ...(item.href ? { hyperlink: { url: item.href } } : {}) } })),
+          item.runs.map((run, i) => ({ text: run.text, options: { breakLine: run.breakLine ?? i < item.runs.length - 1, ...(run.bullet ? { bullet: run.bullet } : {}), ...(run.color ? { color: run.color } : {}), ...(run.italic ? { italic: true } : {}), ...(item.href ? { hyperlink: { url: item.href } } : {}) } })),
           {
             ...pos,
             margin: 0,
@@ -361,6 +388,7 @@ export async function buildPptx(doc: PresentationDocument) {
           line: item.line ? { color: item.line.color, width: item.line.width } : { type: "none" },
           rectRadius: item.rectRadius
         });
+        if (item.icon) slide.addImage({ data: item.icon.data, x: item.icon.x, y: item.icon.y, w: item.icon.w, h: item.icon.h, altText: `${item.icon.name} icon` });
       } else if (item.kind === "image") {
         const data = images.get(item.url);
         if (data && item.upload) {

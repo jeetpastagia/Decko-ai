@@ -185,7 +185,7 @@ export function slideFactText(slide: SlideLike): { body: string; all: string } {
     }
   };
   for (const e of slide.elements) {
-    if (e.type === "text" && e.content) {
+    if (e.type === "text" && e.content && !(e as { code?: unknown }).code) {
       if (e.role === "body" || e.role === "caption") split(e.content);
       else rest.push(e.content);
     } else if (e.type === "diagram") {
