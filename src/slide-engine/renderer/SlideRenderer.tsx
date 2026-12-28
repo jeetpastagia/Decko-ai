@@ -6,7 +6,7 @@
  * 1cqw = 1% of slide width. Canonical font size is in 1/1000 of slide width,
  * so fontSize N renders at N * 0.1cqw at every zoom level.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { createElement, type CSSProperties, type ReactNode } from "react";
 import type { AmbientKind, ColorToken, ElementBuild, ImageElement, MotionStyle, ShapeElement, Slide, SlideElement, TextElement } from "../schema";
 import { buildDurationMs, EASE, hiddenStyle, revealSchedule, type MotionTier } from "@/features/motion/engine";
 import type { Theme } from "../themes";
@@ -20,6 +20,9 @@ import { TableView } from "../charts/TableView";
 import { isListStyle, isNumbered, listMarker } from "../lists";
 import { authorLink, photoSrc, unsplashLink } from "../photos";
 import { sourceLineBox, sourceLineText } from "../source-line";
+import { CODE_COLORS, highlight } from "../code";
+import { ICON_NODES } from "../icon-data";
+import type { IconName } from "../icons";
 
 const color = (token: ColorToken | undefined) => (token ? `var(--deck-${token})` : "transparent");
 
@@ -83,7 +86,25 @@ function Linked({ href, children }: { href?: string; children: ReactNode }) {
   );
 }
 
+/** Code (v4 Sprint 20C): monospace, the editor palette's colours, spaces and line breaks kept. */
+function CodeBox({ element }: { element: TextElement }) {
+  const lines = highlight(element.content, element.code?.language ?? "plain");
+  return (
+    <pre data-code={element.code?.language} style={{ ...textCss(element.style), margin: 0, color: CODE_COLORS.plain, whiteSpace: "pre-wrap", overflowWrap: "anywhere", tabSize: 4, height: "100%" }}>
+      {lines.map((row, i) => (
+        <span key={i}>
+          {row.map((t, j) => (
+            <span key={j} style={{ color: CODE_COLORS[t.kind], fontStyle: t.kind === "comment" ? "italic" : undefined }}>{t.text}</span>
+          ))}
+          {i < lines.length - 1 ? "\n" : null}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
 function TextBox({ element, items, links }: { element: TextElement; items?: ItemReveal; links?: boolean }) {
+  if (element.code) return <CodeBox element={element} />;
   const { style } = element;
   const textStyle = textCss(style);
   const listStyle = style.listStyle;
@@ -145,7 +166,20 @@ function ShapeBox({ element }: { element: ShapeElement }) {
     );
   }
   const radius = element.shape === "ellipse" ? "50%" : element.shape === "roundedRectangle" ? "1.6cqw" : 0;
-  return <div style={{ width: "100%", height: "100%", background: fillColor, border: stroke, borderRadius: radius, opacity }} />;
+  return (
+    <div style={{ width: "100%", height: "100%", background: fillColor, border: stroke, borderRadius: radius, opacity, display: "grid", placeItems: "center" }}>
+      {element.icon && <ShapeIcon name={element.icon} color={color(element.iconToken ?? "onAccent")} />}
+    </div>
+  );
+}
+
+/** An outline icon in the middle of a shape (v4 Sprint 20C), 58% of its size. */
+function ShapeIcon({ name, color: stroke }: { name: IconName; color: string }) {
+  return (
+    <svg data-icon={name} viewBox="0 0 24 24" width="58%" height="58%" fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {ICON_NODES[name].map(([tag, attrs], i) => createElement(tag, { key: i, ...attrs }))}
+    </svg>
+  );
 }
 
 /** A stock photo filling its frame, with the photographer credit Unsplash requires. */

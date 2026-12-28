@@ -6,8 +6,10 @@
 import { z } from "zod";
 import { chartTypes, diagramTypes, type ChartElement, type DiagramElement, type ImageElement, type Photo, type ShapeElement, type Slide, type SlideElement, type TableElement, type TextElement, type TextStyle } from "../schema";
 import { chartMatrix } from "../charts/data";
+import { codeFontSize, codeHeight, CODE_COLORS, codeLanguages } from "../code";
+import { iconNames, type IconName } from "../icons";
 
-export const layoutIds = ["title", "cover-photo", "cover-split", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "photo-banner", "photo-background", "quote", "stat", "chart", "diagram", "table", "closing"] as const;
+export const layoutIds = ["title", "cover-photo", "cover-split", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "photo-banner", "photo-background", "quote", "stat", "chart", "diagram", "table", "code", "closing"] as const;
 /** Opening-slide designs (v4 Sprint 19B): typographic, full photo, split photo. */
 export const coverLayouts = ["title", "cover-photo", "cover-split"] as const;
 export const isCoverLayout = (id: string) => (coverLayouts as readonly string[]).includes(id);
@@ -26,12 +28,16 @@ export type LayoutId = z.infer<typeof LayoutId>;
  * Longest text a point may hold (v4 Sprint 20A): generous on purpose — content is never
  * cut to fit a box; the layout makes room (or the user adjusts it).
  */
+/** Longest code snippet a code slide holds (about 30 lines). */
+export const CODE_MAX = 2000;
 export const TEXT_MAX = { bullet: 500, side: 400, item: 500, diagramDetail: 450 } as const;
 
 export const SlideItem = z.object({
   label: z.string().trim().max(60).optional(),
   text: z.string().trim().max(TEXT_MAX.item).optional(),
-  value: z.string().trim().max(16).optional()
+  value: z.string().trim().max(16).optional(),
+  /** v4 Sprint 20C: the card's icon (cards show icons only when every card has one). */
+  icon: z.enum(iconNames as [IconName, ...IconName[]]).optional()
 }).refine((it) => Boolean(it.label || it.text), "An item needs a label or text.");
 export type SlideItem = z.infer<typeof SlideItem>;
 
@@ -70,7 +76,9 @@ export const SlideContent = z.object({
   /** "table" layout: first row is the header. */
   table: z.array(z.array(z.string().trim().max(300)).min(2).max(5)).min(2).max(8).optional(),
   /** Item layouts (cards, agenda, columns, terms, numbers). */
-  items: z.array(SlideItem).min(2).max(8).optional()
+  items: z.array(SlideItem).min(2).max(8).optional(),
+  /** "code" layout (v4 Sprint 20C): a short, real snippet, shown exactly as written. */
+  code: z.object({ language: z.enum(codeLanguages), text: z.string().min(1).max(CODE_MAX) }).optional()
 });
 export type SlideContent = z.infer<typeof SlideContent>;
 
@@ -222,8 +230,10 @@ export function bulletsToItems(bullets: string[] | undefined): SlideItem[] {
 const itemsOf = (c: SlideContent, max: number): SlideItem[] => (c.items?.length ? c.items : bulletsToItems(c.bullets)).slice(0, max);
 
 /** A circle (16:9: height = width × 16/9) with a number in it. */
-function badge(id: () => string, n: string, x: number, y: number, w: number): SlideElement[] {
+function badge(id: () => string, n: string, x: number, y: number, w: number, icon?: IconName): SlideElement[] {
   const h = w * 16 / 9;
+  // An icon badge (Sprint 20C): the icon replaces the number.
+  if (icon) return [{ ...shape(id, "ellipse", { x, y, width: w, height: h }, "accent"), icon }];
   return [
     shape(id, "ellipse", { x, y, width: w, height: h }, "accent"),
     // No role: a badge is decoration, not content (slideToContent skips it).
@@ -251,6 +261,8 @@ function uniform(elements: SlideElement[]): SlideElement[] {
 /** Cards in a grid: 2–3 in a row, 4 as 2×2, 5–6 as 3×2. A number badge, a label and a sentence each. */
 function cardGrid(id: () => string, items: SlideItem[]): SlideElement[] {
   const n = Math.max(1, items.length);
+  // Icons only when every card has one; otherwise all cards are numbered (never a mix).
+  const withIcons = items.every((it) => it.icon);
   const cols = n <= 3 ? n : n === 4 ? 2 : 3;
   const rows = Math.ceil(n / cols);
   const gapX = 2.2, gapY = 3.6;
@@ -273,7 +285,7 @@ function cardGrid(id: () => string, items: SlideItem[]): SlideElement[] {
     const textTop = tall ? labelBox.y + labelBox.height + (it.label ? 0.8 : 0) : y + 2.2 + Math.max(bh, 8.4) + 1.2;
     return [
       card(id, { x, y, width: w, height: h }),
-      ...badge(id, String(i + 1), x + 2, tall ? y + 2.8 : y + 2.2 + (Math.max(bh, 8.4) - bh) / 2, bw),
+      ...badge(id, String(i + 1), x + 2, tall ? y + 2.8 : y + 2.2 + (Math.max(bh, 8.4) - bh) / 2, bw, withIcons ? it.icon : undefined),
       ...(it.label ? [fitted(id, it.label, labelBox, "subtitle", { ...heading, fontSize: tall ? 22 : 19, fontWeight: 700, verticalAlign: tall ? "top" : "middle" }, LABEL_MIN)] : []),
       ...(it.text ? [fitted(id, it.text, { x: x + 2, y: textTop, width: w - 4, height: Math.max(4, y + h - 2.2 - textTop) }, "body", { fontSize: tall ? 19 : 17, colorToken: "muted", lineHeight: 1.4 }, BODY_MIN)] : [])
     ];
@@ -527,7 +539,7 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
   cards: {
     id: "cards",
     name: "Cards",
-    purpose: "3–6 parallel points (features, components, reasons, tips) as numbered cards. Needs \"items\": each a label (2–5 words) and text (one full sentence).",
+    purpose: "3–6 parallel points (features, components, reasons, tips) as cards with icons. Needs \"items\": each a label (2–5 words), text (one full sentence) and an \"icon\" from the icon list that pictures the point.",
     build: (c, id) => [...pageHeader(id, c), ...uniform(cardGrid(id, itemsOf(c, 6)))]
   },
   agenda: {
@@ -658,6 +670,33 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
     purpose: "Compare items across a few attributes in rows and columns (2–8 rows incl. header, 2–5 columns). Needs \"table\".",
     build: (c, id) => [...visualHeader(id, c), tableFromContent(id, c)]
   },
+  code: {
+    id: "code",
+    name: "Code",
+    purpose: "Teach with a short, real code example (3–20 lines) and 2–4 points explaining what it does. Needs \"code\" (language and text) and \"bullets\".",
+    build: (c, id) => {
+      const snippet = c.code ?? { language: "plain" as const, text: "" };
+      const points = c.bullets ?? itemsOf(c, 4).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""));
+      // Code on the left (wider when it has long lines), the explanation on the right; full width without points.
+      const longest = Math.max(...snippet.text.split("\n").map((l) => l.length));
+      const codeW = points.length ? (longest > 52 ? 60 : 54) : 88;
+      // The panel is as tall as the code needs (30–64% of the slide), so short code doesn't float in a dark block.
+      const size = codeFontSize(snippet.text, codeW - 4, 58);
+      const panelH = Math.min(64, Math.max(30, codeHeight(snippet.text.split("\n").length, size) + 8));
+      const panel: ShapeElement = { ...shape(id, "roundedRectangle", { x: 6, y: BODY_TOP + 1, width: codeW, height: panelH }, "surface"), customFill: CODE_COLORS.background };
+      const box = { x: 8, y: BODY_TOP + 4, width: codeW - 4, height: panelH - 6 };
+      const codeText: TextElement = {
+        ...text(id, snippet.text, box, "body", { fontSize: size, lineHeight: 1.4, customFont: "jetbrains-mono" }),
+        code: { language: snippet.language }
+      };
+      return [
+        ...pageHeader(id, c),
+        panel,
+        codeText,
+        ...(points.length ? [fitted(id, points.join("\n"), { x: codeW + 10, y: BODY_TOP + 2, width: 84 - codeW, height: 62 }, "body", { fontSize: 19, listStyle: "bullet", lineHeight: 1.4 }, BODY_MIN)] : [])
+      ];
+    }
+  },
   closing: {
     id: "closing",
     name: "Closing",
@@ -704,6 +743,11 @@ export function slideToContent(slide: Slide): SlideContent {
   const subtitles: TextElement[] = [];
 
   for (const el of texts) {
+    // Code stays code, exactly as written (v4 Sprint 20C).
+    if (el.code) {
+      if (!content.code) content.code = { language: el.code.language, text: el.content.replace(/\s+$/, "").slice(0, CODE_MAX) };
+      continue;
+    }
     if (el.role === "title" && !content.title) content.title = el.content.trim();
     else if (el.role === "label" && !content.eyebrow && el.content.trim().length <= 60 && el.content.trim() !== "\u201C") content.eyebrow = el.content.trim();
     else if (el.role === "subtitle") subtitles.push(el);
@@ -760,6 +804,7 @@ export function slideToContent(slide: Slide): SlideContent {
     attribution: cut(content.attribution, 120),
     imageQuery: cut(content.imageQuery, 100),
     ...(content.items && content.items.length >= 2 ? { items: content.items.slice(0, 8) } : {}),
+    ...(content.code ? { code: content.code } : {}),
     ...visuals
   };
 }
@@ -789,12 +834,15 @@ function readItems(slide: Slide): { items: SlideItem[]; used: Set<string> } {
   for (const box of itemContainers(slide)) {
     const it: SlideItem = {};
     for (const el of elementsOn(slide, box)) {
+      // A card's icon badge keeps its icon on a layout switch (Sprint 20C).
+      if (el.type === "shape" && el.icon && !it.icon) it.icon = el.icon;
       if (el.type !== "text") continue;
       used.add(el.id);
       const value = el.content.trim();
       if (!value) continue;
       if (el.role === "subtitle" && !it.label) it.label = value.slice(0, 60);
-      else if (el.role === "body" && !it.text) it.text = value.slice(0, 220);
+      // Full text (owner's rule): only the content limit applies.
+      else if (el.role === "body" && !it.text) it.text = value.slice(0, TEXT_MAX.item);
       else if (el.role === "label" && !it.value) it.value = value.slice(0, 16);
     }
     if (it.label || it.text) items.push(it);

@@ -1,15 +1,18 @@
 import { layouts } from "@/slide-engine/layouts";
+import { iconNames } from "@/slide-engine/icons";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2027-01-04.1";
+export const PROMPT_VERSION = "2027-01-05.2";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
   "- chart layout: ONLY when the input (topic, outline, sourceBrief, or the current slide) gives the actual number for every category. Never invent, estimate or round numbers; if any number is missing, choose another layout. \"chart\": type (column to compare categories, bar for long labels, line or area for change over time, pie or donut for parts of a whole with at most 6 slices), categories (2–12 short labels), series (1–4, each a label and exactly one number per category), valueSuffix if needed (e.g. \"%\"), note saying where the numbers come from (e.g. \"Source: your files\").",
   "- diagram layout: when structure explains the idea better than bullets; use it for about one in five content slides. \"diagram\": type and 2–8 items with a short label (1–5 words) and an optional detail (under 20 words). process = ordered steps; flowchart = steps that lead to each other; timeline = phases, detail is the date or period; comparison = 2–4 options, detail describes each; swot = exactly 4 items in the order Strengths, Weaknesses, Opportunities, Threats, detail lists 1–3 short points; org = item 1 is the leader, detail is the role; cycle = a repeating loop.",
   "- table layout: compare items across attributes. \"table\": first row is the header, then 1–7 rows; 2–5 columns; cells under 8 words. Figures in cells only when the input gives them.",
-  "- Never use chart, diagram or table on the first or last slide."
+  "- code layout (v4 Sprint 20C): ONLY for programming, software, data or computing topics, when a slide teaches syntax, an API, a command, a query or an algorithm. \"code\": language (python, javascript, typescript, java, c, cpp, csharp, go, rust, kotlin, swift, php, ruby, sql, html, css, bash, json, yaml) and text: real, correct code that runs as written, 3–20 lines, at most about 60 characters per line, 4-space indents, short comments in the requested language; the simplest example that shows the idea, no placeholders like \"...\". \"bullets\": 2–4 points explaining what the code does and why (12–24 words each). Use it for every slide whose purpose starts with \"Code example:\" and for other slides that need code (often 2–4 in a programming deck), never on non-technical decks.",
+  `- Icons (v4 Sprint 20C): on "cards" slides give every item an "icon" that pictures its point, each different, from: ${iconNames.join(", ")}. Leave it out when none fits.`,
+  "- Never use chart, diagram, table or code on the first or last slide."
 ].join("\n");
 
 /** Writing quality (v4 Sprint 19A, ADR-043), shared by outline and slide writing. */
@@ -34,6 +37,7 @@ Rules:
 - One idea per slide. Titles are short (max ~8 words) and specific, not generic like "Introduction".
 - keyPoints: if detail is "detailed", 3–5 substantive points per slide (max ~20 words each): concrete facts, mechanisms, examples, causes or consequences — real information, not vague labels. If detail is "concise", 2–4 short points (max ~12 words each).
 - purpose: one sentence on what the slide must achieve for the audience.
+- Programming, software or data topics (v4 Sprint 20C): the slides that teach a technique show it in code — start the purpose of 2–4 of those slides with "Code example:" followed by what the code shows (e.g. "Code example: read a file line by line with a with block"). Don't add a separate slide just for code.
 - Write in the requested language, for the requested audience and tone.
 - Do not invent statistics, quotes or sources. If a number is illustrative, say so.
 ${WRITING_RULES}

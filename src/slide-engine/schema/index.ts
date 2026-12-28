@@ -6,6 +6,8 @@
  * Font sizes are in canvas units where the slide is 1000 units wide
  * (so fontSize 40 = 4% of the slide width).
  */
+import { codeLanguages } from "../code";
+import { iconNames, type IconName } from "../icons";
 import { z } from "zod";
 import { fontIds } from "../fonts";
 import { listStyles } from "../lists";
@@ -127,7 +129,9 @@ export const TextElement = BaseElement.extend({
   role: z.enum(["title", "subtitle", "body", "caption", "label"]).optional(),
   style: TextStyle,
   /** Link opened when the text is clicked while presenting or in exports (v3 Sprint 16, e.g. a source). */
-  href: z.url({ protocol: /^https?$/ }).max(2000).optional()
+  href: z.url({ protocol: /^https?$/ }).max(2000).optional(),
+  /** v4 Sprint 20C (ADR-048): the text is code — monospace, syntax colours, kept as written. */
+  code: z.object({ language: z.enum(codeLanguages) }).optional()
 });
 
 export const ShapeElement = BaseElement.extend({
@@ -140,7 +144,11 @@ export const ShapeElement = BaseElement.extend({
   customFill: HexColor.optional(),
   customStroke: HexColor.optional(),
   /** v4 Sprint 19B: 0 = invisible, 1 = solid (default). Used for the dark wash over cover photos. */
-  opacity: z.number().finite().min(0).max(1).optional()
+  opacity: z.number().finite().min(0).max(1).optional(),
+  /** v4 Sprint 20C (ADR-048): an outline icon drawn in the middle of the shape (e.g. a card's badge). */
+  icon: z.enum(iconNames as [IconName, ...IconName[]]).optional(),
+  /** The icon's colour (default "onAccent", readable on the accent fill). */
+  iconToken: ColorToken.optional()
 });
 
 /** True when `value` is an https URL on exactly `host`. */

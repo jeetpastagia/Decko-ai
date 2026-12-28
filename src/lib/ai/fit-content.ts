@@ -3,7 +3,9 @@
  * Trims rather than rejects, and falls back to a safer layout when the chosen
  * one lacks the fields it needs.
  */
-import { bulletsToItems, isCoverLayout, isItemLayout, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, CODE_MAX, isCoverLayout, isItemLayout, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { toLanguage } from "@/slide-engine/code";
+import { iconsFor, isIconName } from "@/slide-engine/icons";
 import { backgroundFits } from "./structure";
 import type { AISlide } from "@/features/generation/schemas";
 
@@ -41,7 +43,7 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     eyebrow: clip(raw.eyebrow, 60),
     title: clip(raw.title, 120) ?? "Untitled",
     subtitle: clip(raw.subtitle, 400),
-    bullets: clipList(raw.bullets, 6, TEXT_MAX.bullet),
+    bullets: clipList(pairLabels(raw.bullets), 6, TEXT_MAX.bullet),
     leftHeading: clip(raw.leftHeading, 60),
     leftBullets: clipList(raw.leftBullets, 5, TEXT_MAX.side),
     rightHeading: clip(raw.rightHeading, 60),
@@ -50,12 +52,51 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     attribution: clip(raw.attribution, 120),
     imageQuery: clip(raw.imageQuery, 100),
     ...fitItems(raw.items),
-    ...fitVisuals(raw)
+    ...fitVisuals(raw),
+    ...fitCode(raw.code)
   };
 }
 
+/**
+ * A code snippet as written (Sprint 20C): Markdown fences and trailing spaces removed, tabs as
+ * 4 spaces, the language normalised. Only an extreme snippet is shortened, at a line break.
+ */
+/**
+ * Real code, not a stand-in (real-deck check, Sprint 20C): at least two lines that are not
+ * comments or blank, and no placeholder words or "..." lines.
+ */
+export function isRealCode(code: SlideContent["code"]): boolean {
+  if (!code) return false;
+  const lines = code.text.split("\n").map((l) => l.trim()).filter((l) => l && !/^(#|\/\/|--|\/\*|\*|<!--)/.test(l));
+  return lines.length >= 2 && !/\b(placeholder|todo|your code here|lorem ipsum)\b/i.test(code.text) && !lines.some((l) => /^\.{3}$|^…$/.test(l));
+}
+
+/**
+ * Points the model wrote as labels first, then their sentences ("Speed", "Safety", "It is fast.",
+ * "It is safe.") are paired back into "Label: sentence" (real-deck check, Sprint 20C).
+ */
+export function pairLabels(points: string[] | undefined): string[] | undefined {
+  if (!points || points.length < 4 || points.length % 2) return points;
+  const k = points.length / 2;
+  const [labels, sentences] = [points.slice(0, k), points.slice(k)];
+  const isLabel = (p: string) => p.split(/\s+/).length <= 5 && !/[.!?:]$/.test(p.trim());
+  if (!labels.every(isLabel) || !sentences.every((p) => !isLabel(p))) return points;
+  return labels.map((l, i) => `${l.trim()}: ${sentences[i].trim()}`);
+}
+
+export function fitCode(raw: { language?: string; text?: string } | undefined): Pick<SlideContent, "code"> {
+  let text = (raw?.text ?? "").replace(/\r\n?/g, "\n").replace(/\t/g, "    ");
+  const fence = /^\s*```([\w+#-]*)\s*\n([\s\S]*?)\n?```\s*$/.exec(text);
+  const language = toLanguage(raw?.language || fence?.[1]);
+  if (fence) text = fence[2];
+  text = text.split("\n").map((l) => l.replace(/\s+$/, "")).join("\n").replace(/^\n+|\n+$/g, "");
+  if (!text.trim()) return {};
+  if (text.length > CODE_MAX) text = text.slice(0, text.lastIndexOf("\n", CODE_MAX) > 0 ? text.lastIndexOf("\n", CODE_MAX) : CODE_MAX);
+  return { code: { language, text } };
+}
+
 function fitItems(raw: AISlide["content"]["items"]): Pick<SlideContent, "items"> {
-  const items = (raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16) }))
+  const items = (raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16), icon: isIconName(it.icon?.trim().toLowerCase()) ? it.icon!.trim().toLowerCase() : undefined }))
     .filter((it) => it.label || it.text).slice(0, 8)
     .map((it) => Object.fromEntries(Object.entries(it).filter(([, v]) => v)) as SlideItem);
   return items.length >= 2 ? { items } : {};
@@ -188,7 +229,10 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       // More points than cards hold: the numbered list holds up to 8 (never cut, v4 Sprint 20A).
       const items = itemsFrom(content);
       if (items.length > 6) return fitLayout("agenda", content, index, sourceText);
-      return items.length >= 2 ? withItems("cards", content, items) : { layoutId: "bullets", content };
+      // Every card gets an icon (the model's, or one its words suggest), or all keep numbers (Sprint 20C).
+      const icons = iconsFor(items);
+      const shown = items.map((it, i) => ({ ...it, icon: icons?.[i] }));
+      return items.length >= 2 ? withItems("cards", content, shown) : { layoutId: "bullets", content };
     }
     case "agenda": {
       const items = itemsFrom(content).slice(0, 8);
@@ -224,9 +268,20 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
     case "photo-banner":
       // Needs words to search for and something to say beside the photo.
       if (!content.bullets?.length && content.items?.length) content = { ...content, bullets: content.items.map((it) => it.text ?? it.label ?? "").filter(Boolean) };
+      // 5–6 points don't fit beside a photo: the banner photo holds 6 (never cut, Sprint 20C).
+      if (content.imageQuery && (content.bullets?.length ?? 0) > 4 && layoutId !== "photo-banner") return fitLayout("photo-banner", content, index, sourceText);
       return content.imageQuery && content.bullets?.length
-        ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, layoutId === "photo-banner" ? 6 : 4) } }
+        ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 6) } }
         : { layoutId: "bullets", content };
+    case "code":
+      // A code slide needs real code; its points may come as items.
+      if (!isRealCode(content.code)) return fitLayout(content.items?.length ? "cards" : "bullets", { ...content, code: undefined }, index, sourceText);
+      {
+        const points = content.bullets ?? (content.items?.length ? content.items.map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? "")).slice(0, 6) : undefined);
+        // A point that only repeats the code ("Code example: try: with open(...)") is the code itself, already shown.
+        const own = points?.filter((b) => !/^code example\s*:/i.test(b.trim()));
+        return { layoutId, content: { ...content, chart: undefined, diagram: undefined, table: undefined, imageQuery: undefined, bullets: own?.length ? own : undefined, items: undefined } };
+      }
     case "chart":
       return isGroundedChart(content.chart, sourceText)
         ? { layoutId, content: { ...content, chart: content.chart && { ...content.chart, note: groundedNote(content.chart.note, sourceText) }, diagram: undefined, table: undefined } }

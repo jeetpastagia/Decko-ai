@@ -10,6 +10,7 @@
  *    photo slides rotate through right, banner, left and background placements.
  * Pure and deterministic. The first and last slides are left alone.
  */
+import { iconsFor } from "@/slide-engine/icons";
 import { bulletsToItems, isPhotoLayout, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 
 type Planned = { layoutId: LayoutId; content: SlideContent };
@@ -41,7 +42,10 @@ function alternatives(p: Planned): LayoutId[] {
 
 function convert<T extends Planned>(p: T, layoutId: LayoutId): T {
   if (isPhotoLayout(layoutId)) return { ...p, layoutId };
-  return { ...p, layoutId, content: { ...p.content, items: itemsOf(p.content).slice(0, layoutId === "agenda" ? 8 : layoutId === "columns" ? 4 : 6) } };
+  const items = itemsOf(p.content).slice(0, layoutId === "agenda" ? 8 : layoutId === "columns" ? 4 : 6);
+  // Cards get icons (all or none, Sprint 20C); other layouts don't show them.
+  const icons = layoutId === "cards" ? iconsFor(items) : undefined;
+  return { ...p, layoutId, content: { ...p.content, items: items.map((it, i) => ({ ...it, icon: icons?.[i] })) } };
 }
 
 export function planStructure<T extends Planned>(planned: T[]): T[] {

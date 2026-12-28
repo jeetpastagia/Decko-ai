@@ -27,6 +27,7 @@ const layoutHints: Record<LayoutId, string> = {
   chart: "Numbers as a chart",
   diagram: "A process, timeline or structure",
   table: "Rows and columns",
+  code: "A code example with its explanation",
   closing: "Summary or call to action"
 };
 import type { Slide } from "@/slide-engine/schema";

@@ -184,7 +184,7 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
   // In a deck that cites sources, a missing one matters more.
   const deckHasSources = doc.slides.some((s) => s.sources.length > 0);
   // Later slide → the earlier slide it repeats a sentence from.
-  const repeats = new Map(repeatedSentences(doc.slides.map((s) => s.elements.filter((e): e is TextElement => e.type === "text").map((e) => e.content).join("\n"))).map(([a, b]) => [b, a]));
+  const repeats = new Map(repeatedSentences(doc.slides.map((s) => s.elements.filter((e): e is TextElement => e.type === "text" && !e.code).map((e) => e.content).join("\n"))).map(([a, b]) => [b, a]));
 
   // Slide titles carry the story's dates; a history deck that jumps back is flagged.
   const backwards = yearsOutOfOrder(doc.slides.map((s) => s.elements.filter((e): e is TextElement => e.type === "text" && e.role === "title").map((e) => e.content).join(" ")));
@@ -192,10 +192,12 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
   doc.slides.forEach((slide, slideIndex) => {
     const add = (issue: Omit<Issue, "id" | "slideId" | "slideIndex">) =>
       issues.push({ ...issue, id: `${issue.kind}:${slide.id}:${issue.elementId ?? ""}`, slideId: slide.id, slideIndex });
-    const texts = slide.elements.filter((e): e is TextElement => e.type === "text");
+    const all = slide.elements.filter((e): e is TextElement => e.type === "text");
+    // Code (Sprint 20C) is checked for fit and size, not as writing: no word counts, phrases or claims.
+    const texts = all.filter((e) => !e.code);
 
-    for (const el of texts) {
-      const label = el.role === "title" ? "The title" : "A text box";
+    for (const el of all) {
+      const label = el.role === "title" ? "The title" : el.code ? "The code" : "A text box";
       const ratio = overflow.get(el.id);
       if (ratio !== undefined && ratio > 1) {
         add({ kind: "overflow", severity: "error", elementId: el.id, message: `${label} doesn't fit its box — about ${Math.round((ratio - 1) * 100)}% of the text is cut off.`, fix: "shrink_text" });
@@ -209,7 +211,7 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
       const ratioNeeded = large ? 3 : 4.5;
       const behind = backgroundBehind(slide, el, theme);
       const contrast = behind ? contrastRatio(textColor, behind) : Infinity;
-      if (contrast < ratioNeeded) {
+      if (contrast < ratioNeeded && !el.code) {
         add({ kind: "contrast", severity: "warning", elementId: el.id, message: `${label} is hard to read (contrast ${contrast.toFixed(1)}:1, aim for ${ratioNeeded}:1).` });
       }
       if (el.style.fontSize < LIMITS.minFontSize) {
