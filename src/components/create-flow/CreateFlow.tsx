@@ -4,7 +4,7 @@ import { SuggestInput } from "./SuggestInput";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowRight, Globe2, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Circle, Globe2, History, LayoutTemplate, LogIn, Loader2, RotateCcw, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
 import { GenerationClientError, requestDeck, requestOutline } from "@/features/generation/client";
 import { MAX_SLIDES, MIN_SLIDES, type GenerationRequest, type Outline } from "@/features/generation/schemas";
 import { saveGenerationContext, saveLocalDeck, useLocalDeck } from "@/features/presentations/local-store";
@@ -26,6 +26,8 @@ import { clearTopicDraft, readTopicDraft, saveTopicDraft } from "@/features/gene
 import { getTemplate, type TemplateId } from "@/features/templates/catalog";
 import { readTemplateChoice, saveTemplateChoice } from "@/features/templates/choice";
 import { loadBrandKit, withBrandKit } from "@/features/brand/kit";
+import { clearCreateDraft, fallbackNotice, readCreateDraft, saveCreateDraft, saveDeckNotice } from "@/features/generation/create-draft";
+import { stageLabel, stepsFor, type GenerationStage } from "@/features/generation/stages";
 
 type Step = "details" | "outline";
 
@@ -98,6 +100,25 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   }, []);
   const template = getTemplate(form.templateId);
   const [outline, setOutline] = useState<Outline | null>(null);
+  /** True when the outline came back from before a reload or a failed try (v4 Sprint 21). */
+  const [restored, setRestored] = useState(false);
+  const [stage, setStage] = useState<GenerationStage | null>(null);
+  const draftReady = useRef(false);
+  useEffect(() => {
+    const draft = readCreateDraft();
+    // A new topic from Home wins over an old draft.
+    const fresh = readTopicDraft() || initialTopic;
+    if (draft?.outline && (!fresh || fresh.trim() === draft.form.topic.trim())) {
+      setForm(draft.form); // eslint-disable-line react-hooks/set-state-in-effect -- read once from sessionStorage after mount
+      setOutline(draft.outline);
+      setStep("outline");
+      setRestored(true);
+    }
+    draftReady.current = true;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, after mount
+  useEffect(() => {
+    if (draftReady.current && outline) saveCreateDraft({ form, outline });
+  }, [form, outline]);
   const [busy, setBusy] = useState<Busy>(null);
   // Guest sign-ins turned off in Supabase: fall back to "sign in to create".
   const [guestOff, setGuestOff] = useState(false);
@@ -116,6 +137,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
     abortRef.current = controller;
     setBusy(kind);
     setError(null);
+    setStage(null);
     try {
       return await task(controller.signal);
     } catch (e) {
@@ -149,22 +171,26 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       return;
     }
     if (request !== form) setForm(request);
-    const result = await run("outline", (signal) => requestOutline(request, signal, tray.items));
+    const result = await run("outline", (signal) => requestOutline(request, signal, tray.items, setStage));
     if (result) {
       setOutline(result);
       setStep("outline");
+      setRestored(false);
     }
   }
 
   async function makeSlides() {
     if (!outline) return;
     const cleaned = cleanOutline(outline);
-    const made = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, cleaned.slides.length)) }, cleaned, signal));
+    const made = await run("slides", (signal) => requestDeck({ ...form, lengthMode: "exact", slideCount: Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, cleaned.slides.length)) }, cleaned, signal, setStage));
     // Your Brand Kit goes on every new deck (v3 Sprint 14).
-    const deck = made ? withBrandKit(made, await loadBrandKit()) : undefined;
+    const deck = made ? withBrandKit(made.deck, await loadBrandKit()) : undefined;
     if (deck) {
       saveGenerationContext({ topic: form.topic, audience: form.audience, tone: form.tone, language: form.language });
+      const notice = fallbackNotice(made!.fallback);
+      if (notice) saveDeckNotice(notice);
       clearTopicDraft();
+      clearCreateDraft();
       saveTemplateChoice(null);
       // Signed in: save straight to the account. If that fails, fall back to this browser so nothing is lost.
       if (auth.status === "signed-in") {
@@ -185,6 +211,12 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
   }
 
   const cancel = () => abortRef.current?.abort();
+  const startOver = () => {
+    clearCreateDraft();
+    setOutline(null);
+    setRestored(false);
+    setStep("details");
+  };
   const retry = () => (step === "details" ? makeOutline() : makeSlides());
   // A clarification replaces any earlier one; both stay visible (and editable) in the prompt box.
   const withLine = (line: string) => {
@@ -282,7 +314,7 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
 
       {/* D08: say it before any work is done, not after the new deck has replaced the old one. */}
       {auth.status === "disabled" && localDeck && (
-        <p role="note" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[var(--ed-warn-line)] bg-[var(--ed-warn-bg)] px-4 py-3 text-[12px] text-[var(--ed-warn-ink)]">
+        <p role="note" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[var(--ed-warn-line)] bg-[var(--ed-warn-bg)] px-4 py-3 text-[12px] text-[var(--ed-warn)]">
           <AlertTriangle size={14} aria-hidden />
           <span>This browser keeps one deck. A new deck replaces <b>{localDeck.title}</b>, so export it first if you need it.</span>
           <Link href="/editor" className="link-grow font-semibold text-inherit">Open it to export</Link>
@@ -375,6 +407,12 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
                 </div>
                 <button type="button" disabled={busy !== null} onClick={() => makeOutline()} className="soft-button"><RotateCcw size={14} /> Regenerate outline</button>
               </div>
+              {restored && (
+                <p role="status" className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--ed-accent-soft)] px-3 py-2 text-[12px] text-[var(--ed-accent-ink)]">
+                  <History size={14} aria-hidden /> <span>Your outline from before is back, so nothing is lost.</span>
+                  <button type="button" onClick={startOver} className="ml-auto border-0 bg-transparent p-0 font-semibold text-[var(--ed-accent)] underline">Start over</button>
+                </p>
+              )}
               <div className="space-y-4">
                 {outline.plan && <OutlinePlan plan={outline.plan} disabled={busy !== null} onClarify={clarify} />}
                 <ResearchSources outline={outline} />
@@ -389,18 +427,20 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
         )}
 
         {busy && (
-          <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[var(--ed-accent-soft)] px-4 py-3 text-[12px] text-[var(--ed-accent-ink)]">
-            <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" />
-              {busy === "outline" ? (form.research ? "Researching the web and planning your story…" : "Planning your story…") : "Writing and designing your slides…"} {elapsed}s
-              {elapsed > 25 && <span className="text-[var(--ed-muted)]"> — the AI is busy, still working</span>}
-            </span>
+          <div role="status" aria-label="Progress" className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-xl bg-[var(--ed-accent-soft)] px-4 py-3 text-[12px] text-[var(--ed-accent-ink)]">
+            <Progress busy={busy} stage={stage} research={form.research} elapsed={elapsed} />
             <button type="button" onClick={cancel} className="soft-button">Cancel</button>
           </div>
         )}
 
         {error && !busy && (
           <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ed-bad-line)] bg-[var(--ed-bad-bg)] px-4 py-3 text-[12px] text-[var(--ed-bad-ink)]">
-            <span>{error.message}</span>
+            <span>
+              {error.message}
+              {step === "outline" && outline && error.code !== "CANCELLED" && <> Your outline is kept.</>}
+              {error.refunded && <> This try didn&apos;t count toward today&apos;s limit.</>}
+              {error.code === "AI_RATE_LIMITED" && error.retryAfterSeconds && <> Wait about {error.retryAfterSeconds} s before trying again.</>}
+            </span>
             {error.retryable && <button type="button" onClick={retry} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold">Try again</button>}
             {error.code === "AI_BLOCKED" && !form.topic.includes(REFRAME) && <button type="button" onClick={reframe} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold">Try as an educational topic</button>}
             {error.code === "GUEST_QUOTA_EXCEEDED" && <Link href={`/login?mode=sign-up&next=${encodeURIComponent("/create")}`} className="rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2.5 py-1 text-[11px] font-semibold text-inherit no-underline">Create free account</Link>}
@@ -416,5 +456,28 @@ export function CreateFlow({ initialTopic = "" }: { initialTopic?: string }) {
       </div>
       )}
     </AppShell>
+  );
+}
+
+/**
+ * The steps of the current request (v4 Sprint 21): done ones ticked, the current one
+ * spinning, with live counts ("Writing slides (4 of 9)"). Before the first step arrives
+ * (or from a server that doesn't stream) the first step is shown as current.
+ */
+function Progress({ busy, stage, research, elapsed }: { busy: "outline" | "slides"; stage: GenerationStage | null; research: boolean; elapsed: number }) {
+  const steps = stepsFor(busy, { research });
+  const current = stage && steps.includes(stage.stage) ? steps.indexOf(stage.stage) : 0;
+  return (
+    <div className="min-w-0">
+      <ol className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0" aria-label="Steps">
+        {steps.map((name, i) => (
+          <li key={name} aria-current={i === current ? "step" : undefined} className={`flex items-center gap-1.5 ${i > current ? "text-[var(--ed-muted)]" : "font-semibold"}`}>
+            {i < current ? <Check size={14} aria-label="done" /> : i === current ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Circle size={10} aria-hidden />}
+            {i === current && stage?.stage === name ? stageLabel(stage) : stageLabel(name)}
+          </li>
+        ))}
+      </ol>
+      <p className="m-0 mt-1 text-[11px] text-[var(--ed-muted)]">{elapsed}s{elapsed > 25 ? " — the AI is busy, still working" : ""}</p>
+    </div>
   );
 }

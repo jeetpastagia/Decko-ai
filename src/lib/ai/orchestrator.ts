@@ -25,6 +25,8 @@ import { inspectPlanned, repairLayouts, type RepairSlide } from "./repair";
 import { fits } from "@/features/quality/inspect";
 import { AICopilotPlan, cleanCopilotPlan, contentFromTexts, CopilotPlan, type CleanChange, type CopilotRequest } from "@/features/copilot/plan";
 import { modelCatalog } from "@/features/models/catalog";
+import { asksForData, withSafetyChecks } from "@/features/copilot/safety";
+import type { StageListener } from "@/features/generation/stages";
 import { AICritique, cleanCritique, Critique, type CritiqueRequest } from "@/features/critic/review";
 import type { RedesignReport, RedesignRequest } from "@/features/redesign/schema";
 import { chartAsLines, composeNotes, missingLines, originalLines, slideText, tableAsLines, withFullChart, withFullTable } from "@/features/redesign/keep";
@@ -236,14 +238,26 @@ function jsonSchema(schema: z.ZodType): Record<string, unknown> {
  * `schema` validates the response leniently; `modelSchema` (optional) is the
  * stricter shape sent to the model, e.g. an exact slide count.
  */
-async function callValidated<T>(provider: DeckoAIProvider, request: Omit<StructuredRequest, "schema">, schema: z.ZodType<T>, modelSchema: z.ZodType = schema) {
+/** Attempts per call when the answer doesn't match the schema (v4 Sprint 21: bounded repair). */
+export const MAX_SCHEMA_ATTEMPTS = 2;
+
+export async function callValidated<T>(provider: DeckoAIProvider, request: Omit<StructuredRequest, "schema">, schema: z.ZodType<T>, modelSchema: z.ZodType = schema) {
   const started = Date.now();
-  const result = await provider.generateStructured({ ...request, schema: jsonSchema(modelSchema) });
-  // Metadata only — never log prompt or deck content.
-  console.info(`[ai] task=${request.task} provider=${result.provider} model=${result.model} prompt=${PROMPT_VERSION} ms=${Date.now() - started} in=${result.usage?.inputTokens ?? "?"} out=${result.usage?.outputTokens ?? "?"}`);
-  const parsed = schema.safeParse(result.data);
-  if (!parsed.success) throw new AIError("AI_BAD_RESPONSE", "The AI returned data in an unexpected format. Please try again.", true);
-  return parsed.data;
+  const json = jsonSchema(modelSchema);
+  for (let attempt = 1; ; attempt++) {
+    const callStarted = Date.now();
+    // Every attempt shares the call's own time limit, so a retry never doubles the wait.
+    const timeoutMs = Math.max(1, request.timeoutMs - (callStarted - started));
+    const result = await provider.generateStructured({ ...request, timeoutMs, schema: json });
+    // Metadata only — never log prompt or deck content.
+    console.info(`[ai] task=${request.task} provider=${result.provider} model=${result.model} prompt=${PROMPT_VERSION} ms=${Date.now() - callStarted} in=${result.usage?.inputTokens ?? "?"} out=${result.usage?.outputTokens ?? "?"}${attempt > 1 ? ` attempt=${attempt}` : ""}`);
+    const parsed = schema.safeParse(result.data);
+    if (parsed.success) return parsed.data;
+    // One more try for a malformed answer, only while at least half the time is left.
+    const halfLeft = Date.now() - started < request.timeoutMs / 2;
+    console.warn(`[ai] task=${request.task} invalid answer attempt=${attempt} retry=${attempt < MAX_SCHEMA_ATTEMPTS && halfLeft}`);
+    if (attempt >= MAX_SCHEMA_ATTEMPTS || !halfLeft) throw new AIError("AI_BAD_RESPONSE", "The AI returned data in an unexpected format. Please try again.", true);
+  }
 }
 
 /**
@@ -279,7 +293,7 @@ export function withAgenda(slides: OutlineSlide[], max: number, language: string
   return [slides[0], { title: "Agenda", purpose: "What this talk covers, in order.", keyPoints: following }, ...slides.slice(1)];
 }
 
-export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = []): Promise<Outline> {
+export async function generateOutline(provider: DeckoAIProvider, request: GenerationRequest, timeoutMs: number, attachments: Attachment[] = [], onStage?: StageListener): Promise<Outline> {
   // Rules written in the prompt ("8 slides", "no thank-you slide") beat the picker settings.
   const rules = readPromptRules(request.topic);
   const thankYouSlide = rules.thankYouSlide ?? request.thankYouSlide;
@@ -288,7 +302,9 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
   const need = rules.headings && !rules.slides ? slidesForHeadings(rules.headings, thankYouSlide) : 0;
   const range = need > base.min ? { min: need, max: Math.min(MAX_OUTLINE_SLIDES, Math.max(base.max, need)) } : base;
   const template = getTemplate(request.templateId);
+  if (request.research) onStage?.({ stage: "research" });
   const { found, unavailable } = await researchFor(provider, request, timeoutMs);
+  onStage?.({ stage: "outline" });
   const webSources = found?.sources ?? [];
   // The user's files are sources too, numbered after the web pages (only in a researched deck).
   const sources = request.research ? [...webSources, ...documentSources(attachments.map((a) => a.name), webSources.length + 1)] : [];
@@ -345,13 +361,56 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
   return outline.data;
 }
 
-export async function generateDeck(
+export type { GenerationStage, StageListener } from "@/features/generation/stages";
+
+/** What happened while a deck was made: counts and slide numbers only, never content. */
+export type DeckReport = {
+  /** 1-based slides built from the approved outline because the AI failed on them twice. */
+  fallback: number[];
+  /** Batches that were tried a second time. */
+  retried: number;
+  /** Time per stage, for the logs. */
+  ms: { write: number; photos: number; check: number; total: number };
+};
+
+export type DeckOptions = {
+  onStage?: StageListener;
+  /** Total time for the deck (the route's own limit minus a margin). */
+  budgetMs?: number;
+};
+
+/** Errors a second try can't fix: stop at once instead of using more of the free quota. */
+const FINAL_CODES = new Set(["AI_NOT_CONFIGURED", "AI_BLOCKED", "AI_RATE_LIMITED"]);
+/** A failed batch is tried again only when this much of the deck's time is left. */
+const MIN_RETRY_MS = 30_000;
+export const DECK_BUDGET_MS = 150_000;
+
+/**
+ * A slide written from the approved outline alone (v4 Sprint 21): used when the AI failed on its
+ * batch twice, so the deck still arrives whole. Full points from the outline, nothing cut.
+ */
+export function slideFromOutline(plan: OutlineSlide, index: number, total: number): AISlide {
+  const notes = notesFromPlan(plan);
+  if (index === 0) return { layoutId: "title", content: { title: plan.title, ...(plan.purpose ? { subtitle: clip(plan.purpose, 160) } : {}) }, speakerNotes: notes };
+  if (index === total - 1 && plan.kind === "thank-you") return { layoutId: "closing", content: { title: plan.title }, speakerNotes: notes };
+  const bullets = plan.keyPoints.length ? plan.keyPoints : plan.purpose ? [plan.purpose] : [];
+  return { layoutId: "bullets", content: { title: plan.title, ...(bullets.length ? { bullets } : {}) }, speakerNotes: notes };
+}
+
+export async function generateDeck(provider: DeckoAIProvider, request: GenerationRequest, outline: Outline, timeoutMs: number, findPhotos?: PhotoFinder, options: DeckOptions = {}): Promise<PresentationDocument> {
+  return (await generateDeckWithReport(provider, request, outline, timeoutMs, findPhotos, options)).deck;
+}
+
+export async function generateDeckWithReport(
   provider: DeckoAIProvider,
   request: GenerationRequest,
   outline: Outline,
   timeoutMs: number,
-  findPhotos?: PhotoFinder
-): Promise<PresentationDocument> {
+  findPhotos?: PhotoFinder,
+  { onStage, budgetMs = DECK_BUDGET_MS }: DeckOptions = {}
+): Promise<{ deck: PresentationDocument; report: DeckReport }> {
+  const started = Date.now();
+  const deadline = started + budgetMs;
   const indexes = outline.slides.map((_, i) => i);
   const batches: number[][] = [];
   for (let i = 0; i < indexes.length; i += SLIDES_PER_BATCH) batches.push(indexes.slice(i, i + SLIDES_PER_BATCH));
@@ -361,8 +420,9 @@ export async function generateDeck(
   const { charts } = readPromptRules(request.topic);
   // The template's layout for each position; its last layout (the closing) goes to the last slide.
   const suggested = (i: number) => !template ? undefined : i === total - 1 ? template.slides[template.slides.length - 1].layout : i < template.slides.length - 1 ? template.slides[i].layout : undefined;
-  const results = await Promise.all(
-    batches.map((positions) =>
+  let written = 0;
+  onStage?.({ stage: "write", done: 0, total });
+  const writeBatch = (positions: number[], callTimeout: number) =>
       callValidated(
         provider,
         {
@@ -394,13 +454,45 @@ export async function generateDeck(
               ...(suggested(i) ? { suggestedLayout: suggested(i) } : {})
             }))
           },
-          timeoutMs
+          timeoutMs: callTimeout
         },
         AISlides,
         z.object({ slides: z.array(AISlide).length(positions.length) })
-      ).then((r) => ({ positions, slides: r.slides }))
-    )
-  );
+      ).then((r) => {
+        written += positions.length;
+        onStage?.({ stage: "write", done: Math.min(total, written), total });
+        return { positions, slides: r.slides };
+      });
+
+  // Every batch runs at once; a failed batch is tried once more on its own (not the whole deck),
+  // and if it fails again its slides are written from the approved outline (v4 Sprint 21).
+  const settled = await Promise.allSettled(batches.map((positions) => writeBatch(positions, timeoutMs)));
+  const failures = settled.flatMap((s) => (s.status === "rejected" ? [s.reason] : []));
+  const final = failures.find((e) => e instanceof AIError && e.code === "AI_NOT_CONFIGURED");
+  if (final) throw final;
+  // Nothing written at all: report the real problem (quota, blocked, network) instead of an outline copy.
+  if (failures.length === batches.length) throw failures[0] instanceof AIError ? failures[0] : new AIError("AI_UNAVAILABLE", "The AI service had a temporary problem.", true);
+  let retried = 0;
+  const results = await Promise.all(settled.map(async (s, k) => {
+    if (s.status === "fulfilled") return s.value;
+    const positions = batches[k];
+    const left = deadline - Date.now();
+    const code = s.reason instanceof AIError ? s.reason.code : "unknown";
+    if (!FINAL_CODES.has(code) && left >= MIN_RETRY_MS) {
+      retried++;
+      try {
+        // Leaves time for photos and the layout check after it.
+        return await writeBatch(positions, Math.min(timeoutMs, left - 15_000));
+      } catch (error) {
+        console.warn(`[ai] task=slide_content retry failed code=${error instanceof AIError ? error.code : "unknown"}`);
+      }
+    }
+    written += positions.length;
+    onStage?.({ stage: "write", done: Math.min(total, written), total });
+    return { positions, slides: positions.map((i) => slideFromOutline(outline.slides[i], i, total)), fallback: true };
+  }));
+  const fallback = results.flatMap((r) => ("fallback" in r ? r.positions.map((i) => i + 1) : []));
+  const writeMs = Date.now() - started;
 
   // Text the user wrote or approved: the only place a big-number stat may come from.
   const sourceText = [request.topic, outline.title, outline.brief ?? "", outline.research?.brief ?? "", ...outline.slides.flatMap((s) => [s.title, s.purpose, ...s.keyPoints]),
@@ -436,7 +528,13 @@ export async function generateDeck(
   // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18)
   // and picks visuals from the content's shape, a cover and an agenda (Sprint 19B).
   const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
-  const photos = await pickPhotos(withPhotos, findPhotos, outline.title, provider, timeoutMs);
+  if (findPhotos) onStage?.({ stage: "photos" });
+  const photosStarted = Date.now();
+  // The photo look gets what is left of the deck's time (never more than its own limit).
+  const photos = await pickPhotos(withPhotos, findPhotos, outline.title, provider, Math.max(5_000, Math.min(timeoutMs, deadline - Date.now() - 5_000)));
+  const photosMs = Date.now() - photosStarted;
+  onStage?.({ stage: "check" });
+  const checkStarted = Date.now();
   // Render → Inspect → Repair → Validate before the deck is delivered (Sprint 19C).
   const checked = repairDeck(withPhotos.map((p, i) => (isPhotoLayout(p.layoutId) && !photos[i] ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p)), photos);
   const accessedAt = new Date().toISOString();
@@ -474,7 +572,10 @@ export async function generateDeck(
   // v2 motion: every new deck starts with a Smooth plan (owner decision 2026-12-19), or the template's style.
   const valid = PresentationDocument.safeParse(directMotion(doc, template?.motion.style ?? DEFAULT_STYLE));
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The generated deck failed validation. Please try again.", true);
-  return valid.data;
+  const report: DeckReport = { fallback, retried, ms: { write: writeMs, photos: photosMs, check: Date.now() - checkStarted, total: Date.now() - started } };
+  // Counts and timings only, never content.
+  console.info(`[ai] task=deck slides=${valid.data.slides.length} batches=${batches.length} retried=${retried} fallback=${fallback.length} write_ms=${report.ms.write} photos_ms=${report.ms.photos} check_ms=${report.ms.check} total_ms=${report.ms.total}`);
+  return { deck: valid.data, report };
 }
 
 /**
@@ -663,7 +764,8 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
     // Position in the deck after the change: an added slide sits right after `slide`.
     const index = change.action === "add" ? change.slide : change.slide - 1;
     const size = change.action === "add" ? total + 1 : total;
-    const placed = fitPosition(change.newSlide.layoutId, fitContent(change.newSlide.content), index, size);
+    const ai = keepSlideData(change.newSlide.layoutId, fitContent(change.newSlide.content), described?.data, input.instruction);
+    const placed = ai.kept ? { layoutId: ai.layoutId, content: ai.content } : fitPosition(ai.layoutId, ai.content, index, size);
     let fitted = fitLayout(placed.layoutId, placed.content, index, sourceText);
     let photo: Photo | undefined;
     if (fitted.layoutId === "photo") {
@@ -689,7 +791,20 @@ export async function planCopilot(provider: DeckoAIProvider, input: CopilotReque
   }));
   const parsed = CopilotPlan.safeParse({ ...plan, changes: changes.filter(Boolean) });
   if (!parsed.success) throw new AIError("AI_BAD_RESPONSE", "The AI's suggestions couldn't be used. Please try again.", true);
-  return parsed.data;
+  // Numbers the change adds or drops are flagged; invented ones start unticked (Sprint 21).
+  return withSafetyChecks(input, parsed.data);
+}
+
+/**
+ * A rewritten slide keeps its chart or table data (v4 Sprint 21): the user's numbers are
+ * never replaced by the model's unless the instruction is about that data. A chart stays
+ * a chart and a table a table; the AI's new words become the title and points.
+ */
+export function keepSlideData(layoutId: LayoutId, content: SlideContent, data: CopilotRequest["slides"][number]["data"], instruction: string): { layoutId: LayoutId; content: SlideContent; kept: boolean } {
+  if (!data || asksForData(instruction)) return { layoutId, content, kept: false };
+  if (data.chart) return { layoutId: "chart", content: { ...content, chart: data.chart, table: undefined }, kept: true };
+  if (data.table) return { layoutId: "table", content: { ...content, table: data.table, chart: undefined }, kept: true };
+  return { layoutId, content, kept: false };
 }
 
 /** AI Presentation Critic (v3 Sprint 15 part 2, ADR-035): a review of the deck; nothing in it changes. */

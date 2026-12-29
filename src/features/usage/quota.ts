@@ -15,11 +15,12 @@ const QuotaResult = z.object({
   used: z.number().int(),
   limit: z.number().int(),
   resets_at: z.string(),
-  guest: z.boolean().optional() // migration 0006 (guest trial)
+  guest: z.boolean().optional(), // migration 0006 (guest trial)
+  ticket: z.string().uuid().optional() // migration 0009 (refund on Decko's own failures)
 });
 
 export type QuotaDecision =
-  | { allowed: true; used: number; limit: number; resetsAt: string; guest: boolean }
+  | { allowed: true; used: number; limit: number; resetsAt: string; guest: boolean; ticket?: string }
   | { allowed: false; reason: "user" | "site" | "guests"; used: number; limit: number; resetsAt: string; guest: boolean };
 
 export class QuotaUnavailableError extends Error {
@@ -31,14 +32,41 @@ export class QuotaUnavailableError extends Error {
 /** PostgREST "function not found" (migration 0002 not run yet). */
 const isMissingFunction = (code: string | undefined) => code === "PGRST202" || code === "42883";
 
-/** Uses one unit of today's allowance for the signed-in user. Fails closed. */
+/** Set once migration 0009 is found missing, so each request doesn't ask twice. */
+let ticketsMissing = false;
+
+/**
+ * Uses one unit of today's allowance for the signed-in user. Fails closed.
+ * With migration 0009 the answer carries a ticket the server can use to give the
+ * unit back when Decko fails (never sent to the browser).
+ */
 export async function consumeAiQuota(supabase: SupabaseClient, kind: AiKind): Promise<QuotaDecision> {
-  const { data, error } = await supabase.rpc("consume_ai_quota", { p_kind: kind });
+  let { data, error } = ticketsMissing ? { data: null, error: { code: "PGRST202" } } : await supabase.rpc("consume_ai_quota_ticket", { p_kind: kind });
+  if (error && isMissingFunction(error.code)) {
+    ticketsMissing = true;
+    ({ data, error } = await supabase.rpc("consume_ai_quota", { p_kind: kind }));
+  }
   if (error) throw new QuotaUnavailableError(isMissingFunction(error.code));
   const parsed = QuotaResult.safeParse(data);
   if (!parsed.success) throw new QuotaUnavailableError(false);
-  const { allowed, reason, used, limit, resets_at: resetsAt, guest = false } = parsed.data;
-  return allowed ? { allowed, used, limit, resetsAt, guest } : { allowed, reason: reason ?? "user", used, limit, resetsAt, guest };
+  const { allowed, reason, used, limit, resets_at: resetsAt, guest = false, ticket } = parsed.data;
+  return allowed ? { allowed, used, limit, resetsAt, guest, ...(ticket ? { ticket } : {}) } : { allowed, reason: reason ?? "user", used, limit, resetsAt, guest };
+}
+
+/** Gives one unit back after Decko failed (migration 0009). False when it couldn't. Never throws. */
+export async function refundAiQuota(supabase: SupabaseClient, ticket: string | undefined): Promise<boolean> {
+  if (!ticket) return false;
+  try {
+    const { data, error } = await supabase.rpc("refund_ai_quota", { p_ticket: ticket });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Failures that are Decko's or the AI service's, not the user's: the try is given back. */
+export function isPlatformFailure(code: string): boolean {
+  return code !== "AI_BLOCKED" && code !== "INVALID_REQUEST";
 }
 
 const UsageEntry = z.object({ used: z.number().int(), limit: z.number().int() });

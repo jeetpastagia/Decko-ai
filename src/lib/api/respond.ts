@@ -19,12 +19,21 @@ const aiStatus: Record<AIErrorCode, number> = {
   AI_BLOCKED: 422
 };
 
-export function handleRouteError(error: unknown, requestId: string) {
+/** A safe error for the user (code, message, HTTP status), from anything a route threw. */
+export function routeError(error: unknown, requestId: string): { code: string; message: string; status: number; retryAfterSeconds?: number } {
   if (error instanceof AIError) {
-    return errorResponse(error.code, error.message, requestId, aiStatus[error.code], error.retryAfterSeconds);
+    return { code: error.code, message: error.message, status: aiStatus[error.code], ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}) };
   }
   console.error(`[api] unexpected error requestId=${requestId}`, error instanceof Error ? error.name : typeof error);
-  return errorResponse("INTERNAL_ERROR", "Something went wrong on our side. Please try again.", requestId, 500);
+  return { code: "INTERNAL_ERROR", message: "Something went wrong on our side. Please try again.", status: 500 };
+}
+
+export function handleRouteError(error: unknown, requestId: string, extra: { refunded?: boolean } = {}) {
+  const e = routeError(error, requestId);
+  return NextResponse.json(
+    { error: { code: e.code, message: e.message, requestId, ...(e.retryAfterSeconds ? { retryAfterSeconds: e.retryAfterSeconds } : {}), ...(extra.refunded ? { refunded: true } : {}) } },
+    { status: e.status, headers: e.retryAfterSeconds ? { "retry-after": String(e.retryAfterSeconds) } : undefined }
+  );
 }
 
 /** Read and validate a JSON body with a size cap. */

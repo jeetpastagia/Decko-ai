@@ -152,6 +152,10 @@ function mockCopilot(c: MockCopilotInput): unknown {
   if (/fewer|compress/.test(say) && c.slides.length > 2) {
     return { summary: "Removed one slide (mock provider).", changes: [{ action: "delete", slide: c.slides.length - 1, why: "Its points repeat other slides." }] };
   }
+  if (/bold claim/.test(say)) {
+    const t = c.slides[n - 1].texts[0];
+    return { summary: "Added a bold claim (mock provider).", changes: t ? [{ action: "edit", slide: n, why: "Made the title bolder.", texts: [{ ref: t.ref, text: `${t.text}: 73% faster` }] }] : [] };
+  }
   if (/notes/.test(say)) {
     return { summary: "Wrote speaker notes (mock provider).", changes: c.slides.map((_, i) => ({ action: "edit", slide: i + 1, why: "New speaker notes.", notes: `Mock speaker notes for slide ${i + 1}.` })) };
   }

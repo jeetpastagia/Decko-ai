@@ -1,5 +1,6 @@
 "use client";
 
+import { takeDeckNotice } from "@/features/generation/create-draft";
 import { deckSource, openSpeakerView } from "@/components/present/speaker-link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
@@ -86,6 +87,9 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
   const [placeNote, setPlaceNote] = useState<string | null>(null);
+  // A note from the Create page about the new deck (Sprint 21: slides written from the outline).
+  const [deckNotice, setDeckNotice] = useState<string | null>(null);
+  useEffect(() => setDeckNotice(takeDeckNotice()), []); // eslint-disable-line react-hooks/set-state-in-effect -- read once from sessionStorage after mount
   // AI Critic review: kept here so it survives switching tabs.
   const [review, setReview] = useState<CritiqueState | null>(null);
   // Where the Copilot draws its large preview (over the canvas column).
@@ -384,6 +388,13 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
         <div role="alert" className="flex items-center justify-between gap-2 bg-[var(--ed-bad-bg)] px-4 py-1.5 text-[12px] text-[var(--ed-bad-ink)]">
           <span className="flex items-center gap-1.5"><AlertTriangle size={13} /> {history.error}</span>
           <button type="button" onClick={() => send({ type: "clear_error" })} aria-label="Dismiss" className="border-0 bg-transparent text-[16px]">×</button>
+        </div>
+      )}
+
+      {deckNotice && (
+        <div role="status" className="flex items-center justify-between gap-2 border-b border-[var(--ed-warn-line)] bg-[var(--ed-warn-bg)] px-4 py-1.5 text-[12px] text-[var(--ed-warn)]">
+          <span>{deckNotice}</span>
+          <button type="button" onClick={() => setDeckNotice(null)} aria-label="Dismiss" className="border-0 bg-transparent text-[16px] text-inherit">×</button>
         </div>
       )}
 

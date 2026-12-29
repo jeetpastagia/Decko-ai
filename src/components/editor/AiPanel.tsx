@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, Maximize2, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, Maximize2, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { slidePhoto, slideToContent } from "@/slide-engine/layouts";
 import { SlideRenderer } from "@/slide-engine/renderer/SlideRenderer";
 import type { PresentationDocument, Slide } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
 import { copilotInput, resolveCopilot, type CopilotChange, type CopilotPlan, type CopilotRefs, type CopilotScope } from "@/features/copilot/plan";
+import { keepInScope } from "@/features/copilot/safety";
 import { GenerationClientError, requestCopilot, requestSlideRegeneration } from "@/features/generation/client";
 import { loadGenerationContext } from "@/features/presentations/local-store";
 import { useAuth } from "@/features/auth/useAuth";
@@ -117,8 +118,10 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
     try {
       const context = loadGenerationContext();
       const { body, refs } = copilotInput(doc, instruction, { scope: effectiveScope, slideIndex, selectedId, context });
-      const plan = await requestCopilot(body, controller.signal);
-      setResult({ plan, refs, chosen: new Set(plan.changes.map((_, i) => i)) });
+      // Checked again here (Sprint 21): nothing outside the chosen scope is ever shown or applied.
+      const { plan } = keepInScope(await requestCopilot(body, controller.signal), body);
+      // Changes with numbers that aren't in the deck start unticked.
+      setResult({ plan, refs, chosen: new Set(plan.changes.flatMap((c, i) => (c.review ? [] : [i]))) });
       saveCopilotDraft("");
       // Open the large preview straight away: the panel's pictures are small.
       setLarge(plan.changes.length ? 0 : null);
@@ -215,6 +218,18 @@ function Copilot({ doc, slideIndex, selectedId, theme, dispatch, onUndo, initial
   );
 }
 
+/** Numbers a change adds or drops (Sprint 21): shown before the user applies it. */
+function Warnings({ change }: { change: CopilotChange }) {
+  if (!change.warnings?.length) return null;
+  return (
+    <span className="mt-0.5 block space-y-0.5">
+      {change.warnings.map((w) => (
+        <span key={w} className="flex items-start gap-1 text-[10.5px] font-semibold text-[var(--ed-warn)]"><AlertTriangle size={11} className="mt-px shrink-0" aria-hidden /> {w}</span>
+      ))}
+    </span>
+  );
+}
+
 function changeLabel(c: CopilotChange): string {
   switch (c.action) {
     case "add": return c.slide === 0 ? "New slide at the start" : `New slide after slide ${c.slide}`;
@@ -265,6 +280,7 @@ function Preview({ doc, theme, result, host, large, onLarge, onToggle, onReject,
                 <span className="min-w-0">
                   <span className="block text-[11px] font-bold text-[var(--ed-ink)]">{changeLabel(c)}</span>
                   {c.why && <span className="block text-[11px] text-[var(--ed-muted)]">{c.why}</span>}
+                  <Warnings change={c} />
                   {stale && <span className="block text-[10px] text-[var(--ed-faint)]">That slide changed meanwhile, so this can&apos;t be applied.</span>}
                 </span>
               </label>
@@ -330,6 +346,7 @@ function LargePreview({ theme, changes, pairs, index, chosen, summary, applyLabe
           <p className="m-0 text-[11px] font-bold tracking-wide text-[var(--ed-accent)]">COPILOT PREVIEW · CHANGE {index + 1} OF {total}</p>
           <h2 className="m-0 mt-0.5 text-[16px] font-extrabold text-[var(--ed-ink)]">{changeLabel(c)}</h2>
           <p className="m-0 mt-0.5 text-[12px] text-[var(--ed-muted)]">{c.why || summary}</p>
+          <Warnings change={c} />
         </div>
         <div className="flex items-center gap-1.5">
           <button type="button" aria-label="Previous change" disabled={index === 0} onClick={() => go(index - 1)} className={`${softButton} disabled:opacity-40`}><ChevronLeft size={14} /></button>

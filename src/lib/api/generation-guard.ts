@@ -1,10 +1,11 @@
 import "server-only";
 import type { z } from "zod";
 import { errorResponse, handleRouteError, readJson } from "@/lib/api/respond";
+import { AIError } from "@/lib/ai/types";
 import { crossSite } from "@/lib/api/with-user";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { getServerSupabase, getUserId } from "@/lib/supabase/server";
-import { consumeAiQuota, quotaMessage, QuotaUnavailableError, untilReset, type AiKind } from "@/features/usage/quota";
+import { consumeAiQuota, isPlatformFailure, quotaMessage, QuotaUnavailableError, refundAiQuota, untilReset, type AiKind } from "@/features/usage/quota";
 
 type Options<T> = {
   kind: AiKind;
@@ -29,7 +30,7 @@ export type Usage = { used: number; limit: number; resetsAt: string } | null;
 export async function guardGeneration<T>(
   request: Request,
   { kind, schema, burst, maxBytes }: Options<T>,
-  handler: (body: T, ctx: { requestId: string; usage: Usage }) => Promise<Response>
+  handler: (body: T, ctx: { requestId: string; usage: Usage; refund: (code: string) => Promise<{ refunded: boolean }> }) => Promise<Response>
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
   if (crossSite(request)) return errorResponse("FORBIDDEN", "Request blocked.", requestId, 403);
@@ -50,6 +51,7 @@ export async function guardGeneration<T>(
   if (!body.ok) return errorResponse(body.code, body.message, requestId, body.status);
 
   let usage: Usage = null;
+  let ticket: string | undefined;
   if (supabase) {
     try {
       const decision = await consumeAiQuota(supabase, kind);
@@ -58,6 +60,7 @@ export async function guardGeneration<T>(
         return errorResponse(code, quotaMessage(kind, decision), requestId, 429, untilReset(decision.resetsAt).seconds);
       }
       usage = { used: decision.used, limit: decision.limit, resetsAt: decision.resetsAt };
+      ticket = decision.ticket;
     } catch (error) {
       if (error instanceof QuotaUnavailableError) {
         console.error(`[api] usage check failed requestId=${requestId} missingMigration=${error.missingMigration}`);
@@ -67,9 +70,20 @@ export async function guardGeneration<T>(
     }
   }
 
+  // v4 Sprint 21: when Decko or the AI service fails (not a blocked topic), the try doesn't count.
+  let refundedOnce = false;
+  const refund = async (code: string) => {
+    if (!supabase || refundedOnce || !isPlatformFailure(code)) return { refunded: false };
+    refundedOnce = true;
+    const refunded = await refundAiQuota(supabase, ticket);
+    console.info(`[api] refund requestId=${requestId} kind=${kind} code=${code} refunded=${refunded}`);
+    return { refunded };
+  };
+
   try {
-    return await handler(body.data, { requestId, usage });
+    return await handler(body.data, { requestId, usage, refund });
   } catch (error) {
-    return handleRouteError(error, requestId);
+    const code = error instanceof AIError ? error.code : "INTERNAL_ERROR";
+    return handleRouteError(error, requestId, await refund(code));
   }
 }

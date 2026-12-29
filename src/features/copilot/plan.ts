@@ -110,7 +110,11 @@ export const CopilotChange = z.object({
   why: z.string().max(240),
   texts: z.array(z.object({ ref: Ref, text: z.string().max(2000) })).max(MAX_COPILOT_TEXTS).optional(),
   notes: z.string().max(2000).optional(),
-  newSlide: SlideSchema.optional()
+  newSlide: SlideSchema.optional(),
+  /** Safety notes (Sprint 21): numbers the change adds or drops. */
+  warnings: z.array(z.string().max(200)).max(4).optional(),
+  /** True = the change starts unticked: it has numbers that aren't in the deck. */
+  review: z.boolean().optional()
 });
 export type CopilotChange = z.infer<typeof CopilotChange>;
 export const CopilotPlan = z.object({
