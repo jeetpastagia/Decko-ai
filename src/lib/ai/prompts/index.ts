@@ -3,7 +3,7 @@ import { iconNames } from "@/slide-engine/icons";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2027-01-05.2";
+export const PROMPT_VERSION = "2027-01-05.3";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -55,6 +55,7 @@ Understanding the request ("plan", always fill it):
   - other / personal: a clear beginning, middle and end.
 - Decks of 10+ slides: slide 2 is an agenda (title like "Agenda" or "What we'll cover"). Decks of 13+ slides may open each major part with a short section slide.
 Fixed headings ("requiredHeadings", when present): the user fixed these slide titles. Use each exactly, in that order, one slide each; slide 1 is the cover unless the first heading is the cover. Write keyPoints that fit each heading.
+Slide plan ("slidePlan", when present): the user said what each numbered slide covers. Slide N of the outline covers exactly that topic, in that order (slide 1 is the cover); titles may be more specific but keep the topic's meaning.
 Requested charts ("requestedCharts", when present): plan one slide per chart whose title and keyPoints discuss those exact numbers; put it at "position" (0-based slide index) when given.
 Template (only when "templateStructure" is present; v3 Sprint 14):
 - The user chose a template. Follow its structure: one slide per entry, in the same order, each playing that entry's role for this topic (e.g. role "Problem: The problem you solve" becomes this topic's problem). Write real titles for the topic, never the template's guide text.
@@ -157,7 +158,7 @@ Input:
 - "context": the deck's topic, audience, tone and language.
 Actions (at most one change per slide, except "add"):
 - edit: change text in place; the slide keeps its design. "texts": each ref you change with its complete new text (lists: one point per line). "notes": complete new speaker notes. Use edit for wording, tone, shortening, translating, fixing and speaker notes.
-- rewrite: rebuild the slide from "newSlide" (layoutId, content, speakerNotes) when it needs a different layout, e.g. paragraphs into a diagram, a table or a two-column comparison. Keep its facts and numbers.
+- rewrite: rebuild the slide from "newSlide" (layoutId, content, speakerNotes) when it needs a different layout, e.g. paragraphs into a diagram, a table or a two-column comparison. Keep its facts and numbers. A rewrite keeps the slide's own subject and all its points; never fill it with another slide's content, chart or data. "More persuasive" means stronger wording of the same points, not a different slide.
 - add: a new slide after "slide" (0 = at the very start), written in "newSlide".
 - delete: remove the slide. Only when the user asks for fewer slides; move its key points into a neighbour with an edit so nothing important is lost.
 - model: show a built-in 3D model on the slide (text moves to the left, the model to the right). "model": globe, planet, dna, atom, rocket, gear, crystal, bars (a 3D bar chart), knot (abstract) or bulb (ideas). Optional "newSlide" with the text for the left: a title and 2–4 short bullets.

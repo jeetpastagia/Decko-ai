@@ -506,6 +506,7 @@ The reviewer scored the third Decko deck ("History of the Internet", made after 
 - **Progress:** the Create page shows each step as it happens — Researching the web → Planning your story; Writing slides (4 of 9) → Choosing photos → Checking every slide fits.
 - **Nothing lost:** your settings and outline survive a reload or a failed try ("Your outline from before is back"); each error says what happened and what to do.
 - **Credits back:** when Decko or the AI service fails (not a blocked topic), the try doesn't count toward today's limit. **Owner action:** run `supabase/migrations/0009_quota_refunds.sql` in the Supabase SQL editor (until then a failed try still counts).
+- **Fix after the owner's test (ADR-051):** "slide 2 is problem, slide 3 solution, slide 4 is a chart…" in a prompt now fixes the slide order (the model had swapped two slides); a Copilot rewrite that loses most of the slide's own content, or copies another slide's chart, starts unticked with a warning; every Check-tab tip and warning jumps to its slide, and wording problems have "Fix with Copilot".
 - **Part 2 (next):** D10 direct PDF download, D12 tidier editor panel, D14 dark-mode contrast, D15 private in-app feedback, first-deck success metric.
 
 ### v4 Sprint 19C — quality pipeline, readable text, timelines (2026-12-27, branch `feat/s19c-quality`, ADR-045)
