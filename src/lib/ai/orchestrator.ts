@@ -478,7 +478,9 @@ export async function generateDeckWithReport(
     const positions = batches[k];
     const left = deadline - Date.now();
     const code = s.reason instanceof AIError ? s.reason.code : "unknown";
-    if (!FINAL_CODES.has(code) && left >= MIN_RETRY_MS) {
+    const retry = !FINAL_CODES.has(code) && left >= MIN_RETRY_MS;
+    console.warn(`[ai] task=slide_content batch failed code=${code} slides=${positions.length} retry=${retry}`);
+    if (retry) {
       retried++;
       try {
         // Leaves time for photos and the layout check after it.
