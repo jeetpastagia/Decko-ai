@@ -481,7 +481,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
                     if (i >= 0) activate(i);
                     openAi(instruction, i >= 0 ? "slide" : "deck");
                   }} />
-                <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} note={repairNote} />
+                <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} note={repairNote}
+                  onCopilot={(issue, instruction) => { goToIssue(issue); openAi(instruction, "slide"); }} />
               </>
             )}
           </div>

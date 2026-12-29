@@ -8,7 +8,7 @@ import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { readPromptRules } from "@/features/generation/prompt-rules";
 import { planStructure } from "./structure";
-import { applyChartRequests, cleanPlan, lockHeadings, slidesForHeadings } from "./prompt-plan";
+import { applyChartRequests, cleanPlan, lockHeadings, orderBySlidePlan, slidesForHeadings } from "./prompt-plan";
 import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
 import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
@@ -323,6 +323,7 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
         endWithThankYouSlide: thankYouSlide,
         ...(rules.headings ? { requiredHeadings: rules.headings } : {}),
         ...(rules.charts ? { requestedCharts: rules.charts } : {}),
+        ...(rules.slidePlan ? { slidePlan: rules.slidePlan.map((e) => ({ slide: e.position + 1, covers: e.topic })) } : {}),
         ...(template ? { templateStructure: templateStructure(template).map(({ position, role }) => ({ position, role })) } : {}),
         ...(request.lengthMode === "duration" ? { talkMinutes: request.durationMinutes } : {}),
         ...(attachments.length ? { attachedFiles: describeAttachments(attachments) } : {}),
@@ -342,9 +343,13 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
     ...(thankYouSlide && i === all.length - 1 ? { kind: "thank-you" as const } : {})
   }));
   // Headings the user fixed win over the model's titles (v4 Sprint 19A).
-  const locked = rules.headings ? lockHeadings(written, rules.headings) : written;
+  const headed = rules.headings ? lockHeadings(written, rules.headings) : written;
+  // A slide-by-slide plan in the prompt fixes the order (v4 Sprint 21): planned slides go where the user said.
+  const planned = rules.slidePlan && !rules.headings ? orderBySlidePlan(headed, rules.slidePlan) : { slides: headed, moved: 0 };
+  if (planned.moved) console.info(`[ai] task=outline slide_plan=${rules.slidePlan!.length} moved=${planned.moved}`);
+  const locked = planned.slides;
   // A long talk opens with an agenda (v4 Sprint 19C): added by code when the model left it out.
-  const slides = rules.slides || rules.headings || template ? locked : withAgenda(locked, range.max, request.language);
+  const slides = rules.slides || rules.headings || rules.slidePlan || template ? locked : withAgenda(locked, range.max, request.language);
   const plan = cleanPlan(raw.plan);
   // The brief only matters when files were attached; otherwise it would just repeat the outline.
   const brief = attachments.length ? clip(raw.brief, 3000) : undefined;

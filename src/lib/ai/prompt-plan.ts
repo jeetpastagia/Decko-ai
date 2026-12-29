@@ -137,3 +137,44 @@ export function cleanPlan(raw: z.infer<typeof AIOutline>["plan"]): DeckPlan | un
   });
   return plan.success ? plan.data : undefined;
 }
+
+/** "revenue", "revenues" → "revenue": a crude stem so "steps"/"step" match. */
+const stem = (t: string) => (t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t);
+const CHART_WORDS = new Set(["chart", "graph", "column", "bar", "line", "pie", "area", "slide"]);
+const planTokens = (s: string) => new Set([...tokens(s)].filter((t) => !CHART_WORDS.has(t)).map(stem));
+
+/**
+ * Puts the slides the user numbered where they said (v4 Sprint 21: "slide 3 solution,
+ * slide 4 is a revenue chart"). Each planned topic takes the outline slide whose title (and
+ * purpose) shares the most words with it; those slides move to their numbered positions
+ * and the rest keep their order around them. The cover and a thank-you slide stay put, and
+ * "title"/"cover" topics are already the cover. Nothing is renamed or dropped.
+ */
+export function orderBySlidePlan(slides: OutlineSlide[], plan: { position: number; topic: string }[]): { slides: OutlineSlide[]; moved: number } {
+  const n = slides.length;
+  const last = slides[n - 1]?.kind === "thank-you" ? n - 1 : n;
+  const movable = (j: number) => j > 0 && j < last;
+  const entries = plan.filter((e) => movable(e.position) && !isCoverHeading(e.topic) && !isClosingHeading(e.topic));
+  const score = (topic: string, s: OutlineSlide) => {
+    const want = planTokens(topic);
+    const title = planTokens(s.title);
+    const rest = planTokens(`${s.purpose} ${s.keyPoints.join(" ")}`);
+    let points = 0;
+    for (const t of want) points += title.has(t) ? 2 : rest.has(t) ? 1 : 0;
+    return points;
+  };
+  // Best pairs first, each slide and each position used once.
+  const pairs = entries.flatMap((e) => slides.map((s, j) => ({ e, j, points: movable(j) ? score(e.topic, s) : 0 }))).filter((p) => p.points >= 2);
+  pairs.sort((a, b) => b.points - a.points || Math.abs(a.j - a.e.position) - Math.abs(b.j - b.e.position));
+  const placed = new Map<number, number>(); // position → slide index
+  const taken = new Set<number>();
+  for (const p of pairs) {
+    if (placed.has(p.e.position) || taken.has(p.j)) continue;
+    placed.set(p.e.position, p.j);
+    taken.add(p.j);
+  }
+  if (![...placed].some(([pos, j]) => pos !== j)) return { slides, moved: 0 };
+  const rest = slides.map((_, j) => j).filter((j) => movable(j) && !taken.has(j));
+  const order = slides.map((_, pos) => (!movable(pos) ? pos : placed.get(pos) ?? rest.shift()!));
+  return { slides: order.map((j) => slides[j]), moved: [...placed].filter(([pos, j]) => pos !== j).length };
+}

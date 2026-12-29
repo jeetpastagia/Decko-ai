@@ -108,14 +108,60 @@ function afterText(change: CopilotChange, slide: CopilotRequest["slides"][number
   return (slide?.texts ?? []).map((t) => edited.get(t.ref) ?? t.text).join("\n");
 }
 
+const STOP = new Set(["that", "this", "with", "from", "into", "your", "their", "they", "them", "have", "will", "more", "most", "than", "then", "also", "each", "what", "when", "where", "which", "while", "about", "over", "only", "very", "such", "make", "made", "using", "used", "every", "other", "these", "those", "there", "been", "being", "were", "does", "just", "like", "both", "after", "before"]);
+
+/** The slide's own key words (4+ letters, any script), for the "content kept" check. */
+export function keyWords(text: string): Set<string> {
+  return new Set((text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !STOP.has(w)));
+}
+
+/** The instruction asks for a different slide, not a better version of this one. */
+export function asksToReplace(instruction: string): boolean {
+  return /\b(replace|instead of|new topic|different (topic|slide|content)|start over|from scratch|remove|delete|translat\w*)\b/i.test(instruction);
+}
+
+/**
+ * A rewrite that keeps less than this share of the slide's own key words has probably lost
+ * its content (the reviewed case: "rewrite slide 4" turned a Solution slide into a copy of
+ * another slide's revenue chart). It starts unticked so the user decides.
+ */
+export const MIN_KEPT_SHARE = 0.35;
+
+export function checkContentKept(before: string, after: string, instruction: string): ChangeCheck {
+  const old = keyWords(before);
+  if (old.size < 8 || asksToReplace(instruction)) return { warnings: [], review: false };
+  const now = keyWords(after);
+  const kept = [...old].filter((w) => now.has(w)).length;
+  if (kept / old.size >= MIN_KEPT_SHARE) return { warnings: [], review: false };
+  return { warnings: [`Most of this slide's own content is gone (${kept} of ${old.size} key words kept). Check nothing important is lost.`], review: true };
+}
+
+/** A new slide's chart that is the same as another slide's chart (same values): a copy, not a rewrite. */
+export function copiedChart(input: CopilotRequest, change: CopilotChange): number | null {
+  const chart = change.newSlide?.elements.find((e) => e.type === "chart");
+  if (!chart || chart.type !== "chart") return null;
+  const key = chart.series[0]?.key;
+  const values = key ? chart.data.map((row) => Number(row[key])).join(",") : "";
+  if (!values) return null;
+  const at = input.slides.findIndex((s, i) => i !== change.slide - 1 && s.data?.chart && s.data.chart.series[0]?.values.join(",") === values);
+  return at >= 0 ? at + 1 : null;
+}
+
 /** Adds warnings and the review flag to every change of a built plan (server side). */
 export function withSafetyChecks(input: CopilotRequest, plan: CopilotPlan): CopilotPlan {
   const known = numbersIn(deckNumberText(input));
   const changes = plan.changes.map((c) => {
     if (c.action === "delete") return c;
     const slide = c.action === "add" ? undefined : input.slides[c.slide - 1];
-    const check = checkNumbers(describedText(slide), afterText(c, slide), known, input.instruction);
-    return check.warnings.length ? { ...c, warnings: check.warnings.slice(0, 4), ...(check.review ? { review: true } : {}) } : c;
+    const checks = [checkNumbers(describedText(slide), afterText(c, slide), known, input.instruction)];
+    if ((c.action === "rewrite" || c.action === "model") && slide && !plan.language) {
+      checks.push(checkContentKept(slide.texts.map((t) => t.text).join("\n"), afterText(c, slide), input.instruction));
+      const copy = asksForData(input.instruction) ? null : copiedChart(input, c);
+      if (copy) checks.push({ warnings: [`Shows the same chart as slide ${copy}, instead of this slide's own content.`], review: true });
+    }
+    const warnings = checks.flatMap((x) => x.warnings);
+    const review = checks.some((x) => x.review);
+    return warnings.length ? { ...c, warnings: warnings.slice(0, 4), ...(review ? { review: true } : {}) } : c;
   });
   const flagged = changes.filter((c) => c.review).length;
   // Counts only, never the numbers or text.

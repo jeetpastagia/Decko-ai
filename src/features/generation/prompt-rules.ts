@@ -26,7 +26,12 @@ export type PromptRules = {
   headings?: string[];
   /** Charts the user asked for, with their own data. */
   charts?: ChartRequest[];
+  /** What each numbered slide covers ("slide 2 is problem, slide 3 solution"), in slide order (Sprint 21). */
+  slidePlan?: SlidePlanEntry[];
 };
+
+/** One slide of a slide-by-slide plan: 0-based position and what it covers, in the user's words. */
+export type SlidePlanEntry = { position: number; topic: string };
 
 const WORDS: Record<string, number> = {
   three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
@@ -70,7 +75,29 @@ export function readPromptRules(prompt: string): PromptRules {
   if (headings) rules.headings = headings;
   const charts = readCharts(text);
   if (charts.length) rules.charts = charts;
+  const plan = readSlidePlan(text);
+  if (plan) rules.slidePlan = plan;
   return rules;
+}
+
+// "slide 2 is problem", "Slide 3: solution", "slide 4 shows a revenue chart", "slide 5 = business model".
+const PLAN_RE = /\bslide\s+(?:no\.?\s*|number\s+|#)?(\d{1,2})\s*(?:is|=|:|-|–|—|will\s+be|should\s+be|shows?|covers?|has)?\s*(?:an?\s+|the\s+)?([^,.;:()\n]+?)(?=\s*(?:[,.;:()\n]|\band\s+slide\b|\bslide\s+\d|$))/giu;
+
+/**
+ * A slide-by-slide plan written in the prompt (v4 Sprint 21, the PDF's GreenBox case):
+ * at least 3 numbered slides, each with a short topic. A single "on slide 4 add a chart"
+ * is not a plan. The topic is the user's own words, cut at a comma or bracket.
+ */
+export function readSlidePlan(text: string): SlidePlanEntry[] | undefined {
+  const seen = new Map<number, string>();
+  for (const m of text.matchAll(PLAN_RE)) {
+    const n = Number(m[1]);
+    const topic = m[2].replace(/^(?:about|on)\s+/iu, "").trim();
+    if (n < 1 || n > 40 || !topic || topic.split(/\s+/).length > 10 || seen.has(n - 1)) continue;
+    seen.set(n - 1, topic.slice(0, 80));
+  }
+  if (seen.size < 3) return undefined;
+  return [...seen].sort((a, b) => a[0] - b[0]).map(([position, topic]) => ({ position, topic }));
 }
 
 // "headings (in this order): A, B, C", "slide titles: …", "sections: …", "in this order: …".
@@ -148,7 +175,9 @@ export function readCharts(text: string): ChartRequest[] {
       const own = numberPairs(colon > (m.index ?? 0) ? sentence.slice(colon + 1) : after);
       const pairs = own.length >= 2 ? own : i > 0 ? numberPairs(sentences[i - 1].slice(sentences[i - 1].lastIndexOf(":") + 1)) : [];
       if (pairs.length < 2) continue;
-      const slide = /\bslide\s+(?:no\.?\s*|number\s+|#)?(\d{1,2})\b/iu.exec(sentence);
+      // The "slide N" closest before the chart words ("slide 3 solution, slide 4 is a revenue chart" → 4).
+      const before = [...sentence.slice(0, (m.index ?? 0)).matchAll(/\bslide\s+(?:no\.?\s*|number\s+|#)?(\d{1,2})\b/giu)];
+      const slide = before.at(-1) ?? /\bslide\s+(?:no\.?\s*|number\s+|#)?(\d{1,2})\b/iu.exec(sentence);
       const percent = pairs.every((p) => p.percent);
       out.push({
         type: m[1].toLowerCase() as ChartRequest["type"],
