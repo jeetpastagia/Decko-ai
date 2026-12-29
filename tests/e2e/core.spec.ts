@@ -615,6 +615,48 @@ test("AI Copilot: translate the deck with a preview, undo it, turn a slide into 
   expect(errors).toEqual([]);
 });
 
+test("AI Copilot: a change with numbers that aren't in the deck waits for the user (Sprint 21)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openSeededEditor(page);
+  await page.getByRole("button", { name: "AI assist" }).click();
+  await page.getByRole("radio", { name: "Slide 1" }).click();
+  await page.getByLabel("What should change?").fill("Add a bold claim to the title");
+  await page.getByRole("button", { name: "Ask Copilot" }).click();
+  const preview = page.getByRole("region", { name: "Suggested changes" });
+  await expect(preview.getByText("New numbers not in your deck: 73. Check them before you apply.")).toBeVisible();
+  await expect(preview.getByRole("checkbox")).not.toBeChecked();
+  await expect(preview.getByRole("button", { name: /^Apply/ })).toBeDisabled();
+  await preview.getByRole("checkbox").check();
+  await preview.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(page.locator("[data-canvas]").getByText(/73% faster/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Create: steps show while the deck is made; the outline survives a reload and a dropped connection (Sprint 21)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/create");
+  await page.getByRole("textbox", { name: /WHAT IS YOUR PRESENTATION ABOUT/i }).fill("Solar energy for schools");
+  await page.getByRole("button", { name: /Generate outline/ }).click();
+  await expect(page.getByRole("heading", { name: "Review your outline" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Your outline from before is back")).toBeVisible();
+  // The connection drops after the first step: the steps were shown, the error says what to do, the outline stays.
+  let drop = true;
+  await page.route("**/api/generations/slides", async (route) => {
+    if (!drop) return route.continue();
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({ status: 200, headers: { "content-type": "application/x-ndjson" }, body: '{"type":"stage","stage":"write","done":4,"total":7}\n' });
+  });
+  await page.getByRole("button", { name: /Generate \d+ slides/ }).click();
+  await expect(page.getByRole("status", { name: "Progress" }).getByText("Writing slides")).toBeVisible();
+  const alert = page.getByRole("alert").filter({ hasText: "connection dropped" });
+  await expect(alert).toContainText("Your outline is kept.");
+  drop = false;
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(/\/editor/, { timeout: 30000 });
+  expect(errors).toEqual([]);
+});
+
 test("AI Critic: review the deck, open a fix in the Copilot; the editor fills the window in every tab", async ({ page }) => {
   const errors = trackErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
