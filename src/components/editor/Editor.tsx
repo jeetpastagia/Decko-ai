@@ -29,6 +29,8 @@ import { ModelPicker } from "./ModelPicker";
 import { SlideRail } from "./SlideRail";
 import { InsertMenu, MoreMenu } from "./TopBarMenus";
 import { AiPanel } from "./AiPanel";
+import { CanvasZoom } from "./CanvasZoom";
+import { FIT_ZOOM, rememberZoom, savedZoom } from "./panel-prefs";
 import type { CopilotScope } from "@/features/copilot/plan";
 import { AccountBadge } from "./AccountBadge";
 import { useAppearance } from "./appearance";
@@ -77,6 +79,8 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const setSelectedId = useCallback((id: string | null) => setSelection(id ? [id] : []), []);
   const [showVersions, setShowVersions] = useState(false);
   const [importState, setImportState] = useState<"idle" | "busy" | "error">("idle");
+  const [zoom, setZoomState] = useState(savedZoom);
+  const setZoom = (z: number) => { setZoomState(z); rememberZoom(z); };
   const [sideTab, setSideTab] = useState<"design" | "motion" | "ai" | "check">("design");
   /** What "Refine with AI" pre-fills in the AI panel; the key re-mounts it so the text is replaced. */
   const [aiDraft, setAiDraft] = useState<{ text: string; key: number; scope?: CopilotScope }>({ text: "", key: 0 });
@@ -339,11 +343,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
 
         <div className="ml-auto flex items-center gap-1.5">
           <button type="button" onClick={() => openAi()} aria-pressed={sideTab === "ai"} aria-label="AI assist" title="AI assist: ask the Copilot to change your deck"
-            className={`flex h-8 items-center gap-1.5 rounded-lg border-0 px-2.5 text-[12px] font-semibold ${sideTab === "ai" ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"}`}>
+            className={`flex h-8 items-center gap-1.5 rounded-lg border-0 px-2.5 text-[12px] font-semibold ${sideTab === "ai" ? "bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"}`}>
             <Sparkles size={14} /> <span className="hidden sm:inline">AI assist</span>
           </button>
           <a href={`/present?slide=${index + 1}${idQuery}`} onClick={present} title="Present from this slide (opens full screen view)"
-            className="flex h-8 items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-white no-underline hover:bg-[var(--ed-accent-hover)]"><Play size={13} /> Present</a>
+            className="flex h-8 items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-[var(--ed-on-accent)] no-underline hover:bg-[var(--ed-accent-hover)]"><Play size={13} /> Present</a>
           <button type="button" onClick={() => void presenterView()} aria-label="Presenter view" title="Presenter view: your notes, next slide and timer in a second window, the slides full screen here"
             className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--ed-accent)] hover:bg-[var(--ed-hover)]"><MonitorPlay size={13} /> <span className="hidden xl:inline">Presenter view</span></button>
           <button type="button" onClick={() => setShareTab("share")} title="Share a view-only link"
@@ -361,7 +365,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
           {saveToAccount ? (
             <button type="button" disabled={importState === "busy"}
               onClick={() => { setImportState("busy"); saveToAccount(doc).catch(() => setImportState("error")); }}
-              className="rounded-md border-0 bg-[var(--ed-accent)] px-2.5 py-0.5 font-semibold text-white disabled:opacity-60">
+              className="rounded-md border-0 bg-[var(--ed-accent)] px-2.5 py-0.5 font-semibold text-[var(--ed-on-accent)] disabled:opacity-60">
               {importState === "busy" ? "Saving…" : "Save to my account"}
             </button>
           ) : (
@@ -440,8 +444,13 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
               </select>
             </label>
             </div>
+            <div data-zoom={zoom} className={zoom > FIT_ZOOM ? "max-h-[75vh] overflow-auto rounded-lg pt-7" : ""}>
+            <div className="mx-auto" style={zoom === FIT_ZOOM ? undefined : { width: `${zoom}%` }}>
             <EditorCanvas slide={slide} slideIndex={index} total={doc.slides.length} theme={theme} selectedIds={selectedIds} onSelectIds={setSelectedIds} dispatch={dispatch} overflowIds={overflowIds}
               onRefine={(el) => openAi(refineDraft(el), el.type === "text" && el.content.trim() ? "selection" : "slide")} onDuplicate={(el) => { const copy = cloneElement(el); dispatch({ type: "add_element", slideId: slide.id, element: copy }); setSelectedId(copy.id); }} />
+            </div>
+            </div>
+            <div className="mt-2 hidden justify-end md:flex"><CanvasZoom zoom={zoom} onZoom={setZoom} /></div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--ed-muted)] md:hidden">
               <button type="button" disabled={index === 0} onClick={() => activate(index - 1)} className="rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 disabled:opacity-40">Previous</button>
               <span>Slide {index + 1} / {doc.slides.length}</span>
@@ -464,7 +473,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
               <button key={id} type="button" role="tab" aria-selected={sideTab === id} onClick={() => setSideTab(id)}
                 className={`flex flex-1 items-center justify-center gap-1.5 border-0 border-b-2 bg-transparent py-2 text-[12px] font-bold ${sideTab === id ? "border-[var(--ed-accent)] text-[var(--ed-accent)]" : "border-transparent text-[var(--ed-muted)]"}`}>
                 {id === "check" && <Stethoscope size={13} />}{id === "motion" && <Wand2 size={13} />}{id === "ai" && <Sparkles size={13} />}{label}
-                {id === "check" && problemCount > 0 && <span className="rounded-full bg-[#e0455f] px-1.5 text-[10px] leading-4 text-white">{problemCount}</span>}
+                {id === "check" && problemCount > 0 && <span className="rounded-full bg-[#c9334f] px-1.5 text-[10px] leading-4 text-white">{problemCount}</span>}
               </button>
             ))}
           </div>

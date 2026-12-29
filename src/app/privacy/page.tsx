@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy — Decko AI", description: 
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="26 December 2026" intro="Decko AI is a small, independent project. This page explains in plain words what we store, which services see your content, and how you remove it. We don't sell your data and we don't show ads.">
+    <LegalPage title="Privacy" updated="29 December 2026" intro="Decko AI is a small, independent project. This page explains in plain words what we store, which services see your content, and how you remove it. We don't sell your data and we don't show ads.">
       <Section title="What stays in your browser">
         <p>Without an account, your latest deck, your settings (appearance, animations, list view, favourites) and your Brand Kit are saved in this browser only (local storage). Clearing your browser data removes them. We can&apos;t see them.</p>
       </Section>
@@ -15,6 +15,8 @@ export default function PrivacyPage() {
           <li>Your email address and sign-in details (handled by Supabase, our database and sign-in provider).</li>
           <li>The presentations you save, and photos or 3D models you upload to them.</li>
           <li>Daily usage counters, so free limits work.</li>
+          <li>Whether your first deck worked: how many tries it took and the error code if one failed. Never what you wrote.</li>
+          <li>Feedback you send from Help &amp; feedback. Only the Decko team can read it.</li>
           <li>Share links you create. Anyone with a link can view that deck until you turn the link off.</li>
         </ul>
         <p>A guest trial uses an anonymous account with the same rules, without an email address.</p>

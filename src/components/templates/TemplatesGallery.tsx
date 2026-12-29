@@ -44,7 +44,7 @@ export function TemplatesGallery() {
         <div role="group" aria-label="Category" className="mt-5 flex flex-wrap gap-2">
           {(["All", ...templateCategories] as const).map((c) => (
             <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
-              className={`rounded-lg border-0 px-3.5 py-1.5 text-[12px] font-semibold ${category === c ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-accent-soft)] text-[var(--ed-ink)] hover:bg-[var(--ed-hover)]"}`}>{c}</button>
+              className={`rounded-lg border-0 px-3.5 py-1.5 text-[12px] font-semibold ${category === c ? "bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "bg-[var(--ed-accent-soft)] text-[var(--ed-ink)] hover:bg-[var(--ed-hover)]"}`}>{c}</button>
           ))}
         </div>
 
@@ -80,7 +80,7 @@ function TemplateCard({ template, onUse }: { template: Template; onUse: () => vo
         <a href={`/present?template=${template.id}`} aria-label={`Preview ${template.name}`}
           className="flex items-center gap-1 rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ed-ink)] no-underline hover:border-[var(--ed-accent-line)]"><Play size={12} /> Preview</a>
         <button type="button" onClick={onUse} aria-label={`Use ${template.name} template`}
-          className="rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--ed-accent-hover)]">Use template</button>
+          className="rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ed-on-accent)] hover:bg-[var(--ed-accent-hover)]">Use template</button>
       </div>
       <p className="m-0 px-1 pb-1 text-[12px] text-[var(--ed-muted)]">{template.blurb}</p>
     </li>
@@ -148,7 +148,7 @@ function UseTemplateDialog({ template, onClose }: { template: Template | null; o
             <textarea id="template-topic" rows={3} maxLength={500} value={topic} onChange={(e) => setTopic(e.target.value)}
               placeholder="e.g. A seed pitch for a recycling app for apartment buildings"
               className="w-full resize-none rounded-lg border border-[var(--ed-line)] bg-[var(--ed-surface)] p-2.5 text-[13px] outline-none focus:border-[var(--ed-focus)]" />
-            <button type="button" onClick={withAi} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-0 bg-[var(--ed-accent)] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[var(--ed-accent-hover)]"><Sparkles size={15} /> Create with AI</button>
+            <button type="button" onClick={withAi} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-0 bg-[var(--ed-accent)] px-4 py-2.5 text-[13px] font-semibold text-[var(--ed-on-accent)] hover:bg-[var(--ed-accent-hover)]"><Sparkles size={15} /> Create with AI</button>
           </div>
           <div>
             <button type="button" onClick={() => void editMyself()} disabled={busy}

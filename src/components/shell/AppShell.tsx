@@ -13,7 +13,7 @@ import { SiteFooter } from "./SiteFooter";
 
 export { FEEDBACK_URL };
 
-type Page = "home" | "library" | "templates" | "brand" | "redesign" | "create" | "account" | "settings" | "legal";
+type Page = "home" | "library" | "templates" | "brand" | "redesign" | "create" | "account" | "settings" | "help" | "legal";
 
 /**
  * The app's frame: the left menu (a drawer on phones) and the top bar.
@@ -56,7 +56,7 @@ export function AppShell({ active, crumb, actions, search, children }: { active:
           {item("settings", "/settings", <Settings2 size={17} />, "Settings")}
         </nav>
         <div className="sidebar-bottom">
-          <a className="nav-item no-underline" href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer"><CircleHelp size={17} />Help &amp; feedback</a>
+          {item("help", FEEDBACK_URL, <CircleHelp size={17} />, "Help & feedback")}
           {guest ? (
             <div className="profile">
               <div className="profile-avatar">G</div>
@@ -80,7 +80,7 @@ export function AppShell({ active, crumb, actions, search, children }: { active:
         <header className="topbar">
           <button type="button" className="menu-button" aria-label="Open menu" aria-expanded={navOpen} aria-controls="main-nav" onClick={() => setNavOpen(true)}><Menu size={19} /></button>
           <div className="topbar-brand" aria-hidden><DeckoLogo size={28} className="logo-mark" />decko</div>
-          {search ? <><span className="sr-only">{crumb}</span><div className="search-slot">{search}</div></> : <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>{crumb}</b></div>}
+          {search ? <><span className="sr-only">{crumb}</span><div className="search-slot">{search}</div></> : <div className="breadcrumb"><span>Workspace</span><span aria-hidden className="crumb-slash">/</span><b>{crumb}</b></div>}
           <div className="top-actions">
             {actions}
             {auth.status === "signed-out" && (

@@ -54,7 +54,7 @@ export function SiteFooter() {
           <h2>Workspace</h2>
           {workspace.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
           {auth.status === "signed-in" ? <Link href="/account">Account &amp; usage</Link> : auth.status === "signed-out" ? <Link href="/login">Sign in</Link> : null}
-          <a href={FEEDBACK_URL} {...external}>Help &amp; feedback</a>
+          <a href={FEEDBACK_URL}>Help &amp; feedback</a>
         </nav>
 
         <div className="site-footer-col">

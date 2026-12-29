@@ -193,6 +193,25 @@ test("export to PowerPoint downloads a .pptx", async ({ page }) => {
   expect(statSync(path).size).toBeGreaterThan(10_000);
 });
 
+test("PDF and JPG downloads: real JPEG pictures, the chosen slides as pages (Sprint 21 part 2)", async ({ page }) => {
+  await openSeededEditor(page);
+  const { readFileSync } = await import("node:fs");
+  const jpg = readFileSync(await (await exportAs(page, /Images \(\.jpg\)/)).path());
+  // Cover slide alone or a zip: either way the first picture must be a JPEG (it used to be a PNG named .jpg).
+  expect(jpg[0] === 0xff && jpg[1] === 0xd8 || jpg.subarray(0, 2).toString() === "PK").toBe(true);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /^PDF/ }).check();
+  await dialog.getByLabel("Slide numbers to export").fill("1-2, 4");
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: /^Export (presentation|anyway)$/ }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  const pdf = readFileSync(await download.path()).toString("latin1");
+  expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+  expect(pdf).toContain("/Count 3");
+  expect(pdf.match(/\/Filter \/DCTDecode/g)).toHaveLength(3);
+  expect(pdf.match(/stream\n\xff\xd8/g)).toHaveLength(3);
+});
+
 test("PDF view prints one 16:9 page per slide", async ({ page }) => {
   await openSeededEditor(page);
   const slideCount = JSON.parse(deckJson).slides.length;

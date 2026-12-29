@@ -113,7 +113,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
             ))}
           </div>
           <button type="submit" disabled={asking || ask.trim().length < 2}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50">
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-2 text-[12px] font-semibold text-[var(--ed-on-accent)] disabled:opacity-50">
             {asking ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {asking ? "Planning motion…" : "Plan with AI"}
           </button>
         </form>
@@ -259,7 +259,7 @@ export function MotionPanel({ doc, slideIndex, selectedId, onSelect, dispatch, o
         </>
       )}
 
-      <button type="button" onClick={onPreview} className="flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-2 text-[12px] font-semibold text-white hover:bg-[var(--ed-accent-hover)]">
+      <button type="button" onClick={onPreview} className="flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-3 py-2 text-[12px] font-semibold text-[var(--ed-on-accent)] hover:bg-[var(--ed-accent-hover)]">
         <Play size={13} /> Preview this slide&apos;s motion
       </button>
       <p className="m-0 text-[10.5px] leading-snug text-[var(--ed-faint)]">

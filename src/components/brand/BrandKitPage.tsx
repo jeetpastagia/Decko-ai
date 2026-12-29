@@ -69,7 +69,7 @@ export function BrandKitPage() {
                 : dirty ? "Unsaved changes" : !ready ? "Loading…" : inAccount ? "Saved to your account" : "Saved in this browser"}
             </span>
             <button type="button" onClick={() => void onSave()} disabled={!dirty || status === "saving"}
-              className="flex items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--ed-accent-hover)] disabled:opacity-50">
+              className="flex items-center gap-1.5 rounded-lg border-0 bg-[var(--ed-accent)] px-4 py-2 text-[13px] font-semibold text-[var(--ed-on-accent)] hover:bg-[var(--ed-accent-hover)] disabled:opacity-50">
               {status === "saving" && <Loader2 size={14} className="animate-spin" />} Save changes
             </button>
           </div>

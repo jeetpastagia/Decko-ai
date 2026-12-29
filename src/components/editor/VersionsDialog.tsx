@@ -81,7 +81,7 @@ export function VersionsDialog({ presentationId, onClose, beforeAction, currentR
             <input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="Name this version (e.g. Before client review)"
               className="w-full rounded-md border border-[var(--ed-line)] px-2.5 py-1.5 text-[13px] focus:border-[var(--ed-focus)] focus:outline-none" />
           </label>
-          <button type="button" disabled={busy !== null} onClick={() => void saveVersion()} className="flex items-center gap-1.5 rounded-md border-0 bg-[var(--ed-accent)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60">
+          <button type="button" disabled={busy !== null} onClick={() => void saveVersion()} className="flex items-center gap-1.5 rounded-md border-0 bg-[var(--ed-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ed-on-accent)] disabled:opacity-60">
             {busy === "save" ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save version
           </button>
         </div>

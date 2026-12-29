@@ -90,7 +90,7 @@ export function SlideRail({ slides, activeIndex, theme, onActivate, dispatch, fl
           >
             <div className="flex gap-1.5">
               <span className="flex w-5 flex-col items-end gap-1 pt-1 text-[10px] font-bold text-[var(--ed-faint)]">
-                <span className={i === activeIndex ? "grid h-4 min-w-4 place-items-center rounded bg-[var(--ed-accent)] px-0.5 text-white" : "pr-0.5"}>{i + 1}</span>
+                <span className={i === activeIndex ? "grid h-4 min-w-4 place-items-center rounded bg-[var(--ed-accent)] px-0.5 text-[var(--ed-on-accent)]" : "pr-0.5"}>{i + 1}</span>
                 {flags?.get(slide.id) && (
                   <span role="img" aria-label={flags.get(slide.id) === "error" ? "Has problems" : "Has warnings"} title={flags.get(slide.id) === "error" ? "Has problems — see the Check tab" : "Has warnings — see the Check tab"}
                     className={`h-2 w-2 rounded-full ${flags.get(slide.id) === "error" ? "bg-[#e0455f]" : "bg-[#f0a020]"}`} />

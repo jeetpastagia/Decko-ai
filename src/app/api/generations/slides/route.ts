@@ -16,10 +16,11 @@ export const maxDuration = 180;
  * `report.fallback` lists slides written from the outline because the AI failed on them.
  */
 export async function POST(request: Request) {
-  return guardGeneration(request, { kind: "deck", schema: SlidesRequest, burst: 10, maxBytes: 200_000 }, async (body, { requestId, usage, refund }) => {
+  return guardGeneration(request, { kind: "deck", schema: SlidesRequest, burst: 10, maxBytes: 200_000 }, async (body, { requestId, usage, refund, succeeded }) => {
     const make = async (onStage?: (s: Record<string, unknown>) => void) => {
       const { deck, report } = await generateDeckWithReport(getProvider(), body.request, body.outline, getServerEnv().AI_TIMEOUT_MS, photosEnabled() ? findSlidePhotos : undefined, { onStage });
       trackSlidePhotos(deck.slides);
+      await succeeded(report.fallback.length);
       return { deck, report: { fallback: report.fallback }, requestId, usage };
     };
     if (wantsStream(request)) return streamResponse(requestId, (send) => make(send), refund);

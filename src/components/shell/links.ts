@@ -1,2 +1,2 @@
-/** Help & feedback: public issue tracker (no email address is published). */
-export const FEEDBACK_URL = "https://github.com/jeetpastagia/Decko-ai/issues/new/choose";
+/** Help & feedback: the in-app page with a private form (v4 Sprint 21 part 2, D15; was a public GitHub issue link). */
+export const FEEDBACK_URL = "/help";

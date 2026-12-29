@@ -91,7 +91,7 @@ export function PhotoPicker({ initialQuery, onClose, onPick }: Props) {
         <div role="tablist" aria-label="Photo source" className="mt-2 flex gap-1">
           {([["stock", "Free photos"], ["mine", "Your photos"]] as const).map(([id, name]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className={`rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${tab === id ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-line-soft)] text-[var(--ed-ink2)]"}`}>{name}</button>
+              className={`rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${tab === id ? "bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "bg-[var(--ed-line-soft)] text-[var(--ed-ink2)]"}`}>{name}</button>
           ))}
         </div>
         {tab === "mine" ? <MyPhotos onPick={(upload) => { onPick({ upload }, (searched || query || "Your photo").slice(0, 500)); onClose(); }} /> : <>

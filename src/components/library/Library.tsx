@@ -213,7 +213,7 @@ export function Library({ localDeck, full = false }: { localDeck: PresentationDo
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] px-4 py-3 text-[12px] text-[var(--ed-ink2)]">
           <CloudUpload size={16} className="text-[var(--ed-accent)]" />
           <span className="min-w-0 flex-1">&quot;{localDeck.title}&quot; is only saved in this browser.</span>
-          <button type="button" disabled={importing} onClick={() => void importLocal()} className="rounded-md border-0 bg-[var(--ed-accent)] px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-60">
+          <button type="button" disabled={importing} onClick={() => void importLocal()} className="rounded-md border-0 bg-[var(--ed-accent)] px-3 py-1 text-[12px] font-semibold text-[var(--ed-on-accent)] disabled:opacity-60">
             {importing ? "Saving…" : "Save to my account"}
           </button>
         </div>

@@ -376,7 +376,7 @@ function LargePreview({ theme, changes, pairs, index, chosen, summary, applyLabe
           <div className="flex flex-wrap gap-1" role="group" aria-label="Changes">
             {changes.map((_, i) => (
               <button key={i} type="button" aria-label={`Change ${i + 1}`} aria-current={i === index} onClick={() => go(i)}
-                className={`h-6 min-w-6 rounded-md border px-1 text-[11px] font-bold ${i === index ? "border-[var(--ed-accent)] bg-[var(--ed-accent)] text-white" : chosen.has(i) && !pairs[i].stale ? "border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]" : "border-[var(--ed-line)] bg-transparent text-[var(--ed-faint)] line-through"}`}>
+                className={`h-6 min-w-6 rounded-md border px-1 text-[11px] font-bold ${i === index ? "border-[var(--ed-accent)] bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : chosen.has(i) && !pairs[i].stale ? "border-[var(--ed-accent-line)] bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]" : "border-[var(--ed-line)] bg-transparent text-[var(--ed-faint)] line-through"}`}>
                 {i + 1}
               </button>
             ))}
