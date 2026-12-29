@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight as ArrowIcon, BarChart3, Box, Chec
 import { historyReducer, initHistory } from "@/features/editing/history";
 import { cloneElement, newChartElement, newDiagramElement, newImageElement, newModelElement, newShapeElement, newTableElement, newTextElement, type Operation, type PhotoChoice } from "@/features/editing/operations";
 import { fixDoubledWords } from "@/features/quality/content-checks";
-import { checkDeck, insideSlide, matchingFont, shrunkFontSize, worstBySlide, type Issue } from "@/features/quality/health-check";
+import { checkDeck, insideSlide, matchingFont, shrinkStep, worstBySlide, type Issue } from "@/features/quality/health-check";
 import { deckTheme, themes } from "@/slide-engine/themes";
 import { newId } from "@/slide-engine/ids";
 import type { ModelSource, PresentationDocument, ShapeElement, SlideElement, TextElement } from "@/slide-engine/schema";
@@ -19,6 +19,8 @@ import { HealthPanel } from "./HealthPanel";
 import { CriticPanel, type CritiqueState } from "./CriticPanel";
 import { MotionPanel } from "./MotionPanel";
 import { OverflowProbe } from "./OverflowProbe";
+import { placeInFreeSpace } from "@/features/editing/placement";
+import { buildSlide } from "@/slide-engine/layouts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { PhotoPicker } from "./PhotoPicker";
@@ -83,6 +85,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [overflow, setOverflow] = useState<Map<string, number>>(() => new Map());
+  const [placeNote, setPlaceNote] = useState<string | null>(null);
   // AI Critic review: kept here so it survives switching tabs.
   const [review, setReview] = useState<CritiqueState | null>(null);
   // Where the Copilot draws its large preview (over the canvas column).
@@ -106,6 +109,34 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   const problemCount = issues.filter((i) => i.severity !== "tip").length;
   const overflowIds = useMemo(() => new Set(overflow.keys()), [overflow]);
 
+  // "Shrink text to fit" (D06): shrink, wait for the probe to measure, re-run the check,
+  // repeat while the issue is still there, then say whether it's fixed or what's left.
+  const repairRef = useRef<{ issue: Issue; fontSize: number; from: number; steps: number } | null>(null);
+  const [repairNote, setRepairNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const latestRef = useRef({ doc, theme });
+  useEffect(() => { latestRef.current = { doc, theme }; });
+  const shrinkTo = useCallback((issue: Issue, fontSize: number, from: number, steps: number) => {
+    repairRef.current = { issue, fontSize, from, steps };
+    send({ type: "apply", op: { type: "update_text_style", slideId: issue.slideId, elementId: issue.elementId!, style: { fontSize } } });
+  }, []);
+  const onSettled = useCallback((measured: Map<string, number>) => {
+    const repair = repairRef.current;
+    if (!repair) return;
+    const { doc: now, theme: nowTheme } = latestRef.current;
+    const el = now.slides.find((s) => s.id === repair.issue.slideId)?.elements.find((e) => e.id === repair.issue.elementId);
+    if (!el || el.type !== "text") { repairRef.current = null; return; }
+    // A measurement of the slide before the shrink landed: wait for the next one.
+    if (el.style.fontSize !== repair.fontSize) return;
+    const stillThere = checkDeck(now, nowTheme, measured).some((i) => i.id === repair.issue.id);
+    const step = shrinkStep(el.style.fontSize, stillThere, measured.get(el.id), repair.steps);
+    const where = `Slide ${repair.issue.slideIndex + 1}`;
+    if ("fontSize" in step) return shrinkTo(repair.issue, step.fontSize, repair.from, repair.steps + 1);
+    repairRef.current = null;
+    setRepairNote(step.done === "fixed"
+      ? { ok: true, text: `${where}: fixed — the text now fits (text size ${repair.from} → ${el.style.fontSize}).` }
+      : { ok: false, text: `${where}: shrunk to text size ${el.style.fontSize}, the smallest size that is still easy to read, and it still doesn't fit. Make the box bigger, split the slide or switch to a roomier layout.` });
+  }, [shrinkTo]);
+
   function goToIssue(issue: Issue) {
     setActiveIndex(issue.slideIndex);
     setSelectedId(issue.elementId ?? null);
@@ -115,8 +146,11 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     const el = target?.elements.find((e) => e.id === issue.elementId);
     if (!target || !el) return;
     if (issue.fix === "shrink_text" && el.type === "text") {
-      const fontSize = shrunkFontSize((el as TextElement).style.fontSize, overflow.get(el.id) ?? 1.1);
-      dispatch({ type: "update_text_style", slideId: target.id, elementId: el.id, style: { fontSize } });
+      const from = (el as TextElement).style.fontSize;
+      setRepairNote(null);
+      const step = shrinkStep(from, true, overflow.get(el.id), 0);
+      if ("fontSize" in step) shrinkTo(issue, step.fontSize, from, 1);
+      else setRepairNote({ ok: false, text: `Slide ${issue.slideIndex + 1}: this text is already at the smallest size that is easy to read. Make the box bigger, split the slide or switch to a roomier layout.` });
     } else if (issue.fix === "delete_element") {
       dispatch({ type: "delete_element", slideId: target.id, elementId: el.id });
     } else if (issue.fix === "move_inside") {
@@ -220,20 +254,36 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
     return () => window.removeEventListener("keydown", onKey);
   }, [activate, dispatch, doc.slides.length, index, pasteElement, selectedId, selectedIds, setSelectedId, setSelectedIds, slide.elements, slide.id, duplicateMany]);
 
+  /**
+   * A new object goes into free space on the slide (D07), so it never covers the title or
+   * points. A chart, table, diagram, photo or 3D model with no room gets its own new slide.
+   */
+  function addPlaced(el: SlideElement, ownSlide: boolean) {
+    const placed = placeInFreeSpace(slide.elements, el);
+    if (placed || !ownSlide) {
+      const element = placed ?? el;
+      dispatch({ type: "add_element", slideId: slide.id, element });
+      setSelectedId(element.id);
+      return;
+    }
+    const fresh = buildSlide("bullets", { title: "New slide" }, () => newId("el"));
+    fresh.id = newId("sl");
+    fresh.elements = fresh.elements.filter((e) => e.type !== "text" || e.content.trim());
+    const element = placeInFreeSpace(fresh.elements, el) ?? el;
+    fresh.elements.push(element);
+    dispatch({ type: "insert_built_slide", afterSlideId: slide.id, slide: fresh });
+    setActiveIndex(index + 1);
+    setSelectedId(element.id);
+    setPlaceNote(`Slide ${index + 1} had no free space, so it went on a new slide ${index + 2}. Drag it back, or switch slide ${index + 1} to a layout with room.`);
+  }
   function addText() {
-    const el = newTextElement();
-    dispatch({ type: "add_element", slideId: slide.id, element: el });
-    setSelectedId(el.id);
+    addPlaced(newTextElement(), false);
   }
   function addPhoto(choice: PhotoChoice, altText: string) {
-    const el = newImageElement(choice, altText);
-    dispatch({ type: "add_element", slideId: slide.id, element: el });
-    setSelectedId(el.id);
+    addPlaced(newImageElement(choice, altText), true);
   }
   function addModel(source: ModelSource, altText: string) {
-    const el = newModelElement(source, altText);
-    dispatch({ type: "add_element", slideId: slide.id, element: el });
-    setSelectedId(el.id);
+    addPlaced(newModelElement(source, altText), true);
   }
   function openAi(draft?: string, scope?: CopilotScope) {
     setSideTab("ai");
@@ -241,8 +291,7 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
   }
   function addVisual(kind: "chart" | "table" | "diagram", type?: string) {
     const el = kind === "chart" ? newChartElement(type as ChartElement["chartType"] | undefined) : kind === "table" ? newTableElement() : newDiagramElement(type as DiagramElement["diagramType"] | undefined);
-    dispatch({ type: "add_element", slideId: slide.id, element: el });
-    setSelectedId(el.id);
+    addPlaced(el, true);
   }
   function addShape(shape: ShapeElement["shape"]) {
     const el = newShapeElement(shape);
@@ -338,6 +387,13 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
         </div>
       )}
 
+      {placeNote && (
+        <div role="status" className="flex items-center justify-between gap-2 bg-[var(--ed-subtle)] px-4 py-1.5 text-[12px] text-[var(--ed-ink)]">
+          <span>{placeNote}</span>
+          <button type="button" onClick={() => setPlaceNote(null)} aria-label="Dismiss" className="border-0 bg-transparent text-[16px]">×</button>
+        </div>
+      )}
+
       {/* Workspace */}
       <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[190px_minmax(0,1fr)_300px]">
         <div className="hidden min-h-0 border-r border-[var(--ed-line)] bg-[var(--ed-surface)] p-3 md:block">
@@ -414,13 +470,13 @@ export function Editor({ initialDeck, initialSlide = 0, target = LOCAL, onRestor
                     if (i >= 0) activate(i);
                     openAi(instruction, i >= 0 ? "slide" : "deck");
                   }} />
-                <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} />
+                <HealthPanel issues={issues} activeSlideId={slide.id} onGo={goToIssue} onFix={fixIssue} note={repairNote} />
               </>
             )}
           </div>
         </div>
       </div>
-      <OverflowProbe slides={doc.slides} theme={theme} onMeasure={setOverflow} />
+      <OverflowProbe slides={doc.slides} theme={theme} onMeasure={setOverflow} onSettled={onSettled} />
       {cloudId && showVersions && (
         <VersionsDialog presentationId={cloudId} onClose={() => setShowVersions(false)} beforeAction={persistence.saveNow} currentRevision={persistence.revision}
           onRestored={(deck, revision) => { setShowVersions(false); onRestored?.(deck, revision); }} />

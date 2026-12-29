@@ -490,7 +490,15 @@ The reviewer scored the third Decko deck ("History of the Internet", made after 
 - **Icons:** cards show a fitting icon (108 to choose from) instead of a number when the AI picks them; all cards or none.
 - **Sample slides:** the AI sees two finished slides for the deck's kind (teaching, business, technical) to match their quality, never their content.
 - **Real-Gemini check** (Python file handling, sleep for students, bakery business plan; 7 runs): the first runs found a fake code slide in the sleep deck, three "# placeholder" code slides in the bakery deck and 1-word speaker notes — fixed (code only in technical decks and only real code; notes rebuilt from the outline). Final runs: Python deck with 3 code slides (reading, `with`, errors); no code in the other decks; icons on half the card slides (bakery: map pin, people, money; leaf, award, book), the rest numbered.
-- **Part 2 (next):** D05 template overflow false positive, D06 shrink-to-fit re-check, D07 new chart over the title, D13 template quality.
+- **Part 2:** see below.
+
+### v4 Sprint 20C part 2 — no blank areas, editor fixes, templates (2026-12-28, branch `feat/s20c-editor-fixes`, ADR-049)
+- **No more headings without content:** card headings and texts written apart are joined again; diagrams with names only get their details from the slide's points; switching layouts in the editor never shows "Step 1/2/3", an empty grid, empty headers or an empty number.
+- **D05:** template slides are no longer flagged for problems they don't have (quote mark, placeholder figures, short placeholder slides); every template opens clean.
+- **D06:** Shrink to fit keeps shrinking until the text fits (not below readable size) and says whether it's fixed or what's left.
+- **D07:** new charts, tables, diagrams, photos and 3D models go into free space; on a full slide they get a new slide.
+- **Resize handles:** four corners and four side midpoints on everything you select, as in PowerPoint; Shift on a corner keeps proportions.
+- **D13:** all six templates rebuilt with varied layouts (icon cards, key figures, columns, numbered lists, key words); no empty photo frames.
 
 ### v4 Sprint 19C — quality pipeline, readable text, timelines (2026-12-27, branch `feat/s19c-quality`, ADR-045)
 - **Render → Inspect → Repair → Validate** before every AI deck is delivered: each slide is built and inspected (overflow, broken words, body text under ~16 pt); a slide that does not fit switches to a roomier layout; slides that still fail go to one AI call that shortens them (at most one per deck); anything left moves into the speaker notes — nothing is cut silently. Regenerate and Copilot slides get the code repairs. The Check tab shows broken words, small body text, short / long / repeating notes and years out of order; the export dialog already sends you to Review issues first.

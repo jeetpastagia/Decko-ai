@@ -57,7 +57,7 @@ describe("template catalog", () => {
 
   it("describes its structure for the AI and remembers the choice for /create", () => {
     const s = templateStructure(getTemplate("startup-pitch")!);
-    expect(s[1]).toEqual({ position: 2, role: "Problem: The problem you solve", layout: "bullets" });
+    expect(s[1]).toEqual({ position: 2, role: "Problem: The problem you solve", layout: "cards" });
     saveTemplateChoice("lesson");
     expect(readTemplateChoice()).toBe("lesson");
     sessionStorage.setItem("decko:template-choice:v1", "nope");
@@ -71,7 +71,7 @@ describe("AI with a template", () => {
   it("sends the template's structure and suggested layouts, and keeps its motion", async () => {
     const seen: StructuredRequest[] = [];
     const outline = await generateOutline(createMockProvider((input) => { seen.push(input); return { title: "Recycle", slides: Array.from({ length: 8 }, (_, i) => ({ title: `S${i + 1}` })) }; }), request, 1000);
-    expect((seen[0].user as { templateStructure: unknown[] }).templateStructure).toHaveLength(8);
+    expect((seen[0].user as { templateStructure: unknown[] }).templateStructure).toHaveLength(9);
     expect(seen[0].system).toContain("templateStructure");
 
     const calls: StructuredRequest[] = [];
@@ -82,7 +82,7 @@ describe("AI with a template", () => {
     }), request, outline, 1000);
     const writes = calls.flatMap((c) => (c.user as { writeSlides: { suggestedLayout?: string }[] }).writeSlides);
     expect(writes[0].suggestedLayout).toBe("title");
-    expect(writes[1].suggestedLayout).toBe("bullets");
+    expect(writes[1].suggestedLayout).toBe("cards");
     expect(writes.at(-1)!.suggestedLayout).toBe("closing");
     expect(deck.motion).toMatchObject({ style: "cinematic", world: "space" });
   });

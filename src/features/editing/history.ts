@@ -51,6 +51,11 @@ function mergeKey(op: Operation): string | null {
       return `notes:${op.slideId}`;
     case "rename_deck":
       return "rename";
+    case "batch": {
+      // A batch of mergeable edits (dragging a left or top resize handle moves and resizes) merges too.
+      const keys = op.ops.map(mergeKey);
+      return keys.length && keys.every((k) => k !== null) ? `batch:${keys.join("|")}` : null;
+    }
     default:
       return null;
   }

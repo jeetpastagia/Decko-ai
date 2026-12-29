@@ -17,10 +17,12 @@ type Props = {
   activeSlideId: string;
   onGo: (issue: Issue) => void;
   onFix: (issue: Issue) => void;
+  /** What the last "Shrink text to fit" did: fixed, or what's left (D06). */
+  note?: { ok: boolean; text: string } | null;
 };
 
 /** Right-hand "Check" tab: lists deck problems; click one to jump to it. */
-export function HealthPanel({ issues, activeSlideId, onGo, onFix }: Props) {
+export function HealthPanel({ issues, activeSlideId, onGo, onFix, note }: Props) {
   const [showTips, setShowTips] = useState(false);
   const errors = issues.filter((i) => i.severity === "error").length;
   const warnings = issues.filter((i) => i.severity === "warning").length;
@@ -36,6 +38,10 @@ export function HealthPanel({ issues, activeSlideId, onGo, onFix }: Props) {
       <label className="mt-2 flex items-center gap-2 text-[11px] text-[var(--ed-ink2)]">
         <input type="checkbox" checked={showTips} onChange={(e) => setShowTips(e.target.checked)} /> Show tips
       </label>
+      <p role="status" className={note ? `mt-2 mb-0 flex items-start gap-2 rounded-lg px-2.5 py-2 text-[11px] leading-snug ${note.ok ? "bg-[var(--ed-good-bg)] text-[var(--ed-good)]" : "border border-[var(--ed-line)] bg-[var(--ed-subtle)] text-[var(--ed-ink)]"}` : "sr-only"}>
+        {note && (note.ok ? <CheckCircle2 size={13} className="mt-px shrink-0" /> : <AlertTriangle size={13} className="mt-px shrink-0 text-[var(--ed-warn)]" />)}
+        {note?.text}
+      </p>
 
       {visible.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 rounded-lg bg-[var(--ed-good-bg)] px-3 py-2.5 text-[12px] text-[var(--ed-good)]">

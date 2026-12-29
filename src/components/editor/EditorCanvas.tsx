@@ -7,7 +7,7 @@ import { ModelMode } from "@/slide-engine/renderer/ModelBox";
 import type { Slide, SlideElement, TextElement } from "@/slide-engine/schema";
 import type { Theme } from "@/slide-engine/themes";
 import type { Operation } from "@/features/editing/operations";
-import { snapMove, snapResize, type Guide } from "@/features/editing/snapping";
+import { HANDLES, resizeFrom, snapMove, type Guide, type Handle } from "@/features/editing/snapping";
 import { clickTarget, elementsInBox, withGroup } from "@/features/editing/arrange";
 
 type Props = {
@@ -31,7 +31,7 @@ type BoxDrag = { x0: number; y0: number; x1: number; y1: number; rect: DOMRect; 
 
 const isBackground = (el: SlideElement) => el.width >= 99 && el.height >= 99;
 
-type Drag = { kind: "move" | "resize" | "rotate"; id: string; startX: number; startY: number; orig: SlideElement; rect: DOMRect; /** move: every selected element at drag start */ group: SlideElement[] };
+type Drag = { kind: "move" | "resize" | "rotate"; id: string; startX: number; startY: number; orig: SlideElement; rect: DOMRect; /** move: every selected element at drag start */ group: SlideElement[]; /** resize: which handle */ handle?: Handle };
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -43,7 +43,8 @@ function describe(el: SlideElement) {
 
 /**
  * Interactive canvas: the real SlideRenderer underneath, plus a transparent
- * overlay of selectable boxes. Drag to move, corner handle to resize,
+ * overlay of selectable boxes. Drag to move, any of the eight handles (corners
+ * and side midpoints, as in PowerPoint) to resize,
  * double-click (or Enter) to edit text in place.
  */
 export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onSelectIds, dispatch, overflowIds, onRefine, onDuplicate }: Props) {
@@ -70,7 +71,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
   // Leave text-editing mode when the slide or selection changes.
   const editing = editingId && editingId === selectedId ? (slide.elements.find((e) => e.id === editingId) as TextElement | undefined) : undefined;
 
-  function startDrag(event: PointerEvent, el: SlideElement, kind: Drag["kind"]) {
+  function startDrag(event: PointerEvent, el: SlideElement, kind: Drag["kind"], handle?: Handle) {
     if (event.button !== 0 || !surfaceRef.current) return;
     event.stopPropagation();
     pointerFocusRef.current = true;
@@ -97,7 +98,7 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
     if (el.locked || editing) return;
     (event.target as Element).setPointerCapture(event.pointerId);
     const group = slide.elements.filter((e) => selection.includes(e.id) && !e.locked);
-    dragRef.current = { kind, id: el.id, startX: event.clientX, startY: event.clientY, orig: el, rect: surfaceRef.current.getBoundingClientRect(), group };
+    dragRef.current = { kind, id: el.id, startX: event.clientX, startY: event.clientY, orig: el, rect: surfaceRef.current.getBoundingClientRect(), group, handle };
   }
 
   function onPointerMove(event: PointerEvent) {
@@ -146,9 +147,13 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
       setGuides(snapped.guides);
       dispatch({ type: "move_element", slideId: slide.id, elementId: drag.id, x: r(snapped.x), y: r(snapped.y) });
     } else {
-      const snapped = snapResize({ ...drag.orig, width: drag.orig.width + dx, height: drag.orig.height + dy }, others, threshold);
-      setGuides(snapped.guides);
-      dispatch({ type: "resize_element", slideId: slide.id, elementId: drag.id, width: r(snapped.width), height: r(snapped.height) });
+      const next = resizeFrom(drag.orig, drag.handle ?? { h: 1, v: 1 }, dx, dy, others, threshold, event.shiftKey);
+      setGuides(next.guides);
+      const resize: Operation = { type: "resize_element", slideId: slide.id, elementId: drag.id, width: r(next.width), height: r(next.height) };
+      // A left or top handle moves the box too: one change, so one undo step.
+      if (drag.handle?.h === -1 || drag.handle?.v === -1) {
+        dispatch({ type: "batch", ops: [{ type: "move_element", slideId: slide.id, elementId: drag.id, x: r(next.x), y: r(next.y) }, resize] });
+      } else dispatch(resize);
     }
   }
 
@@ -246,11 +251,17 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
                     className="absolute -top-6 left-1/2 h-3.5 w-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-white bg-[var(--ed-accent)] shadow after:absolute after:top-full after:left-1/2 after:h-2.5 after:w-px after:-translate-x-1/2 after:bg-[var(--ed-accent)]" />
                 )}
                 {selected && selectedId === el.id && !el.locked && !editing && (
-                  <span
-                    aria-hidden
-                    onPointerDown={(e) => startDrag(e, el, "resize")}
-                    className="absolute -right-1.5 -bottom-1.5 h-3 w-3 cursor-nwse-resize rounded-sm border-2 border-white bg-[var(--ed-accent)] shadow"
-                  />
+                  HANDLES.map(({ name, handle, cursor }) => (
+                    <span
+                      key={name}
+                      aria-hidden
+                      data-handle={name}
+                      title={handle.h && handle.v ? "Drag to resize (Shift keeps the proportions)" : "Drag to resize"}
+                      onPointerDown={(e) => startDrag(e, el, "resize", handle)}
+                      className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-white bg-[var(--ed-accent)] shadow"
+                      style={{ left: `${(handle.h + 1) * 50}%`, top: `${(handle.v + 1) * 50}%`, cursor }}
+                    />
+                  ))
                 )}
               </div>
             );
@@ -304,10 +315,10 @@ export function EditorCanvas({ slide, slideIndex, total, theme, selectedIds, onS
         ) : null;
       })()}
       <p className="mt-2 text-[11px] text-[var(--ed-muted)] [@media(pointer:coarse)]:hidden">
-        Click to select · drag to move (snaps to guides; hold Alt for free placement) · corner to resize · double-click to edit text · press ? for all shortcuts
+        Click to select · drag to move (snaps to guides; hold Alt for free placement) · drag a corner or side handle to resize · double-click to edit text · press ? for all shortcuts
       </p>
       <p className="mt-2 hidden text-[11px] text-[var(--ed-muted)] [@media(pointer:coarse)]:block">
-        Tap to select · drag to move · drag a corner to resize · double-tap to edit text
+        Tap to select · drag to move · drag a handle to resize · double-tap to edit text
       </p>
     </div>
   );
