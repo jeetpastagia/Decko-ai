@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, FileImage, FileText, Link2, Loader2, Presentation, Share2, X } from "lucide-react";
 import type { PresentationDocument } from "@/slide-engine/schema";
+import { parseSlideRange } from "@/features/export/pdf";
 import { getTheme } from "@/slide-engine/themes";
 import { createShare, getShare, shareUrl, stopShare } from "@/features/presentations/sharing";
 
@@ -36,13 +37,13 @@ type Props = {
 
 const formats: { id: Format; label: string; note: string; Icon: typeof Presentation }[] = [
   { id: "pptx", label: "PowerPoint (.pptx)", note: "Editable: text, charts and tables stay editable", Icon: Presentation },
-  { id: "pdf", label: "PDF", note: "To print or send. Opens the print view", Icon: FileText },
+  { id: "pdf", label: "PDF", note: "To print or send. Downloads one page per slide", Icon: FileText },
   { id: "png", label: "Images (.png)", note: "Sharp picture per slide, 1920 × 1080", Icon: FileImage },
   { id: "jpg", label: "Images (.jpg)", note: "Smaller picture per slide, 1920 × 1080", Icon: FileImage }
 ];
 
 const tabBtn = (on: boolean) => `flex items-center gap-1.5 rounded-lg border-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]" : "bg-transparent text-[var(--ed-muted)] hover:text-[var(--ed-ink)]"}`;
-const primary = "flex w-full items-center justify-center gap-2 rounded-lg border-0 bg-[var(--ed-accent)] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[var(--ed-accent-hover)] disabled:opacity-60";
+const primary = "flex w-full items-center justify-center gap-2 rounded-lg border-0 bg-[var(--ed-accent)] px-4 py-2.5 text-[13px] font-semibold text-[var(--ed-on-accent)] hover:bg-[var(--ed-accent-hover)] disabled:opacity-60";
 
 export function ShareExportDialog(props: Props) {
   const { open, tab, onTab, onClose } = props;
@@ -88,37 +89,47 @@ export function fontsToInstall(doc: PresentationDocument): string[] {
 
 function ExportTab({ doc, slideIndex, problemCount, onReview, prepare, printQuery, onClose }: Props) {
   const [format, setFormat] = useState<Format>("pptx");
-  const [range, setRange] = useState<"all" | "current">("all");
+  const [range, setRange] = useState<"all" | "current" | "custom">("all");
+  const [custom, setCustom] = useState("");
   const [notes, setNotes] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const pdf = format === "pdf";
-  const indexes = range === "current" && !pdf ? [slideIndex] : doc.slides.map((_, i) => i);
+  const total = doc.slides.length;
+  const customIndexes = range === "custom" ? parseSlideRange(custom, total) : null;
+  const indexes = range === "current" ? [slideIndex] : range === "custom" ? customIndexes ?? [] : doc.slides.map((_, i) => i);
+  const rangeBad = range === "custom" && customIndexes === null;
+
+  /** The print view: real text you can select and search, through the browser's own PDF printer. */
+  async function openPrint() {
+    setError(null);
+    // Open the tab inside the click (so it isn't blocked), then point it at the print view once saved.
+    const tabWin = window.open("", "_blank");
+    const saved = await prepare();
+    const url = `/print?auto=1${printQuery}`;
+    if (tabWin) { tabWin.opener = null; tabWin.location.href = url; } else window.open(url, "_blank", "noopener");
+    if (!saved) setError("Your latest changes aren't saved yet, so the PDF may be missing them.");
+    else onClose();
+  }
 
   async function run() {
     setError(null);
-    if (pdf) {
-      // Open the tab inside the click (so it isn't blocked), then point it at the print view once saved.
-      const tabWin = window.open("", "_blank");
-      const saved = await prepare();
-      const url = `/print?auto=1${printQuery}`;
-      if (tabWin) { tabWin.opener = null; tabWin.location.href = url; } else window.open(url, "_blank", "noopener");
-      if (!saved) setError("Your latest changes aren't saved yet, so the PDF may be missing them.");
-      else onClose();
-      return;
-    }
+    if (rangeBad || indexes.length === 0) { setError(`Type slide numbers from 1 to ${total}, like 1-3, 5.`); return; }
+    const progress = (done: number, all: number) => all > 1 && setBusy(`Drawing slide ${done} of ${all}…`);
     setBusy(format === "pptx" ? "Creating PowerPoint…" : "Drawing slides…");
     try {
       if (format === "pptx") {
         const { downloadPptx } = await import("@/features/export/pptx");
         await downloadPptx(doc, { indexes, notes });
+      } else if (format === "pdf") {
+        const { downloadPdf } = await import("@/features/export/images");
+        await downloadPdf(doc, indexes, progress);
       } else {
         const { downloadSlideImages } = await import("@/features/export/images");
-        await downloadSlideImages(doc, format, indexes, (done, total) => total > 1 && setBusy(`Drawing slide ${done} of ${total}…`));
+        await downloadSlideImages(doc, format, indexes, progress);
       }
       onClose();
     } catch {
-      setError(format === "pptx" ? "Couldn't create the PowerPoint file. Please try again." : "Couldn't create the pictures. Please try again.");
+      setError(format === "pptx" ? "Couldn't create the PowerPoint file. Please try again." : format === "pdf" ? "Couldn't create the PDF. Please try again, or use the print view." : "Couldn't create the pictures. Please try again.");
     } finally {
       setBusy(null);
     }
@@ -144,11 +155,29 @@ function ExportTab({ doc, slideIndex, problemCount, onReview, prepare, printQuer
       </div>
       <div role="radiogroup" aria-labelledby="export-range-label" className="border-t border-[var(--ed-line-soft)] pt-3">
         <span id="export-range-label" className="mb-1.5 block text-[12px] font-bold">Slides</span>
-        <div className="flex gap-4 text-[12px]">
-          <label className="flex items-center gap-1.5"><input type="radio" name="export-range" checked={range === "all" || pdf} onChange={() => setRange("all")} className="accent-[var(--ed-accent)]" /> All slides ({doc.slides.length})</label>
-          <label className={`flex items-center gap-1.5 ${pdf ? "opacity-50" : ""}`}><input type="radio" name="export-range" disabled={pdf} checked={range === "current" && !pdf} onChange={() => setRange("current")} className="accent-[var(--ed-accent)]" /> Current slide ({slideIndex + 1})</label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
+          <label className="flex items-center gap-1.5"><input type="radio" name="export-range" checked={range === "all"} onChange={() => setRange("all")} className="accent-[var(--ed-accent)]" /> All slides ({total})</label>
+          <label className="flex items-center gap-1.5"><input type="radio" name="export-range" checked={range === "current"} onChange={() => setRange("current")} className="accent-[var(--ed-accent)]" /> Current slide ({slideIndex + 1})</label>
+          <label className="flex items-center gap-1.5"><input type="radio" name="export-range" checked={range === "custom"} onChange={() => setRange("custom")} className="accent-[var(--ed-accent)]" /> Slides</label>
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="Slide numbers to export"
+            aria-invalid={rangeBad && custom.trim() !== "" ? true : undefined}
+            placeholder={`e.g. 1-3, ${Math.min(5, total)}`}
+            value={custom}
+            onFocus={() => setRange("custom")}
+            onChange={(e) => { setCustom(e.target.value); setRange("custom"); }}
+            className={`w-28 rounded-md border bg-[var(--ed-surface)] px-2 py-1 text-[12px] ${rangeBad && custom.trim() !== "" ? "border-[var(--ed-bad)]" : "border-[var(--ed-line)]"}`}
+          />
         </div>
       </div>
+      {format === "pdf" && (
+        <p className="m-0 text-[11px] text-[var(--ed-muted)]">
+          Each page is a picture of the slide, so it looks exactly like the editor. Need text you can select or search?{" "}
+          <button type="button" onClick={() => void openPrint()} className="border-0 bg-transparent p-0 font-semibold text-[var(--ed-accent)] underline">Open the print view</button> and save as PDF there.
+        </p>
+      )}
       {format === "pptx" && fontsToInstall(doc).length > 0 && (
         <p className="m-0 text-[11px] text-[var(--ed-muted)]">
           This deck uses {fontsToInstall(doc).join(" and ")}. If PowerPoint doesn&apos;t have {fontsToInstall(doc).length > 1 ? "them" : "it"}, it swaps in another font and text can wrap differently.{" "}
@@ -238,7 +267,7 @@ function ShareTab({ doc, cloudId, saveToAccount, canSignIn = false }: Props) {
               <span className="sr-only">Share link</span>
               <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-lg border border-[var(--ed-line)] bg-[var(--ed-subtle)] px-2.5 py-2 font-mono text-[11px]" />
             </label>
-            <button type="button" onClick={() => void copy()} className="flex shrink-0 items-center gap-1 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-white">
+            <button type="button" onClick={() => void copy()} className="flex shrink-0 items-center gap-1 rounded-lg border-0 bg-[var(--ed-accent)] px-3 text-[12px] font-semibold text-[var(--ed-on-accent)]">
               {copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}
             </button>
           </div>

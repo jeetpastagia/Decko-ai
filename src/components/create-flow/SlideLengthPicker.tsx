@@ -25,7 +25,7 @@ export function SlideLengthPicker({ value, onChange }: { value: Value; onChange:
           return (
             <button key={id} type="button" role="radio" aria-checked={selected} onClick={() => onChange({ lengthMode: id })}
               className={`choice flex items-start gap-2 rounded-xl border-2 bg-[var(--ed-surface)] p-2.5 text-left ${selected ? "border-[var(--ed-accent)] bg-[var(--ed-accent-soft)]" : "border-[var(--ed-line)]"}`}>
-              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${selected ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]"}`}><Icon size={14} /></span>
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${selected ? "bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "bg-[var(--ed-accent-soft)] text-[var(--ed-accent)]"}`}><Icon size={14} /></span>
               <span className="min-w-0">
                 <span className="block text-[12px] font-bold text-[var(--ed-ink)]">{label}</span>
                 <span className="block text-[10.5px] text-[var(--ed-muted)]">{hint}</span>
@@ -45,7 +45,7 @@ export function SlideLengthPicker({ value, onChange }: { value: Value; onChange:
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Talk length in minutes">
               {DURATION_PRESETS.map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={value.durationMinutes === m} onClick={() => onChange({ durationMinutes: m })}
-                  className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold ${value.durationMinutes === m ? "border-[var(--ed-accent)] bg-[var(--ed-accent)] text-white" : "border-[var(--ed-line)] bg-[var(--ed-surface)] text-[var(--ed-ink2)]"}`}>
+                  className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold ${value.durationMinutes === m ? "border-[var(--ed-accent)] bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "border-[var(--ed-line)] bg-[var(--ed-surface)] text-[var(--ed-ink2)]"}`}>
                   {m} min
                 </button>
               ))}

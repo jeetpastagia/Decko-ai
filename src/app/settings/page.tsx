@@ -75,7 +75,7 @@ export default function SettingsPage() {
                 return (
                   <button key={id} type="button" role="radio" aria-checked={on} onClick={() => setMotion(id)}
                     className={`choice flex items-center gap-3 rounded-xl border-2 bg-[var(--ed-surface)] p-3 text-left ${on ? "border-[var(--ed-accent)]" : "border-[var(--ed-line)]"}`}>
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${on ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-subtle)] text-[var(--ed-muted)]"}`}><Sparkles size={16} aria-hidden /></span>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${on ? "bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "bg-[var(--ed-subtle)] text-[var(--ed-muted)]"}`}><Sparkles size={16} aria-hidden /></span>
                     <span><b className="block text-[13px] text-[var(--ed-ink)]">{label}</b><small className="block text-[11px] text-[var(--ed-muted)]">{hint}</small></span>
                   </button>
                 );
@@ -105,7 +105,7 @@ export default function SettingsPage() {
 
           <Card id="about-h" title="About Decko" hint={`Version ${appVersion}`}>
             <div className="flex flex-col gap-2">
-              <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" className={row}><CircleHelp size={15} /> Help &amp; feedback</a>
+              <Link href={FEEDBACK_URL} className={row}><CircleHelp size={15} /> Help &amp; feedback</Link>
             </div>
             <p className="m-0 mt-3 text-[11.5px] text-[var(--ed-faint)]">These settings are saved in this browser.</p>
           </Card>

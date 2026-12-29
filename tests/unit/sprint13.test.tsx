@@ -10,9 +10,9 @@ import type { PresentationDocument, SlideElement } from "@/slide-engine/schema";
 
 const supa = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@/lib/supabase/browser", () => ({ getBrowserSupabase: () => supa.value }));
-const exporters = vi.hoisted(() => ({ pptx: vi.fn(async () => {}), images: vi.fn(async () => {}) }));
+const exporters = vi.hoisted(() => ({ pptx: vi.fn(async () => {}), images: vi.fn(async () => {}), pdf: vi.fn(async () => {}) }));
 vi.mock("@/features/export/pptx", async (orig) => ({ ...(await orig<typeof import("@/features/export/pptx")>()), downloadPptx: exporters.pptx }));
-vi.mock("@/features/export/images", async (orig) => ({ ...(await orig<typeof import("@/features/export/images")>()), downloadSlideImages: exporters.images }));
+vi.mock("@/features/export/images", async (orig) => ({ ...(await orig<typeof import("@/features/export/images")>()), downloadSlideImages: exporters.images, downloadPdf: exporters.pdf }));
 
 import { loadSharedDeck, shareUrl, SHARE_TOKEN } from "@/features/presentations/sharing";
 import { ShareExportDialog } from "@/components/editor/ShareExportDialog";
@@ -26,6 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   exporters.pptx.mockClear();
   exporters.images.mockClear();
+  exporters.pdf.mockClear();
   supa.value = null;
 });
 
@@ -157,7 +158,22 @@ describe("Share & export dialog", () => {
     expect(exporters.images.mock.calls[0].slice(1, 3)).toEqual(["png", base.doc.slides.map((_, i) => i)]);
   });
 
-  it("warns about problems, saves first, then opens the PDF view", async () => {
+  it("downloads a PDF of the typed slides and rejects slides that don't exist", async () => {
+    render(<ShareExportDialog {...base} tab="export" problemCount={0} />);
+    fireEvent.click(screen.getByRole("radio", { name: /^PDF/ }));
+    const field = screen.getByLabelText("Slide numbers to export");
+    fireEvent.change(field, { target: { value: "99" } });
+    fireEvent.click(screen.getByRole("button", { name: "Export presentation" }));
+    expect(await screen.findByText(/Type slide numbers from 1 to/)).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(exporters.pdf).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "2, 1 - 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Export presentation" }));
+    await waitFor(() => expect(exporters.pdf).toHaveBeenCalled());
+    expect(exporters.pdf.mock.calls[0].slice(0, 2)).toEqual([base.doc, [0, 1]]);
+  });
+
+  it("warns about problems, saves first, then opens the print view", async () => {
     const tab = { opener: {}, location: { href: "" } };
     const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     const prepare = vi.fn(async () => true);
@@ -165,8 +181,8 @@ describe("Share & export dialog", () => {
     render(<ShareExportDialog {...base} tab="export" problemCount={2} prepare={prepare} printQuery="&id=abc" onReview={onReview} />);
     expect(screen.getByText(/2 problems were/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /^PDF/ }));
-    expect(screen.getByLabelText(/Current slide/)).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Export anyway" }));
+    expect(screen.getByLabelText(/Current slide/)).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Open the print view" }));
     expect(open).toHaveBeenCalledWith("", "_blank");
     await waitFor(() => expect(tab.location.href).toBe("/print?auto=1&id=abc"));
     expect(prepare).toHaveBeenCalled();

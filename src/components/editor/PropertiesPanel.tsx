@@ -23,6 +23,7 @@ import { contrastRatio } from "@/slide-engine/validation/contrast";
 import { NumberField } from "@/components/ui/NumberField";
 import { alignMoves, distributeMoves, type AlignEdge } from "@/features/editing/arrange";
 import { ColorPicker } from "@/components/ui/ColorPicker";
+import { rememberSection, sectionOpen } from "./panel-prefs";
 import type { Operation } from "@/features/editing/operations";
 
 type Props = {
@@ -43,11 +44,15 @@ type Props = {
 const field = "w-full rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1.5 text-[12px] text-[var(--ed-ink)] focus:border-[var(--ed-focus)] focus:outline-none";
 const labelCls = "mb-1 block text-[10px] font-bold tracking-wide text-[var(--ed-muted)]";
 
-/** A collapsible panel section (owner review page 4). Open by default. */
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/**
+ * A collapsible panel section (owner review page 4). Sprint 21 part 2 (D12): the fold is
+ * remembered per section in this browser, and sections used less start folded.
+ */
+function Section({ id, title, hint, defaultOpen = true, children }: { id: string; title: string; hint?: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(() => sectionOpen(id, defaultOpen));
   return (
-    <details open className="group/section border-b border-[var(--ed-line-soft)]">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 hover:bg-[var(--ed-subtle)] [&::-webkit-details-marker]:hidden">
+    <details open={open} data-section={id} onToggle={(e) => { const now = e.currentTarget.open; if (now !== open) { setOpen(now); rememberSection(id, now); } }} className="group/section border-b border-[var(--ed-line-soft)]">
+      <summary title={hint ? `${hint} Click to ${open ? "fold" : "open"}.` : `Click to ${open ? "fold" : "open"}.`} className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 hover:bg-[var(--ed-subtle)] [&::-webkit-details-marker]:hidden">
         <h3 className="m-0 text-[11px] font-extrabold tracking-wide text-[var(--ed-ink)]">{title}</h3>
         <ChevronRight size={14} aria-hidden className="text-[var(--ed-faint)] transition-transform group-open/section:rotate-90" />
       </summary>
@@ -177,6 +182,8 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
   const listOn = isListStyle(el.style.listStyle);
   const letterValue = String(letterSpacings.reduce((best, [v]) => Math.abs(v - (el.style.letterSpacing ?? 0)) < Math.abs(best - (el.style.letterSpacing ?? 0)) ? v : best, 0));
   return (
+    <>
+    <Section key="text" id="text" title="Text" hint="What the box says, and an optional link.">
     <div className="space-y-3">
       <label className="block">
         <span className={labelCls}>TEXT</span>
@@ -184,6 +191,10 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
           onChange={(e) => dispatch({ type: "update_text", slideId, elementId: el.id, content: e.target.value })} />
       </label>
       <LinkField key={el.id} el={el} slideId={slideId} dispatch={dispatch} />
+    </div>
+    </Section>
+    <Section key="font" id="font" title="Font" hint="Typeface, size, weight, bold, italic and letter case.">
+    <div className="space-y-3">
       <label className="block">
         <span className={labelCls}>FONT</span>
         <select className={field} value={fontValue} onChange={(e) => onFont(e.target.value)}
@@ -214,7 +225,7 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
           <ToggleButton label="Bold" pressed={el.style.fontWeight >= 700} onClick={() => style({ fontWeight: el.style.fontWeight >= 700 ? 400 : 700 })}><Bold size={14} /></ToggleButton>
           <ToggleButton label="Italic" pressed={Boolean(el.style.italic)} onClick={() => style({ italic: !el.style.italic })}><Italic size={14} /></ToggleButton>
           <ToggleButton label="Underline" pressed={Boolean(el.style.underline)} onClick={() => style({ underline: !el.style.underline })}><Underline size={14} /></ToggleButton>
-          <select aria-label="Letter case" className={`${field} ml-1 w-auto flex-1`} value={el.style.textCase ?? "none"} onChange={(e) => style({ textCase: e.target.value as TextStyle["textCase"] })}>
+          <select aria-label="Letter case" title="Letter case" className={`${field} ml-1 w-auto flex-1`} value={el.style.textCase ?? "none"} onChange={(e) => style({ textCase: e.target.value as TextStyle["textCase"] })}>
             <option value="none">Aa As typed</option>
             <option value="uppercase">AA UPPERCASE</option>
             <option value="capitalize">Aa Title Case</option>
@@ -223,27 +234,31 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
           <ToggleButton label="Clear formatting" pressed={false} onClick={() => style({ italic: false, underline: false, textCase: "none", letterSpacing: 0, customColor: undefined, customFont: undefined })}><RemoveFormatting size={14} /></ToggleButton>
         </div>
       </div>
+    </div>
+    </Section>
+    <Section key="paragraph" id="paragraph" title="Paragraph" hint="Alignment, spacing and lists.">
+    <div className="space-y-3">
       <div>
         <span className={labelCls}>ALIGN</span>
         <div className="flex gap-1" role="group" aria-label="Text alignment">
           {([["left", AlignLeft], ["center", AlignCenter], ["right", AlignRight]] as const).map(([value, Icon]) => (
             <ToggleButton key={value} label={`Align ${value}`} pressed={el.style.align === value} onClick={() => style({ align: value })}><Icon size={14} /></ToggleButton>
           ))}
-          <select aria-label="Vertical alignment" className={`${field} ml-1 w-auto flex-1`} value={el.style.verticalAlign} onChange={(e) => style({ verticalAlign: e.target.value as TextStyle["verticalAlign"] })}>
+          <select aria-label="Vertical alignment" title="Where the text sits in its box: top, middle or bottom" className={`${field} ml-1 w-auto flex-1`} value={el.style.verticalAlign} onChange={(e) => style({ verticalAlign: e.target.value as TextStyle["verticalAlign"] })}>
             <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option>
           </select>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label>
-          <span className={labelCls}>LINE SPACING</span>
+          <span className={labelCls} title="Space between lines, as a multiple of the text size">LINE SPACING</span>
           <select className={field} value={String(el.style.lineHeight ?? 1.3)} onChange={(e) => style({ lineHeight: Number(e.target.value) })}>
             {!lineSpacings.includes(el.style.lineHeight ?? 1.3) && <option value={String(el.style.lineHeight)}>{el.style.lineHeight}</option>}
             {lineSpacings.map((v) => <option key={v} value={String(v)}>{v.toFixed(2).replace(/0$/, "")}</option>)}
           </select>
         </label>
         <label>
-          <span className={labelCls}>LETTER SPACING</span>
+          <span className={labelCls} title="Space between letters">LETTER SPACING</span>
           <select className={field} value={letterValue} onChange={(e) => style({ letterSpacing: Number(e.target.value) })}>
             {letterSpacings.map(([v, label]) => <option key={v} value={String(v)}>{label}</option>)}
           </select>
@@ -270,10 +285,16 @@ function TextProperties({ el, slideId, theme, dispatch }: { el: TextElement; sli
         )}
         {listOn && <p className="m-0 mt-1 text-[10px] text-[var(--ed-faint)]">Each line of text becomes one item.</p>}
       </div>
+    </div>
+    </Section>
+    <Section key="text-colour" id="text-colour" title="Colour" hint="Text colour, with a warning if it is hard to read.">
+    <div className="space-y-3">
       <ColorPicker label="COLOUR" theme={theme} value={{ token: el.style.colorToken, custom: el.style.customColor }}
         onChange={(v) => style({ colorToken: v.token ?? el.style.colorToken, customColor: v.custom })} />
       <ContrastHint color={el.style.customColor ?? theme.colors[el.style.colorToken]} background={theme.colors.background} large={el.style.fontSize >= 32} />
     </div>
+    </Section>
+    </>
   );
 }
 
@@ -470,43 +491,43 @@ export function PropertiesPanel(props: Props) {
   return (
     <aside aria-label="Properties" className="h-full overflow-y-auto">
       {selection.length > 1 ? (
-        <Section title="Selection">
+        <Section key="selection" id="selection" title="Selection" hint="Align, distribute, group or delete the selected elements.">
           <MultiSelection els={selection} slideId={slide.id} dispatch={dispatch} onSelect={onSelect} />
         </Section>
       ) : selected ? (
         <>
-          <Section title={selected.type === "text" ? "Text" : selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type === "model" ? "3D model" : selected.type === "chart" ? "Chart" : selected.type === "table" ? "Table" : "Diagram"}>
-            {selected.type === "text" && <TextProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
+          {selected.type === "text" && <TextProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
+          {selected.type !== "text" && <Section key={selected.type} id={selected.type} title={selected.type === "shape" ? "Shape" : selected.type === "image" ? "Photo" : selected.type === "model" ? "3D model" : selected.type === "chart" ? "Chart" : selected.type === "table" ? "Table" : "Diagram"}>
             {selected.type === "shape" && <ShapeProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "image" && <ImageProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
             {selected.type === "model" && <ModelProperties el={selected} slideId={slide.id} theme={theme} dispatch={dispatch} />}
             {selected.type === "chart" && <ChartProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
             {selected.type === "table" && <TableProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
             {selected.type === "diagram" && <DiagramProperties el={selected} slideId={slide.id} dispatch={dispatch} />}
-          </Section>
-          <Section title="Position & size">
+          </Section>}
+          <Section key="geometry" id="geometry" title="Position & size" hint="Exact place, size and rotation, in % of the slide.">
             <GeometryFields el={selected} slideId={slide.id} dispatch={dispatch} />
           </Section>
-          <Section title="Arrange">
+          <Section key="arrange" id="arrange" title="Arrange" hint="Layer order and delete." defaultOpen={false}>
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "forward" })} className="flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px]"><ChevronUp size={12} /> Bring forward</button>
-              <button type="button" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "backward" })} className="flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px]"><ChevronDown size={12} /> Send backward</button>
-              <button type="button" onClick={() => { dispatch({ type: "delete_element", slideId: slide.id, elementId: selected.id }); onSelect(null); }} className="flex items-center gap-1 rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px] text-[var(--ed-bad)]"><Trash2 size={12} /> Delete</button>
+              <button type="button" title="Move in front of the element above it" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "forward" })} className="flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px]"><ChevronUp size={12} /> Bring forward</button>
+              <button type="button" title="Move behind the element under it" onClick={() => dispatch({ type: "reorder_element", slideId: slide.id, elementId: selected.id, direction: "backward" })} className="flex items-center gap-1 rounded-md border border-[var(--ed-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px]"><ChevronDown size={12} /> Send backward</button>
+              <button type="button" title="Delete (Del)" onClick={() => { dispatch({ type: "delete_element", slideId: slide.id, elementId: selected.id }); onSelect(null); }} className="flex items-center gap-1 rounded-md border border-[var(--ed-bad-line)] bg-[var(--ed-surface)] px-2 py-1 text-[11px] text-[var(--ed-bad)]"><Trash2 size={12} /> Delete</button>
             </div>
           </Section>
         </>
       ) : (
         <>
-          <Section title="Slide layout">
+          <Section key="layout" id="layout" title="Slide layout" hint="Switch this slide's layout; your text, notes and charts are kept.">
             <LayoutPicker slide={slide} theme={theme} dispatch={dispatch} />
           </Section>
-          <Section title={`Sources${slide.sources.length ? ` (${slide.sources.length})` : ""}`}>
+          <Section key="sources" id="sources" title={`Sources${slide.sources.length ? ` (${slide.sources.length})` : ""}`} hint="Where this slide's facts come from.">
             <SourcesSection key={slide.id} slide={slide} dispatch={dispatch} />
           </Section>
-          <Section title="Brand">
+          <Section key="brand" id="brand" title="Brand" hint="Your logo, colours and fonts on every slide." defaultOpen={Boolean(props.brand)}>
             <BrandPanel brand={props.brand} dispatch={dispatch} />
           </Section>
-          <Section title="Theme colours">
+          <Section key="theme-colours" id="theme-colours" title="Theme colours" hint="The colours of this deck's theme." defaultOpen={false}>
             <ThemeSwatches theme={theme} />
           </Section>
           <p className="m-0 px-4 py-3 text-[11px] text-[var(--ed-muted)]">Select something on the slide to edit it, or use Insert to add text, photos, 3D models, charts and more.</p>

@@ -5,6 +5,7 @@ import { AIError } from "@/lib/ai/types";
 import { crossSite } from "@/lib/api/with-user";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { getServerSupabase, getUserId } from "@/lib/supabase/server";
+import { recordDeckOutcome } from "@/features/usage/first-deck";
 import { consumeAiQuota, isPlatformFailure, quotaMessage, QuotaUnavailableError, refundAiQuota, untilReset, type AiKind } from "@/features/usage/quota";
 
 type Options<T> = {
@@ -30,7 +31,7 @@ export type Usage = { used: number; limit: number; resetsAt: string } | null;
 export async function guardGeneration<T>(
   request: Request,
   { kind, schema, burst, maxBytes }: Options<T>,
-  handler: (body: T, ctx: { requestId: string; usage: Usage; refund: (code: string) => Promise<{ refunded: boolean }> }) => Promise<Response>
+  handler: (body: T, ctx: { requestId: string; usage: Usage; refund: (code: string) => Promise<{ refunded: boolean }>; /** Deck route: a deck was made (for the first-deck metric). */ succeeded: (fallback: number) => Promise<void> }) => Promise<Response>
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
   if (crossSite(request)) return errorResponse("FORBIDDEN", "Request blocked.", requestId, 403);
@@ -70,9 +71,19 @@ export async function guardGeneration<T>(
     }
   }
 
+  // v4 Sprint 21 part 2: first-deck metric (counts and error codes only), for full decks.
+  let recorded = false;
+  const record = async (outcome: Parameters<typeof recordDeckOutcome>[1]) => {
+    if (!supabase || kind !== "deck" || recorded) return;
+    recorded = true;
+    await recordDeckOutcome(supabase, outcome);
+  };
+  const succeeded = (fallback: number) => record({ ok: true, fallback });
+
   // v4 Sprint 21: when Decko or the AI service fails (not a blocked topic), the try doesn't count.
   let refundedOnce = false;
   const refund = async (code: string) => {
+    await record({ ok: false, code });
     if (!supabase || refundedOnce || !isPlatformFailure(code)) return { refunded: false };
     refundedOnce = true;
     const refunded = await refundAiQuota(supabase, ticket);
@@ -81,7 +92,7 @@ export async function guardGeneration<T>(
   };
 
   try {
-    return await handler(body.data, { requestId, usage, refund });
+    return await handler(body.data, { requestId, usage, refund, succeeded });
   } catch (error) {
     const code = error instanceof AIError ? error.code : "INTERNAL_ERROR";
     return handleRouteError(error, requestId, await refund(code));

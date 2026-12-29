@@ -85,7 +85,7 @@ export function ProfileMenu() {
             <Link role="menuitem" href="/settings" className={item} onClick={() => setOpen(false)}><Settings size={16} /> Settings</Link>
             {signedIn && <Link role="menuitem" href="/account" className={item} onClick={() => setOpen(false)}><UserRound size={16} /> Account &amp; usage</Link>}
             <Link role="menuitem" href="/presentations" className={item} onClick={() => setOpen(false)}><Clock3 size={16} /> My presentations</Link>
-            <a role="menuitem" href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" className={item} onClick={() => setOpen(false)}><CircleHelp size={16} /> Help &amp; feedback</a>
+            <a role="menuitem" href={FEEDBACK_URL} className={item} onClick={() => setOpen(false)}><CircleHelp size={16} /> Help &amp; feedback</a>
           </div>
           <div className="border-t border-[var(--ed-line-soft)] px-3 py-2.5">
             <p className="m-0 mb-1.5 text-[10.5px] font-bold tracking-wide text-[var(--ed-faint)]">APPEARANCE</p>

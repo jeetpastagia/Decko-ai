@@ -144,7 +144,7 @@ export function ModelPicker({ theme, onClose, onPick }: Props) {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal?.();
   }, []);
-  const tabCls = (on: boolean) => `rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "bg-[var(--ed-accent)] text-white" : "bg-[var(--ed-line-soft)] text-[var(--ed-ink2)]"}`;
+  const tabCls = (on: boolean) => `rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${on ? "bg-[var(--ed-accent)] text-[var(--ed-on-accent)]" : "bg-[var(--ed-line-soft)] text-[var(--ed-ink2)]"}`;
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-labelledby="model-picker-title"
       className="m-auto w-[min(720px,94vw)] rounded-xl border border-[var(--ed-line)] p-0 shadow-2xl backdrop:bg-[#1b173c]/40">
