@@ -13,7 +13,8 @@ import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
 import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
-import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, visualFor } from "./visuals";
+import { honestChartNotes } from "./chart-notes";
+import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, separateDiagrams, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
 import { getTemplate, templateStructure } from "@/features/templates/catalog";
@@ -553,6 +554,14 @@ export async function generateDeckWithReport(
   for (const slide of slides) slide.id = newId("sl");
   // Claim tracking (Sprint 20B): every fact is looked for in the research, files, prompt and outline.
   trackFacts(slides, outline, request.topic, accessedAt);
+  // Honest chart notes (Sprint 22): a chart never names a source that isn't really there.
+  const notes = honestChartNotes(slides, {
+    prompt: request.topic,
+    files: outline.brief,
+    research: outline.research?.brief,
+    sourceNames: (outline.sources ?? []).flatMap((s) => [s.title, s.publisher ?? "", s.url ? hostOf(s.url) : ""])
+  });
+  if (notes) console.info(`[ai] task=chart_notes changed=${notes}`);
   // A researched deck ends with its sources, before the thank-you slide if there is one.
   if (outline.sources?.length) {
     const listed = buildSourcesSlides(outline.sources.map((s) => toReference(s, accessedAt)), () => newId("el"));
@@ -618,7 +627,7 @@ export function designDeck<T extends { layoutId: LayoutId; content: SlideContent
   const titles = outline.slides.map((s) => s.title);
   const lastIsThanks = outline.slides.at(-1)?.kind === "thank-you";
   const shaped = planned.map((p, i) => (i === 0 || i === planned.length - 1 ? p : visualFor(p)));
-  const out = ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks))));
+  const out = separateDiagrams(ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks)))), planned);
   const cover = out[0];
   if (photos && cover?.layoutId === "title" && cover.content.imageQuery) {
     out[0] = { ...cover, layoutId: coverFor(outline.plan?.deckType) };
@@ -945,3 +954,5 @@ export async function redesignDeck(provider: DeckoAIProvider, input: RedesignReq
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The redesigned deck failed validation. Please try again.", true);
   return { deck: valid.data, report };
 }
+
+const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };

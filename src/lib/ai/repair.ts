@@ -56,6 +56,20 @@ export function repairLayouts(slides: RepairSlide[], photos: (Photo | undefined)
     if (closest) out[i] = { ...p, layoutId: closest.layoutId };
     failing.push(i);
   });
+  // A switch can leave the same layout twice in a row (v4 Sprint 22): one of the two
+  // takes another roomy layout that also fits and differs from both its neighbours.
+  for (let i = 2; i < out.length - 1; i++) {
+    if (out[i].layoutId !== out[i - 1].layoutId) continue;
+    for (const j of [i, i - 1]) {
+      const free = (l: LayoutId) => l !== out[j - 1]?.layoutId && l !== out[j + 1]?.layoutId;
+      const next = (ROOMIER[out[j].layoutId] ?? []).find((l) => free(l) && fits(inspectPlanned({ ...out[j], layoutId: l }, photos[j])));
+      if (next) {
+        out[j] = { ...out[j], layoutId: next };
+        if (!switched.includes(j)) switched.push(j);
+        break;
+      }
+    }
+  }
   return { slides: out, switched, failing };
 }
 

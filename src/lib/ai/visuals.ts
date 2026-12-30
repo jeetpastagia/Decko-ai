@@ -130,6 +130,33 @@ export function ensureVisual<T extends Planned>(planned: T[]): T[] {
 }
 
 /**
+ * Two diagrams side by side look like one slide twice (v4 Sprint 22). The structure
+ * planner runs before the timeline and visual steps, so those can still put a diagram
+ * next to another one. The second of the two goes back to the layout the AI wrote, or,
+ * when the AI wrote both as diagrams, becomes a numbered list of the same points.
+ * Nothing is cut: every step keeps its name and its sentence.
+ */
+export function separateDiagrams<T extends Planned>(out: T[], written: T[]): T[] {
+  const res = [...out];
+  for (let i = 2; i < res.length - 1; i++) {
+    if (res[i].layoutId !== "diagram" || res[i - 1].layoutId !== "diagram") continue;
+    const before = written[i];
+    const free = (l: LayoutId) => l !== res[i - 1].layoutId && l !== res[i + 1]?.layoutId;
+    if (before && before.layoutId !== "diagram" && free(before.layoutId)) {
+      res[i] = before;
+      continue;
+    }
+    const steps = res[i].content.diagram?.items ?? [];
+    if (steps.length < 2 || steps.length > 8) continue;
+    const layoutId: LayoutId | undefined = free("agenda") ? "agenda" : steps.length <= 6 && free("cards") ? "cards" : undefined;
+    if (!layoutId) continue;
+    const items = steps.map((s) => ({ label: s.label, ...(s.detail ? { text: s.detail } : {}) }));
+    res[i] = { ...res[i], layoutId, content: { ...res[i].content, diagram: undefined, items } };
+  }
+  return res;
+}
+
+/**
  * Decks of 10+ slides open with an agenda when slide 2 is an overview: its points
  * become the titles of the slides that follow, so the agenda matches the deck.
  */
