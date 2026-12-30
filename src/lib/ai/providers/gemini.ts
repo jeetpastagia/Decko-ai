@@ -3,7 +3,12 @@ import { AIError, type DeckoAIProvider, type ResearchRequest, type StructuredReq
 import type { GroundedAnswer } from "@/features/research/sources";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 4;
+/** Waits before each retry when the model is busy (503), within the deck's time limit (v4 Sprint 22). */
+const BUSY_WAITS_MS = [1500, 3000, 6000];
+
+/** The model said it is overloaded (HTTP 503): worth waiting for, or another model. */
+class BusyError extends AIError {}
 
 /**
  * Block only clearly harmful output (v4 Sprint 19A): the default thresholds also refused
@@ -14,7 +19,13 @@ export const SAFETY_SETTINGS = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_
   (category) => ({ category, threshold: "BLOCK_ONLY_HIGH" })
 );
 
-type GeminiOptions = { apiKey: string; model: string; thinkingLevel?: string };
+type GeminiOptions = {
+  apiKey: string;
+  model: string;
+  thinkingLevel?: string;
+  /** Tried on the last attempt when the main model stays busy (v4 Sprint 22). Empty = none. */
+  fallbackModel?: string;
+};
 
 type GroundingMetadata = {
   webSearchQueries?: string[];
@@ -46,12 +57,12 @@ function attachmentParts(input: StructuredRequest) {
  * Google Gemini adapter using the REST API directly (no SDK dependency).
  * The key is sent in a header, never in the URL, so it cannot leak into logs.
  */
-export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOptions): DeckoAIProvider {
+export function createGeminiProvider({ apiKey, model, thinkingLevel, fallbackModel }: GeminiOptions): DeckoAIProvider {
   /** One request to Gemini; maps HTTP problems to safe errors. */
-  async function post(body: unknown, remaining: number): Promise<GeminiResponse> {
+  async function post(body: unknown, remaining: number, useModel: string = model): Promise<GeminiResponse> {
     let response: Response;
     try {
-      response = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+      response = await fetch(`${ENDPOINT}/${encodeURIComponent(useModel)}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(body),
@@ -75,13 +86,16 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
         console.error(`[ai] gemini config error status=${response.status} apiStatus=${json.error?.status ?? "?"}`);
         throw new AIError("AI_NOT_CONFIGURED", "The AI service is not configured correctly.", false);
       }
+      // Status only, never content: tells a busy model (503) from other failures.
+      console.warn(`[ai] gemini unavailable status=${response.status} apiStatus=${json.error?.status ?? "?"}`);
+      if (response.status === 503) throw new BusyError("AI_UNAVAILABLE", "The AI service is very busy right now. Please try again in a minute.", true);
       throw new AIError("AI_UNAVAILABLE", "The AI service had a temporary problem.", response.status >= 500);
     }
 
     return json;
   }
 
-  async function callOnce(input: StructuredRequest, deadline: number): Promise<StructuredResult> {
+  async function callOnce(input: StructuredRequest, deadline: number, useModel: string): Promise<StructuredResult> {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
 
@@ -97,7 +111,7 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
       }
     };
 
-    const json = await post(body, remaining);
+    const json = await post(body, remaining, useModel);
 
     if (json.promptFeedback?.blockReason) {
       throw new AIError("AI_BLOCKED", "The AI declined this request. Try rephrasing the topic.", false);
@@ -120,13 +134,13 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
     return {
       data,
       provider: "gemini",
-      model: json.modelVersion ?? model,
+      model: json.modelVersion ?? useModel,
       usage: { inputTokens: json.usageMetadata?.promptTokenCount, outputTokens: json.usageMetadata?.candidatesTokenCount }
     };
   }
 
   /** Grounding with Google Search: a plain-text answer (search can't be combined with a JSON schema on every model). */
-  async function researchOnce(input: ResearchRequest, deadline: number): Promise<GroundedAnswer> {
+  async function researchOnce(input: ResearchRequest, deadline: number, useModel: string): Promise<GroundedAnswer> {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new AIError("AI_TIMEOUT", "The AI took too long to respond.", true);
     const json = await post({
@@ -135,7 +149,7 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
       contents: [{ role: "user", parts: [{ text: input.prompt }] }],
       tools: [{ google_search: {} }],
       generationConfig: { temperature: 0.3, ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}) }
-    }, remaining);
+    }, remaining, useModel);
     if (json.promptFeedback?.blockReason) throw new AIError("AI_BLOCKED", "The AI declined this request. Try rephrasing the topic.", false);
     const candidate = json.candidates?.[0];
     const text = candidate?.content?.parts?.map((part) => part.text ?? "").join("").trim() ?? "";
@@ -150,16 +164,31 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
     };
   }
 
-  async function withRetries<T>(timeoutMs: number, once: (deadline: number) => Promise<T>): Promise<T> {
+  /**
+   * Short transient failures are tried again; quota errors are not (they won't clear in
+   * seconds). A busy model (503) gets longer waits, and the last try goes to the fallback
+   * model, which has its own free quota (v4 Sprint 22). Every wait fits the deadline.
+   */
+  async function withRetries<T>(timeoutMs: number, once: (deadline: number, useModel: string) => Promise<T>): Promise<T> {
     const deadline = Date.now() + timeoutMs;
     let lastError: AIError | undefined;
+    let useModel = model;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        return await once(deadline);
+        return await once(deadline, useModel);
       } catch (error) {
         lastError = error instanceof AIError ? error : new AIError("AI_UNAVAILABLE", "Unexpected AI error.", false);
         if (!lastError.retryable || lastError.code === "AI_RATE_LIMITED" || attempt === MAX_ATTEMPTS) break;
-        await sleep(800 * 2 ** (attempt - 1));
+        const busy = lastError instanceof BusyError;
+        const wait = busy ? BUSY_WAITS_MS[attempt - 1] ?? 6000 : 800 * 2 ** (attempt - 1);
+        // Leave time for the next try itself.
+        const room = deadline - Date.now() - 8000;
+        if (room <= 0) break;
+        await sleep(Math.min(wait, room));
+        if (busy && attempt === MAX_ATTEMPTS - 1 && fallbackModel && fallbackModel !== model) {
+          useModel = fallbackModel;
+          console.warn("[ai] gemini busy, trying the fallback model");
+        }
       }
     }
     throw lastError!;
@@ -168,21 +197,7 @@ export function createGeminiProvider({ apiKey, model, thinkingLevel }: GeminiOpt
   return {
     id: "gemini",
     getCapabilities: () => ({ structuredOutput: true, vision: true, toolCalling: true }),
-    research: (input) => withRetries(input.timeoutMs, (deadline) => researchOnce(input, deadline)),
-    async generateStructured(input) {
-      const deadline = Date.now() + input.timeoutMs;
-      let lastError: AIError | undefined;
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        try {
-          return await callOnce(input, deadline);
-        } catch (error) {
-          lastError = error instanceof AIError ? error : new AIError("AI_UNAVAILABLE", "Unexpected AI error.", false);
-          // Quota errors won't clear in seconds; retry only short transient failures.
-          if (!lastError.retryable || lastError.code === "AI_RATE_LIMITED" || attempt === MAX_ATTEMPTS) break;
-          await sleep(800 * 2 ** (attempt - 1));
-        }
-      }
-      throw lastError!;
-    }
+    research: (input) => withRetries(input.timeoutMs, (deadline, useModel) => researchOnce(input, deadline, useModel)),
+    generateStructured: (input) => withRetries(input.timeoutMs, (deadline, useModel) => callOnce(input, deadline, useModel))
   };
 }

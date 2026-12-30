@@ -14,6 +14,7 @@ export function getProvider(): DeckoAIProvider {
   return createGeminiProvider({
     apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY,
     model: env.GEMINI_MODEL,
-    thinkingLevel: env.GEMINI_THINKING_LEVEL || undefined
+    thinkingLevel: env.GEMINI_THINKING_LEVEL || undefined,
+    fallbackModel: env.GEMINI_FALLBACK_MODEL || undefined
   });
 }
