@@ -11,6 +11,7 @@
  * Nothing is cut: content only moves to a layout that shows it, or is added back.
  */
 import type { DeckPlan, Outline } from "@/features/generation/schemas";
+import type { Slide } from "@/slide-engine/schema";
 import { bulletsToItems, isItemLayout, PROMPT_MAX, TEXT_MAX, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { isAgendaSlide } from "./visuals";
 
@@ -32,27 +33,41 @@ export function routeFormula<T extends Planned>(p: T): T {
 }
 
 /**
- * Audience prompts only in teaching decks, never on the first or last slide, and on at most
- * one content slide in three (spread out: the first ones the AI wrote are kept). A prompt
- * that isn't shown goes to the speaker notes as a question to ask, so nothing is lost.
+ * Audience prompts only in teaching decks and never on the first or last slide. Every other
+ * prompt stays for now: once the slides are built, `capPromptStrips` keeps the ones that
+ * found room (at most one content slide in three).
  */
 export function limitPrompts<T extends Planned>(planned: T[], teaching: boolean): T[] {
-  const content = Math.max(0, planned.length - 2);
-  const max = teaching ? Math.max(1, Math.round(content / 3)) : 0;
-  let kept = 0;
-  let last = -9;
   return planned.map((p, i) => {
     const prompt = p.content.prompt?.trim();
     if (!prompt) return p;
     const edge = i === 0 || i === planned.length - 1;
-    if (!edge && teaching && kept < max && i - last >= 2) {
+    if (teaching && !edge) return { ...p, content: { ...p.content, prompt: prompt.slice(0, PROMPT_MAX) } };
+    return { ...p, content: { ...p.content, prompt: undefined } };
+  });
+}
+
+/**
+ * At most one content slide in three shows a "Think about it" strip, spread out (never two
+ * slides in a row). A strip that isn't kept becomes a question in the speaker notes, so
+ * nothing the AI wrote is lost. Changes the slides in place; returns how many are shown.
+ */
+export function capPromptStrips(slides: Slide[]): number {
+  const max = Math.max(1, Math.round(Math.max(0, slides.length - 2) / 3));
+  let kept = 0;
+  let last = -9;
+  slides.forEach((slide, i) => {
+    const strip = slide.elements.find((e) => e.type === "text" && e.morphKey === "prompt");
+    if (!strip || strip.type !== "text") return;
+    if (kept < max && i - last >= 2) {
       kept++;
       last = i;
-      return { ...p, content: { ...p.content, prompt: prompt.slice(0, PROMPT_MAX) } };
+      return;
     }
-    const notes = teaching && !edge ? [p.speakerNotes, `Ask the audience: ${prompt}`].filter(Boolean).join("\n") : p.speakerNotes;
-    return { ...p, content: { ...p.content, prompt: undefined }, ...(notes !== undefined ? { speakerNotes: notes } : {}) };
+    slide.elements = slide.elements.filter((e) => e.morphKey !== "prompt" && e.morphKey !== "prompt-rule");
+    slide.speakerNotes = [slide.speakerNotes, `Ask the audience: ${strip.content}`].filter(Boolean).join("\n").slice(0, 4000);
   });
+  return kept;
 }
 
 /** Already numbered: "02 · Basics", "2. Basics", "Part 2". */

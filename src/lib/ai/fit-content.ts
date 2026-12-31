@@ -5,6 +5,7 @@
  */
 import { bulletsToItems, CODE_MAX, FORMULA_MAX, isCoverLayout, isItemLayout, PROMPT_MAX, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
 import { formatEquationLines, formatFormula } from "@/slide-engine/formula";
+import { mapStrings } from "@/features/quality/content-checks";
 import { toLanguage } from "@/slide-engine/code";
 import { iconsFor, isIconName } from "@/slide-engine/icons";
 import { backgroundFits } from "./structure";
@@ -40,7 +41,7 @@ export function manyPoints<T extends { layoutId: string; content: AISlide["conte
 }
 
 export function fitContent(raw: AISlide["content"]): SlideContent {
-  return {
+  return withEquations({
     eyebrow: clip(raw.eyebrow, 60),
     title: clip(raw.title, 120) ?? "Untitled",
     subtitle: clip(raw.subtitle, 400),
@@ -57,8 +58,21 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     ...fitCode(raw.code),
     ...fitFormula(raw.formula),
     prompt: clip(raw.prompt, PROMPT_MAX)
-  };
+  });
 }
+
+/**
+ * Equations written in any text (a diagram step, a card, a table cell) look like equations:
+ * "CaO + H2O -> Ca(OH)2" → "CaO + H₂O → Ca(OH)₂" (v4 Sprint 22). Code, photo search words
+ * and chart numbers are left exactly as written.
+ */
+function withEquations(c: SlideContent): SlideContent {
+  const { code, imageQuery, chart, ...rest } = c;
+  return { ...mapStrings(rest, formatEquationLines), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) };
+}
+
+/** "Worked example: 2Mg + O₂ → 2MgO." and "2Mg + O₂ → 2MgO" are the same line. */
+const sameLine = (t: string) => t.replace(/^worked example\s*[:\-–—]\s*/i, "").replace(/[\s.;,]+$/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 /** A real formula has a number, an operator or a symbol, not just words (v4 Sprint 22). */
 export const isRealFormula = (f: string | undefined) => Boolean(f && /[0-9=+×÷→⇌^<>∑√∫πλΔ%]|->/.test(f) && !/^(?:type|add|write|insert)\b/i.test(f.trim()));
@@ -326,7 +340,11 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       // A worked example needs a real formula; without one the points stay a list (v4 Sprint 22).
       const points = content.bullets ?? (content.items?.length ? content.items.map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? "")).slice(0, 6) : undefined);
       if (!isRealFormula(content.formula)) return fitLayout(content.items?.length ? "cards" : "bullets", { ...content, formula: undefined }, index, sourceText);
-      return { layoutId, content: { ...plain(content), imageQuery: undefined, code: undefined, bullets: points?.length ? points.slice(0, 6) : undefined, items: undefined } };
+      // A point that only repeats the formula is the formula itself, already shown large; a point
+      // that starts "Worked example:" and says more keeps its words without the label.
+      const shown = new Set((content.formula ?? "").split("\n").map(sameLine));
+      const own = points?.filter((b) => !shown.has(sameLine(b))).map((b) => b.replace(/^worked example\s*[:\-–—]\s*/i, "")).filter(Boolean);
+      return { layoutId, content: { ...plain(content), imageQuery: undefined, code: undefined, bullets: own?.length ? own.slice(0, 6) : undefined, items: undefined } };
     }
     case "code":
       // A code slide needs real code; its points may come as items.

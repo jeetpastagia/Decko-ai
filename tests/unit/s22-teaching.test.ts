@@ -3,7 +3,7 @@ import { chemicalWord, formatEquationLines, formatFormula } from "@/slide-engine
 import { buildSlide, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { sequentialIds } from "@/slide-engine/ids";
 import { fitContent, fitLayout } from "@/lib/ai/fit-content";
-import { isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "@/lib/ai/teaching";
+import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "@/lib/ai/teaching";
 import { listedTopics } from "@/features/quality/health-check";
 import { checkDeck } from "@/features/quality/health-check";
 import { getTheme } from "@/slide-engine/themes";
@@ -59,6 +59,20 @@ describe("worked example layout (Sprint 22)", () => {
   });
 });
 
+describe("equations in any text, and no repeated formula point (Sprint 22)", () => {
+  it("formats equations in diagram steps and cards, but never in code or photo words", () => {
+    const c = fitContent({ title: "Combination", diagram: { type: "process", items: [{ label: "Quicklime", detail: "Equation: CaO(s) + H2O(l) -> Ca(OH)2(aq)" }, { label: "Heat", detail: "Heat is released" }] }, imageQuery: "lab -> beaker", code: { language: "javascript", text: "const f = (a) => a + 1;\nconsole.log(f(2));" } });
+    expect(c.diagram?.items[0].detail).toBe("Equation: CaO(s) + H₂O(l) → Ca(OH)₂(aq)");
+    expect(c.imageQuery).toBe("lab -> beaker");
+    expect(c.code?.text).toContain("(a) => a + 1");
+  });
+
+  it("drops a point that only repeats the formula and keeps the rest without its label", () => {
+    const out = fitLayout("example", { title: "Balancing", formula: "Mg + O₂ → MgO\n2Mg + O₂ → 2MgO", bullets: ["Worked example: 2Mg + O₂ → 2MgO.", "Worked example: count each atom, then add coefficients.", "Never change subscripts."] }, 2);
+    expect(out.content.bullets).toEqual(["count each atom, then add coefficients.", "Never change subscripts."]);
+  });
+});
+
 describe("audience prompts (Sprint 22)", () => {
   it("shows a 'Think about it' strip under the content when there is room", () => {
     const slide = buildSlide("bullets", { title: "Signs of a reaction", bullets: ["Colour change", "Gas bubbles"], prompt: "Look for clues: which of these did you see in the lab?" }, ids());
@@ -68,16 +82,20 @@ describe("audience prompts (Sprint 22)", () => {
     expect(slideToContent(slide).prompt).toBe("Look for clues: which of these did you see in the lab?");
   });
 
-  it("keeps at most one prompt in three content slides, only in teaching decks, never on the cover or closing", () => {
+  it("keeps prompts only in teaching decks and never on the cover or closing", () => {
     const deck = Array.from({ length: 8 }, (_, i) => ({ layoutId: "bullets" as LayoutId, content: { title: `S${i}`, prompt: `Think about it: ${i}?` } as SlideContent, speakerNotes: "" }));
     const teaching = limitPrompts(deck, true);
-    const shown = teaching.map((p, i) => (p.content.prompt ? i : -1)).filter((i) => i >= 0);
-    expect(shown.length).toBe(2);
-    expect(shown).not.toContain(0);
-    expect(shown).not.toContain(7);
-    // The others become a question in the notes, never lost.
-    expect(teaching[2].speakerNotes).toContain("Ask the audience: Think about it: 2?");
+    expect(teaching.map((p) => Boolean(p.content.prompt))).toEqual([false, true, true, true, true, true, true, false]);
     expect(limitPrompts(deck, false).every((p) => !p.content.prompt)).toBe(true);
+  });
+
+  it("shows strips on at most one content slide in three, never two in a row; the rest become questions in the notes", () => {
+    const slides = Array.from({ length: 8 }, (_, i) => buildSlide("bullets", { title: `Slide ${i}`, bullets: ["One short point", "Another short point"], ...(i > 0 && i < 7 ? { prompt: `Think about it: question ${i}?` } : {}) }, sequentialIds(`s${i}`)));
+    expect(capPromptStrips(slides)).toBe(2);
+    const shown = slides.map((s, i) => (s.elements.some((e) => e.morphKey === "prompt") ? i : -1)).filter((i) => i >= 0);
+    expect(shown).toEqual([1, 3]);
+    expect(slides[2].elements.some((e) => e.morphKey === "prompt-rule")).toBe(false);
+    expect(slides[2].speakerNotes).toContain("Ask the audience: Think about it: question 2?");
   });
 
   it("knows teaching decks", () => {

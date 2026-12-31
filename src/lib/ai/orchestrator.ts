@@ -14,7 +14,7 @@ import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { honestChartNotes } from "./chart-notes";
-import { isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "./teaching";
+import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "./teaching";
 import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, separateDiagrams, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
@@ -223,6 +223,20 @@ export function choosePhotoSlides<T extends { layoutId: LayoutId; content: Slide
     if (ok && !isPhoto(i - 1) && !isPhoto(i + 1)) {
       out[i] = { ...p, layoutId: "photo" };
       count++;
+    }
+  }
+  // Teaching decks (every 3) still short of pictures: a card or list slide of 2–4 complete
+  // points shows them beside a photo, every point kept as "label: text" (Sprint 22).
+  if (every <= 3) {
+    for (const i of order) {
+      if (count >= target) break;
+      const p = out[i];
+      const items = p.content.items ?? [];
+      const ok = (p.layoutId === "cards" || p.layoutId === "agenda") && p.content.imageQuery && !isAbstractSlide(p.content) && items.length >= 2 && items.length <= 4 && items.every((it) => it.label && it.text);
+      if (ok && !isPhoto(i - 1) && !isPhoto(i + 1)) {
+        out[i] = { ...p, layoutId: "photo", content: { ...p.content, items: undefined, bullets: items.map((it) => `${it.label}: ${it.text}`) } };
+        count++;
+      }
     }
   }
   return out;
@@ -559,6 +573,8 @@ export async function generateDeckWithReport(
     return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
   });
   for (const slide of slides) slide.id = newId("sl");
+  // "Think about it" strips on at most one slide in three, where they found room (Sprint 22).
+  if (teaching) capPromptStrips(slides);
   // Claim tracking (Sprint 20B): every fact is looked for in the research, files, prompt and outline.
   trackFacts(slides, outline, request.topic, accessedAt);
   // Honest chart notes (Sprint 22): a chart never names a source that isn't really there.
