@@ -28,6 +28,7 @@ const layoutHints: Record<LayoutId, string> = {
   diagram: "A process, timeline or structure",
   table: "Rows and columns",
   code: "A code example with its explanation",
+  example: "An equation or formula, explained step by step",
   closing: "Summary or call to action"
 };
 import type { Slide } from "@/slide-engine/schema";

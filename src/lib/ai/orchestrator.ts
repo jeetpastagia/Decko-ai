@@ -14,6 +14,7 @@ import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { honestChartNotes } from "./chart-notes";
+import { isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "./teaching";
 import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, separateDiagrams, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
@@ -205,10 +206,11 @@ const cleanSearch = (q?: string) => {
  * Slides that list or sum up others (agenda, recap, conclusion) never get a stock
  * photo: there is nothing concrete to show (v4 Sprint 20A).
  */
-export function choosePhotoSlides<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[]): T[] {
+export function choosePhotoSlides<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[], every = 4): T[] {
   const total = planned.length;
   const content = Math.max(0, total - 2);
-  const target = total >= 4 ? Math.max(1, Math.round(content / 4)) : 0;
+  // Teaching decks: about one in three (pictures help learners; Sprint 22). Others: one in four.
+  const target = total >= 4 ? Math.max(1, Math.round(content / every)) : 0;
   const out = planned.map((p, i) => (i > 0 && isPhotoLayout(p.layoutId) && !isCoverLayout(p.layoutId) && isAbstractSlide(p.content) ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p));
   const isPhoto = (i: number) => out[i]?.layoutId === "photo";
   let count = out.filter((p) => p.layoutId === "photo").length;
@@ -530,9 +532,14 @@ export async function generateDeckWithReport(
       return { ...fitted, speakerNotes: notes.slice(0, 4000), cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
+  // Teaching decks (Sprint 22): formulas shown as worked examples, a few audience prompts,
+  // and every number the user typed kept on a slide.
+  const teaching = isTeachingDeck(outline.plan);
+  const taught = restoreNumbers(limitPrompts(planned.map(routeFormula), teaching), outline, request.topic);
+  if (taught.restored) console.info(`[ai] task=numbers restored=${taught.restored}`);
   // Charts the user gave numbers for are drawn with exactly those numbers.
-  const charted = applyChartRequests(planned, charts);
-  const photoPlan = findPhotos ? choosePhotoSlides(charted) : charted;
+  const charted = applyChartRequests(taught.slides, charts);
+  const photoPlan = findPhotos ? choosePhotoSlides(charted, teaching ? 3 : 4) : charted;
   // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18)
   // and picks visuals from the content's shape, a cover and an agenda (Sprint 19B).
   const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
@@ -627,7 +634,9 @@ export function designDeck<T extends { layoutId: LayoutId; content: SlideContent
   const titles = outline.slides.map((s) => s.title);
   const lastIsThanks = outline.slides.at(-1)?.kind === "thank-you";
   const shaped = planned.map((p, i) => (i === 0 || i === planned.length - 1 ? p : visualFor(p)));
-  const out = separateDiagrams(ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks)))), planned);
+  const designed = separateDiagrams(ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks)))), planned);
+  // Teaching decks number their sections: "01 · Observe" (Sprint 22).
+  const out = isTeachingDeck(outline.plan) ? numberSections(designed) : designed;
   const cover = out[0];
   if (photos && cover?.layoutId === "title" && cover.content.imageQuery) {
     out[0] = { ...cover, layoutId: coverFor(outline.plan?.deckType) };

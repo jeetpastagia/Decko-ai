@@ -23,7 +23,9 @@ export type IssueKind =
   // v4 Sprint 19C: text fitting and speaker notes (inspect.ts), years out of order.
   | "broken_word" | "small_body_text" | "notes_short" | "notes_long" | "notes_repeat" | "out_of_order" | "thin_slide"
   // v4 Sprint 20B: a fact generation couldn't find in the research, files, prompt or outline.
-  | "unverified_fact";
+  | "unverified_fact"
+  // v4 Sprint 22: the summary names a topic no slide teaches.
+  | "uncovered_topic";
 export type IssueFix = "shrink_text" | "delete_element" | "move_inside" | "match_font" | "remove_doubled_word";
 
 export type Issue = {
@@ -333,6 +335,7 @@ export function checkDeck(doc: PresentationDocument, theme: Theme, overflow: Ove
   });
 
   issues.push(...checkFonts(doc, theme));
+  issues.push(...checkCoverage(doc));
   return issues.sort((a, b) => a.slideIndex - b.slideIndex || severityRank[a.severity] - severityRank[b.severity]);
 }
 
@@ -442,4 +445,54 @@ export function shrinkStep(fontSize: number, stillThere: boolean, overflowRatio:
   if (!stillThere) return { done: "fixed" };
   if (steps >= SHRINK_STEPS || fontSize <= LIMITS.minFontSize) return { done: "stuck" };
   return { fontSize: Math.max(LIMITS.minFontSize, shrunkFontSize(fontSize, Math.max(1.05, overflowRatio ?? 1.1))) };
+}
+
+/** A slide that sums up the deck: its title says summary, recap, review, takeaways or conclusion. */
+const RECAP_TITLE = /\b(?:summary|recap|review|key\s+takeaways?|takeaways?|conclusions?|what\s+we(?:'|’|\s+ha)ve\s+learn(?:ed|t)|in\s+short)\b/i;
+
+/** All words a slide shows: text boxes, diagram steps, table cells. */
+function slideWords(slide: Slide): string {
+  return slide.elements.flatMap((e) =>
+    e.type === "text" ? [e.content]
+      : e.type === "diagram" ? e.nodes.flatMap((n) => [n.label, n.detail ?? ""])
+        : e.type === "table" ? e.rows.flat()
+          : []).join(" ").toLowerCase();
+}
+
+/**
+ * The topics a summary lists ("classified into combination, decomposition, displacement
+ * and redox"): the last word of each part of a list of three or more. Latin script only.
+ */
+export function listedTopics(line: string): string[] {
+  const parts = line.split(/,|;|\band\b|\bor\b|·/i).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 3) return [];
+  return parts.map((p) => p.replace(/[.:!?()]+/g, " ").trim().split(/\s+/).at(-1)?.toLowerCase() ?? "").filter((w) => /^[a-z][a-z-]{4,}$/.test(w));
+}
+
+/** A word's stem for loose matching ("decomposition" ~ "decomposes"): its first 7 letters. */
+const stem = (w: string) => w.slice(0, Math.min(7, Math.max(5, w.length - 2)));
+
+/**
+ * Coverage (v4 Sprint 22, after the blind comparison: a lesson's summary named reaction types
+ * no slide taught). A summary or recap slide that lists topics no other slide mentions gets
+ * a tip; nothing is changed.
+ */
+function checkCoverage(doc: PresentationDocument): Issue[] {
+  const issues: Issue[] = [];
+  doc.slides.forEach((slide, slideIndex) => {
+    if (slideIndex === 0) return;
+    const title = slide.elements.find((e): e is TextElement => e.type === "text" && e.role === "title")?.content ?? "";
+    if (!RECAP_TITLE.test(title)) return;
+    const others = doc.slides.filter((_, i) => i !== slideIndex && i !== 0).map(slideWords).join(" ");
+    const lines = slide.elements.filter((e): e is TextElement => e.type === "text" && e.role !== "title").flatMap((e) => e.content.split("\n"));
+    const missing = [...new Set(lines.flatMap(listedTopics))].filter((w) => !others.includes(stem(w)));
+    if (!missing.length) return;
+    const named = missing.slice(0, 4).map((w) => `"${w}"`).join(", ");
+    const one = missing.length === 1;
+    issues.push({
+      id: `uncovered_topic:${slide.id}:`, kind: "uncovered_topic", severity: "warning", slideId: slide.id, slideIndex,
+      message: `The summary mentions ${named}, but no slide explains ${one ? "it" : "them"}. Add a slide for ${one ? "it" : "them"}, or take ${one ? "it" : "them"} out of the summary.`
+    });
+  });
+  return issues;
 }

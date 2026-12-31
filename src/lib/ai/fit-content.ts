@@ -3,7 +3,8 @@
  * Trims rather than rejects, and falls back to a safer layout when the chosen
  * one lacks the fields it needs.
  */
-import { bulletsToItems, CODE_MAX, isCoverLayout, isItemLayout, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, CODE_MAX, FORMULA_MAX, isCoverLayout, isItemLayout, PROMPT_MAX, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { formatEquationLines, formatFormula } from "@/slide-engine/formula";
 import { toLanguage } from "@/slide-engine/code";
 import { iconsFor, isIconName } from "@/slide-engine/icons";
 import { backgroundFits } from "./structure";
@@ -43,7 +44,7 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     eyebrow: clip(raw.eyebrow, 60),
     title: clip(raw.title, 120) ?? "Untitled",
     subtitle: clip(raw.subtitle, 400),
-    bullets: clipList(pairLabels(raw.bullets), 6, TEXT_MAX.bullet),
+    bullets: clipList(pairLabels(raw.bullets)?.map(formatEquationLines), 6, TEXT_MAX.bullet),
     leftHeading: clip(raw.leftHeading, 60),
     leftBullets: clipList(raw.leftBullets, 5, TEXT_MAX.side),
     rightHeading: clip(raw.rightHeading, 60),
@@ -53,8 +54,20 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     imageQuery: clip(raw.imageQuery, 100),
     ...fitItems(raw.items),
     ...fitVisuals(raw),
-    ...fitCode(raw.code)
+    ...fitCode(raw.code),
+    ...fitFormula(raw.formula),
+    prompt: clip(raw.prompt, PROMPT_MAX)
   };
+}
+
+/** A real formula has a number, an operator or a symbol, not just words (v4 Sprint 22). */
+export const isRealFormula = (f: string | undefined) => Boolean(f && /[0-9=+×÷→⇌^<>∑√∫πλΔ%]|->/.test(f) && !/^(?:type|add|write|insert)\b/i.test(f.trim()));
+
+/** The formula's lines as written (at most 4), arrows and subscripts tidied (v4 Sprint 22). */
+function fitFormula(raw: string | undefined): Pick<SlideContent, "formula"> {
+  const lines = (raw ?? "").replace(/^```\w*\n?|```$/g, "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 4);
+  const text = formatFormula(lines.join("\n")).slice(0, FORMULA_MAX);
+  return isRealFormula(text) ? { formula: text } : {};
 }
 
 /**
@@ -309,6 +322,12 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       return content.imageQuery && content.bullets?.length
         ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 6) } }
         : { layoutId: "bullets", content };
+    case "example": {
+      // A worked example needs a real formula; without one the points stay a list (v4 Sprint 22).
+      const points = content.bullets ?? (content.items?.length ? content.items.map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? "")).slice(0, 6) : undefined);
+      if (!isRealFormula(content.formula)) return fitLayout(content.items?.length ? "cards" : "bullets", { ...content, formula: undefined }, index, sourceText);
+      return { layoutId, content: { ...plain(content), imageQuery: undefined, code: undefined, bullets: points?.length ? points.slice(0, 6) : undefined, items: undefined } };
+    }
     case "code":
       // A code slide needs real code; its points may come as items.
       if (!isRealCode(content.code)) return fitLayout(content.items?.length ? "cards" : "bullets", { ...content, code: undefined }, index, sourceText);

@@ -3,7 +3,7 @@ import { iconNames } from "@/slide-engine/icons";
 import { MAX_AI_CLICKS } from "@/features/motion/ai-plan";
 
 /** Bump when prompt text changes, so stored decks can be traced to a prompt. */
-export const PROMPT_VERSION = "2027-01-05.3";
+export const PROMPT_VERSION = "2027-01-06.1";
 
 /** Chart, diagram and table rules (v3 Sprint 12, ADR-029), shared by deck writing and slide rewrites. */
 const VISUAL_RULES = [
@@ -38,6 +38,8 @@ Rules:
 - keyPoints: if detail is "detailed", 3–5 substantive points per slide (max ~20 words each): concrete facts, mechanisms, examples, causes or consequences — real information, not vague labels. If detail is "concise", 2–4 short points (max ~12 words each).
 - purpose: one sentence on what the slide must achieve for the audience.
 - Programming, software or data topics (v4 Sprint 20C): the slides that teach a technique show it in code — start the purpose of 2–4 of those slides with "Code example:" followed by what the code shows (e.g. "Code example: read a file line by line with a with block"). Don't add a separate slide just for code.
+- Teaching decks (educational, training, academic) in a subject with equations, formulas, reactions, rules or calculations (science, maths, accounting, economics, grammar…) (v4 Sprint 22): 2–4 slides teach with a real worked example — start that slide's purpose with "Worked example:" and what it shows (e.g. "Worked example: balance Mg + O2 -> MgO"), and write the real equation or formula in its keyPoints. Use standard, correct textbook examples. Don't add a separate slide just for the example.
+- Cover the whole topic: when a topic has a standard set of parts (the types of something, the stages of a cycle, the laws of…), each part gets its own slide or key point before the summary. The summary or recap only sums up what earlier slides taught — never a part no slide explained.
 - Write in the requested language, for the requested audience and tone.
 - Do not invent statistics, quotes or sources. If a number is illustrative, say so.
 ${WRITING_RULES}
@@ -107,6 +109,8 @@ ${WRITING_RULES}
 ${VISUAL_RULES}
 - quote layout: put the statement in title; attribution only for a real, verifiable source, otherwise omit attribution.
 - section layout: eyebrow is a short section number like "02".
+- example layout (v4 Sprint 22): when the outline slide's purpose starts with "Worked example:", or the slide teaches an equation, formula, reaction or calculation. "formula" = the real equation, formula or calculation exactly as the subject writes it, 1–4 short lines in plain text: use -> for arrows, ^ for powers and H2O-style formulas (e.g. "Mg + O2 -> MgO\n2Mg + O2 -> 2MgO" or "Area = πr^2\nr = 3 cm, so Area = 28.3 cm^2"). bullets: 2–4 points that explain it step by step. Only real, correct examples; never a placeholder. A slide about a reaction, law or rule shows its equation in "formula" or in a bullet; never only describe it in words.
+- prompt (only when deckPlan.deckType is educational, training or academic; about one content slide in three): one short line that gets the audience thinking, under 20 words, in the deck's language, starting with a label like "Think about it:", "Look for clues:" or "Try it:" (e.g. "Look for clues: colour change, gas bubbles, heat or a new solid"). Never on the cover or the closing slide.
 - imageQuery: on EVERY slide except closing slides, give 3–6 concrete English words for a real photograph of THIS slide's own idea: its object, place, activity or era (e.g. "vintage mainframe computer room", "students in science lab", "smartphone in hand on busy street"), always in English even if the deck is in another language. Name what the camera sees, with the era or setting when the slide is about one ("1990s desktop computer"). Never only the deck's subject word ("internet", "technology", "business"), never the same words as another slide, never signs, screens of text, logos, charts or real people's names.
 - photo layout (text beside a photo): use it for about one in four content slides where a photo helps the audience picture the idea (places, nature, objects, activities, people at work). It holds 2–4 bullets (full statements, 12–24 words each).
 - eyebrow (optional, other layouts): a 1–4 word topic label in words, never a number.

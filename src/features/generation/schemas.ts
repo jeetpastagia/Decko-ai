@@ -165,7 +165,11 @@ export const AISlide = z.object({
     /** cards, agenda, columns, terms, numbers (v4 Sprint 18). */
     items: z.array(z.object({ label: z.string().optional(), text: z.string().optional(), value: z.string().optional(), icon: z.string().optional() })).optional(),
     /** "code" layout (v4 Sprint 20C): a short, real snippet. */
-    code: z.object({ language: z.string().optional(), text: z.string() }).optional()
+    code: z.object({ language: z.string().optional(), text: z.string() }).optional(),
+    /** "example" layout (v4 Sprint 22): an equation, formula or worked calculation. */
+    formula: z.string().optional(),
+    /** A question or clue for the audience, shown at the foot of the slide (v4 Sprint 22). */
+    prompt: z.string().optional()
   }),
   speakerNotes: z.string().optional(),
   /** Numbers of the sources (from "sources") this slide's facts come from. */
