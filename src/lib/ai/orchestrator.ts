@@ -14,7 +14,7 @@ import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { honestChartNotes } from "./chart-notes";
-import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "./teaching";
+import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula, withChemistry } from "./teaching";
 import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, separateDiagrams, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
@@ -39,7 +39,7 @@ import { documentSources, type ResearchSource } from "@/features/research/source
 import { buildSourcesSlides } from "@/features/research/slide";
 import { buildEvidence, checkFacts, slideFacts, unverifiedFacts } from "@/features/research/facts";
 import type { SourceReference } from "@/slide-engine/schema";
-import { clip, fillThin, fitContent, fitLayout, fitPosition, manyPoints, overLimitText, tidyEyebrow } from "./fit-content";
+import { clip, fillThin, fitContent, fitLayout, fitPosition, manyPoints, overLimitText, strayClosing, tidyEyebrow } from "./fit-content";
 
 import { frameAspect, isCover, lookRequest, orientationFor, photoQueries, photoScore, previewUrl, rankPhotos, isAbstractSlide, type ImageData, type PhotoCandidate, type PhotoFinder } from "./photo-pick";
 export type { PhotoFinder } from "./photo-pick";
@@ -528,7 +528,12 @@ export async function generateDeckWithReport(
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>
     positions.map((index, i) => {
       const plan = outline.slides[index];
-      const given = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
+      const fromPlan: AISlide = { layoutId: "bullets", content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
+      // A "Thank you" the model wrote in place of a lesson slide would lose that topic: the
+      // approved outline's slide is used instead (real chemistry deck, v4 Sprint 22).
+      const stray = aiSlides[i] && strayClosing(aiSlides[i].content.title, plan, index, total);
+      if (stray) console.info("[ai] task=stray_closing replaced=1");
+      const given = (!stray && aiSlides[i]) || fromPlan;
       // "the the" and other doubled words never reach a slide (v4 Sprint 19A).
       // 7–8 points become a numbered list rather than losing any (Sprint 20B).
       const cleaned = manyPoints(mapStrings(given, fixDoubledWords));
@@ -549,7 +554,7 @@ export async function generateDeckWithReport(
   // Teaching decks (Sprint 22): formulas shown as worked examples, a few audience prompts,
   // and every number the user typed kept on a slide.
   const teaching = isTeachingDeck(outline.plan);
-  const taught = restoreNumbers(limitPrompts(planned.map(routeFormula), teaching), outline, request.topic);
+  const taught = restoreNumbers(limitPrompts(planned.map(routeFormula).map((p) => (teaching ? withChemistry(p) : p)), teaching), outline, request.topic);
   if (taught.restored) console.info(`[ai] task=numbers restored=${taught.restored}`);
   // Charts the user gave numbers for are drawn with exactly those numbers.
   const charted = applyChartRequests(taught.slides, charts);

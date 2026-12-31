@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { chemicalWord, formatEquationLines, formatFormula } from "@/slide-engine/formula";
+import { chemicalWord, formatChemicalWords, formatEquationLines, formatFormula } from "@/slide-engine/formula";
 import { buildSlide, slideToContent, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { sequentialIds } from "@/slide-engine/ids";
-import { fitContent, fitLayout } from "@/lib/ai/fit-content";
-import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula } from "@/lib/ai/teaching";
+import { fitContent, fitLayout, pairItems, pairLabels, splitFormula, strayClosing } from "@/lib/ai/fit-content";
+import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula, withChemistry } from "@/lib/ai/teaching";
 import { listedTopics } from "@/features/quality/health-check";
 import { checkDeck } from "@/features/quality/health-check";
 import { getTheme } from "@/slide-engine/themes";
@@ -165,5 +165,75 @@ describe("summary coverage check (Sprint 22)", () => {
     expect(found).toHaveLength(1);
     expect(found[0].message).toContain('"combination", "decomposition"');
     expect(found[0].message).not.toContain("redox");
+  });
+});
+
+describe("real chemistry deck fixes (Sprint 22)", () => {
+  it("pairs headings with fewer sentences only when each sentence is about its heading", () => {
+    const split = ["Change in State", "Evolution of Gas", "Color or Temperature", "Precipitation Formation", "Change in state indicates a new substance has formed.", "Evolution of gas produces bubbles during the process."];
+    expect(pairLabels(split)).toEqual(["Change in State: Change in state indicates a new substance has formed.", "Evolution of Gas: Evolution of gas produces bubbles during the process.", "Color or Temperature", "Precipitation Formation"]);
+    const unrelated = ["Alpha Plan", "Beta Plan", "Gamma Plan", "Something else entirely happens here."];
+    expect(pairLabels(unrelated)).toBe(unrelated);
+  });
+
+  it("pairs bare-text items written as headings then sentences, keeping every word", () => {
+    const items = [{ text: "Iron Corrosion" }, { text: "Food Rancidity" }, { text: "Prevention Methods" }, { text: "Corrosion degrades metals, such as rust on iron." }, { text: "Rancidity spoils fats and oils in food." }, { text: "Antioxidants and airtight containers prevent rancidity." }];
+    expect(pairItems(items)).toEqual([
+      { label: "Iron Corrosion", text: "Corrosion degrades metals, such as rust on iron." },
+      { label: "Food Rancidity", text: "Rancidity spoils fats and oils in food." },
+      { label: "Prevention Methods", text: "Antioxidants and airtight containers prevent rancidity." },
+    ]);
+    expect(pairItems([{ label: "A b" }, { label: "C d" }, { label: "E f" }, { text: "Ab is first." }])).toHaveLength(3);
+  });
+
+  it("keeps only equations in the formula box; sentences become the first points", () => {
+    expect(splitFormula("CuO + H₂ → Cu + H₂O\nCopper oxide loses oxygen (reduced)")).toEqual({ formula: "CuO + H₂ → Cu + H₂O", said: ["Copper oxide loses oxygen (reduced)"] });
+    const fitted = fitLayout("example", { title: "Redox", formula: "CuO + H₂ → Cu + H₂O\nHydrogen gains oxygen (oxidized)", bullets: ["Oxidation is gain of oxygen."] }, 3);
+    expect(fitted.content.formula).toBe("CuO + H₂ → Cu + H₂O");
+    expect(fitted.content.bullets).toEqual(["Hydrogen gains oxygen (oxidized)", "Oxidation is gain of oxygen."]);
+    const routed = routeFormula({ layoutId: "bullets" as LayoutId, content: { title: "Redox", formula: "CuO + H2 -> Cu + H2O\nCopper is reduced", bullets: ["One point."] } as SlideContent });
+    expect(routed.content.bullets).toEqual(["Copper is reduced", "One point."]);
+  });
+
+  it("writes formulas inside sentences with subscripts in teaching decks only", () => {
+    expect(formatChemicalWords("Fe plus CuSO4 yields FeSO4 plus Cu; CaO plus H2O.")).toBe("Fe plus CuSO₄ yields FeSO₄ plus Cu; CaO plus H₂O.");
+    expect(formatChemicalWords("Our MP3 and V8 and COVID19 notes, 2024 data")).toBe("Our MP3 and V8 and COVID19 notes, 2024 data");
+    const p = withChemistry({ layoutId: "bullets" as LayoutId, content: { title: "Water is H2O", bullets: ["CO2 rises"], imageQuery: "H2O glass" } as SlideContent });
+    expect(p.content.title).toBe("Water is H₂O");
+    expect(p.content.bullets).toEqual(["CO₂ rises"]);
+    expect(p.content.imageQuery).toBe("H2O glass");
+    expect(withChemistry({ layoutId: "bullets" as LayoutId, content: { title: "T", bullets: ["Combination: CaO + H2O -> Ca(OH)2."] } as SlideContent }).content.bullets).toEqual(["Combination: CaO + H₂O → Ca(OH)₂."]);
+  });
+});
+
+describe("model glitches in a real deck (Sprint 22)", () => {
+  it("shows a repeated item once and pairs a short bare heading with its sentence", () => {
+    const content = fitContent({ title: "Writing equations", items: [
+      { text: "Reactants and Products" }, { text: "Reactants and Products" }, { text: "Reactants and Products" },
+      { text: "Reactants are written on the left and products on the right." },
+      { label: "Physical states", text: "(s) solid, (l) liquid, (g) gas, (aq) aqueous." },
+    ] });
+    expect(content.items).toEqual([
+      { label: "Reactants and Products", text: "Reactants are written on the left and products on the right." },
+      { label: "Physical states", text: "(s) solid, (l) liquid, (g) gas, (aq) aqueous." },
+    ]);
+  });
+
+  it("spots a closing slide written in place of a lesson slide", () => {
+    const plan = { title: "Combination and Decomposition Reactions" };
+    expect(strayClosing("Thank you", plan, 3, 8)).toBe(true);
+    expect(strayClosing("Questions?", plan, 3, 8)).toBe(true);
+    expect(strayClosing("Thank you", { title: "Thank you", kind: "thank-you" }, 7, 8)).toBe(false);
+    expect(strayClosing("Thank you", plan, 7, 8)).toBe(false);
+    expect(strayClosing("Questions to ask a doctor", { title: "Questions to ask a doctor" }, 3, 8)).toBe(false);
+    expect(strayClosing("Combination reactions", plan, 3, 8)).toBe(false);
+  });
+});
+
+describe("section labels (Sprint 22)", () => {
+  it("drops a 'Summary' label from a slide that teaches a new topic", () => {
+    const mk = (eyebrow: string, title: string) => ({ layoutId: "bullets" as LayoutId, content: { eyebrow, title } as SlideContent });
+    const out = numberSections([mk("Intro", "Cover"), mk("Basics", "Writing equations"), mk("Summary", "Combination and Decomposition"), mk("Types", "Displacement"), mk("Wrap", "More"), mk("", "Thank you")]);
+    expect(out.map((p) => p.content.eyebrow)).toEqual(["Intro", "01 · Basics", "02", "03 · Types", "04 · Wrap", ""]);
   });
 });

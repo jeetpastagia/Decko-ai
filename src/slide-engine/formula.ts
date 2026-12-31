@@ -54,3 +54,15 @@ export const isEquationLine = (line: string) => /(?:-{1,2}>|=>|→|⇌|<=>)/.tes
 export function formatEquationLines(text: string): string {
   return text.split("\n").map((line) => (isEquationLine(line) ? formatFormula(line) : line)).join("\n");
 }
+
+/**
+ * Chemical formulas written inside ordinary sentences ("CaO plus H2O", "CuSO4 solution") get
+ * their subscripts too. Only in teaching decks, and only words of two or more element symbols
+ * with a digit, so "B2B", "MP3" or "V8" in other decks are never touched.
+ */
+export function formatChemicalWords(text: string): string {
+  return text.replace(/\b\d*(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*){2,}\b/g, (w) => {
+    const symbols = w.replace(/^\d+/, "").match(/[A-Z][a-z]?/g) ?? [];
+    return symbols.length >= 2 ? chemicalWord(w) : w;
+  });
+}

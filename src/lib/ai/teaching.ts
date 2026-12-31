@@ -14,6 +14,9 @@ import type { DeckPlan, Outline } from "@/features/generation/schemas";
 import type { Slide } from "@/slide-engine/schema";
 import { bulletsToItems, isItemLayout, PROMPT_MAX, TEXT_MAX, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { isAgendaSlide } from "./visuals";
+import { splitFormula } from "./fit-content";
+import { formatChemicalWords, formatEquationLines } from "@/slide-engine/formula";
+import { mapStrings } from "@/features/quality/content-checks";
 
 type Planned = { layoutId: LayoutId; content: SlideContent; speakerNotes?: string };
 
@@ -27,9 +30,20 @@ export function routeFormula<T extends Planned>(p: T): T {
   const c = p.content;
   if (!c.formula || p.layoutId === "example") return p;
   if (!TO_EXAMPLE.has(p.layoutId)) return p;
-  const points = c.bullets ?? (c.items ?? []).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? "")).filter(Boolean);
+  const parts = splitFormula(c.formula);
+  const points = [...parts.said, ...(c.bullets ?? (c.items ?? []).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? "")).filter(Boolean))];
   if (points.length > 6) return p;
-  return { ...p, layoutId: "example", content: { ...c, items: undefined, imageQuery: undefined, bullets: points.length ? points.map((b) => b.slice(0, TEXT_MAX.bullet)) : undefined } };
+  return { ...p, layoutId: "example", content: { ...c, formula: parts.formula, items: undefined, imageQuery: undefined, bullets: points.length ? points.map((b) => b.slice(0, TEXT_MAX.bullet)) : undefined } };
+}
+
+/**
+ * Chemical formulas inside sentences get subscripts in teaching decks ("CuSO4" → "CuSO₄"),
+ * and equation lines are formatted again: points added back from the outline came after
+ * the first formatting ("CaO + H2O -> Ca(OH)2" in a real deck).
+ */
+export function withChemistry<T extends Planned>(p: T): T {
+  const { code, imageQuery, chart, ...rest } = p.content;
+  return { ...p, content: { ...mapStrings(rest, (t) => formatChemicalWords(formatEquationLines(t))), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) } };
 }
 
 /**
@@ -79,11 +93,22 @@ const SKIP = new Set<LayoutId>(["section", "closing", "title", "cover-photo", "c
  * Consecutive slides with the same label share a number; slides without a label, the
  * agenda, section breaks, the cover and the closing slide are left alone.
  */
+const RECAP_LABEL = /^(summary|recap|conclusion|key takeaways?|takeaways|wrap[- ]?up|review)\b/i;
+
 export function numberSections<T extends Planned>(planned: T[]): T[] {
   let n = 0;
   let previous = "";
   return planned.map((p, i) => {
-    const label = p.content.eyebrow?.trim();
+    // "Summary" over a slide that teaches something new (not the recap) misleads: the
+    // section number alone is shown (real deck, Sprint 22).
+    const own = p.content.eyebrow?.trim();
+    const wrongRecap = Boolean(own && RECAP_LABEL.test(own) && !RECAP_LABEL.test(p.content.title ?? "") && i < planned.length - 2);
+    const label = wrongRecap ? "" : own;
+    if (wrongRecap && i > 0 && i < planned.length - 1 && !SKIP.has(p.layoutId)) {
+      n++;
+      previous = "";
+      return { ...p, content: { ...p.content, eyebrow: String(n).padStart(2, "0") } };
+    }
     if (!label || i === 0 || i === planned.length - 1 || SKIP.has(p.layoutId) || isAgendaSlide(p) || NUMBERED.test(label)) return p;
     const key = label.toLowerCase();
     if (key !== previous) n++;
