@@ -82,12 +82,16 @@ function Swot({ el, theme }: Part) {
 function Comparison({ el, theme }: Part) {
   const cols = el.nodes.slice(0, 4);
   const colors = seriesColors(theme, cols.length);
+  // Short columns read at a normal slide size; only long ones shrink (v4 Sprint 22: two
+  // columns of three lines were tiny text in big empty boxes).
+  const words = Math.max(...cols.map((n) => detailLines(n).join(" ").split(/\s+/).length * (cols.length / 2)));
+  const size = words <= 40 ? 1.8 : words <= 70 ? 1.55 : 1.25;
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length}, 1fr)`, gap: "1cqw", height: "100%" }}>
       {cols.map((n, i) => (
         <div key={n.id} className="deck-diagram-node" style={{ display: "flex", flexDirection: "column", borderRadius: "1cqw", overflow: "hidden", background: theme.colors.surface, animationDelay: `${i * 110}ms` }}>
-          <b style={{ background: colors[i], color: readableOn(colors[i]), padding: "0.8cqw 1cqw", fontSize: "1.5cqw" }}>{n.label}</b>
-          <ul style={{ margin: 0, padding: "0.8cqw 1cqw 0.8cqw 2.2cqw", fontSize: "1.25cqw", lineHeight: 1.4 }}>{detailLines(n).map((l, j) => <li key={j}>{l}</li>)}</ul>
+          <b style={{ background: colors[i], color: readableOn(colors[i]), padding: "0.8cqw 1cqw", fontSize: `${Math.max(1.5, size + 0.2)}cqw` }}>{n.label}</b>
+          <ul style={{ margin: 0, padding: "0.8cqw 1cqw 0.8cqw 2.2cqw", fontSize: `${size}cqw`, lineHeight: 1.4, display: "flex", flexDirection: "column", gap: "0.5em" }}>{detailLines(n).map((l, j) => <li key={j}>{l}</li>)}</ul>
         </div>
       ))}
     </div>

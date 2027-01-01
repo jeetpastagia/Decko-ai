@@ -8,8 +8,9 @@ import { chartTypes, diagramTypes, type ChartElement, type DiagramElement, type 
 import { chartMatrix } from "../charts/data";
 import { codeFontSize, codeHeight, CODE_COLORS, codeLanguages } from "../code";
 import { iconNames, type IconName } from "../icons";
+import { formatEquationLines, formatFormula } from "../formula";
 
-export const layoutIds = ["title", "cover-photo", "cover-split", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "photo-banner", "photo-background", "quote", "stat", "chart", "diagram", "table", "code", "closing"] as const;
+export const layoutIds = ["title", "cover-photo", "cover-split", "section", "bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "photo", "photo-left", "photo-banner", "photo-background", "quote", "stat", "chart", "diagram", "table", "code", "example", "closing"] as const;
 /** Opening-slide designs (v4 Sprint 19B): typographic, full photo, split photo. */
 export const coverLayouts = ["title", "cover-photo", "cover-split"] as const;
 export const isCoverLayout = (id: string) => (coverLayouts as readonly string[]).includes(id);
@@ -46,6 +47,11 @@ export const itemLayouts = ["cards", "agenda", "columns", "terms", "numbers"] as
 export const isItemLayout = (id: string): id is (typeof itemLayouts)[number] => (itemLayouts as readonly string[]).includes(id);
 
 /** Structured content a layout accepts. Limits keep text inside the canvas. */
+/** Longest equation or formula (v4 Sprint 22). */
+export const FORMULA_MAX = 240;
+/** Longest audience prompt line (v4 Sprint 22). */
+export const PROMPT_MAX = 160;
+
 export const SlideContent = z.object({
   eyebrow: z.string().trim().max(60).optional(),
   title: z.string().trim().min(1).max(120),
@@ -78,7 +84,11 @@ export const SlideContent = z.object({
   /** Item layouts (cards, agenda, columns, terms, numbers). */
   items: z.array(SlideItem).min(2).max(8).optional(),
   /** "code" layout (v4 Sprint 20C): a short, real snippet, shown exactly as written. */
-  code: z.object({ language: z.enum(codeLanguages), text: z.string().min(1).max(CODE_MAX) }).optional()
+  code: z.object({ language: z.enum(codeLanguages), text: z.string().min(1).max(CODE_MAX) }).optional(),
+  /** "example" layout (v4 Sprint 22): an equation, formula or worked calculation, 1–4 short lines. */
+  formula: z.string().trim().max(FORMULA_MAX).optional(),
+  /** A question or clue for the audience ("Think about it: …"), shown in a strip at the foot of the slide (v4 Sprint 22). */
+  prompt: z.string().trim().max(PROMPT_MAX).optional()
 });
 export type SlideContent = z.infer<typeof SlideContent>;
 
@@ -738,6 +748,29 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       ];
     }
   },
+  example: {
+    id: "example",
+    name: "Worked example",
+    purpose: "Teach with a real worked example: an equation, formula, reaction or calculation shown large, with 2–4 points explaining it step by step. Needs \"formula\" (1–4 short lines, e.g. \"2Mg + O2 -> 2MgO\") and \"bullets\".",
+    build: (c, id) => {
+      // No formula yet (a layout switch): a hint to fill in, not an empty panel.
+      const formula = formatFormula(c.formula?.trim() || "Type the equation or formula here");
+      const lines = formula.split("\n").slice(0, 4);
+      const points = (c.bullets ?? itemsOf(c, 4).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""))).map(formatEquationLines);
+      const longest = Math.max(...lines.map((l) => l.length));
+      // As large as fits one line per row of the panel: 40 for a short reaction, down to 22.
+      const size = Math.max(22, Math.min(40, Math.floor(1400 / Math.max(20, longest))));
+      const panelH = Math.min(34, Math.max(16, lines.length * size * 0.19 + 8));
+      const top = BODY_TOP + 1;
+      return [
+        ...pageHeader(id, c),
+        card(id, { x: 6, y: top, width: 88, height: panelH }),
+        shape(id, "rectangle", { x: 6, y: top, width: 0.9, height: panelH }, "accent"),
+        { ...text(id, lines.join("\n"), { x: 10, y: top + 2.5, width: 80, height: panelH - 5 }, "body", { fontSize: size, fontWeight: 600, align: "center", verticalAlign: "middle", lineHeight: 1.35 }), morphKey: "formula" },
+        ...(points.length ? [fitted(id, points.join("\n"), { x: 6, y: top + panelH + 4, width: 88, height: 92 - (top + panelH + 4) }, "body", { fontSize: 21, listStyle: "number", lineHeight: 1.4 }, BODY_MIN)] : [])
+      ];
+    }
+  },
   closing: {
     id: "closing",
     name: "Closing",
@@ -760,7 +793,41 @@ export function buildSlide(
   media?: LayoutMedia
 ): Slide {
   const parsed = SlideContent.parse(content);
-  return { id: makeId(), layoutId, elements: layouts[layoutId].build(parsed, makeId, media), ...extras };
+  const elements = layouts[layoutId].build(parsed, makeId, media);
+  const prompt = parsed.prompt?.trim();
+  if (!prompt) return { id: makeId(), layoutId, elements, ...extras };
+  const strip = promptStrip(layoutId, elements, prompt, makeId);
+  if (strip) return { id: makeId(), layoutId, elements: [...elements, ...strip], ...extras };
+  // No room on the slide: the question goes to the presenter, never lost (v4 Sprint 22).
+  const notes = [extras.speakerNotes, `Ask the audience: ${prompt}`].filter(Boolean).join("\n");
+  return { id: makeId(), layoutId, elements, ...extras, speakerNotes: notes.slice(0, 4000) };
+}
+
+/** Layouts with a full-width body that can take a prompt strip under it. */
+const PROMPT_LAYOUTS = new Set<LayoutId>(["bullets", "cards", "agenda", "columns", "two-column", "terms", "numbers", "diagram", "table", "chart", "code", "example"]);
+
+/**
+ * "Think about it: …" under the slide's content (v4 Sprint 22): a thin accent rule and
+ * one line, when the content leaves room above the bottom edge; otherwise undefined.
+ */
+function promptStrip(layoutId: LayoutId, elements: SlideElement[], prompt: string, id: () => string): SlideElement[] | undefined {
+  if (!PROMPT_LAYOUTS.has(layoutId)) return undefined;
+  // A top-aligned text box is often taller than its text: count only the lines it really uses.
+  const used = (e: SlideElement) => {
+    if (e.type !== "text" || e.style.verticalAlign !== "top" || e.role === "title") return e.height;
+    const list = Boolean(e.style.listStyle && e.style.listStyle !== "none");
+    return Math.min(e.height, estimateTextHeight(e.content, { width: e.width }, e.style.fontSize, { lineHeight: e.style.lineHeight ?? 1.35, list }) + 2);
+  };
+  const bottom = Math.max(0, ...elements.filter((e) => e.type !== "image").map((e) => e.y + used(e)));
+  const h = textHeight(prompt.length, 18, 84, 1.35) + 1.5;
+  const y = bottom + 3;
+  if (y + h > 95) return undefined;
+  // Text boxes end where their text ends, so the strip never sits on top of one.
+  for (const e of elements) if (e.type === "text" && e.y + e.height > y - 1) e.height = Math.max(4, used(e));
+  return [
+    { ...shape(id, "rectangle", { x: 6, y, width: 0.6, height: h }, "accent"), morphKey: "prompt-rule" },
+    { ...text(id, prompt, { x: 8, y, width: 86, height: h }, "caption", { fontSize: 18, fontWeight: 600, colorToken: "accent", verticalAlign: "middle", lineHeight: 1.35 }), morphKey: "prompt" }
+  ];
 }
 
 /** The first photo on a slide, so a layout change or rewrite can keep it. */
@@ -787,6 +854,15 @@ export function slideToContent(slide: Slide): SlideContent {
     // Code stays code, exactly as written (v4 Sprint 20C).
     if (el.code) {
       if (!content.code) content.code = { language: el.code.language, text: el.content.replace(/\s+$/, "").slice(0, CODE_MAX) };
+      continue;
+    }
+    // The worked example's formula and the audience prompt keep their own fields (v4 Sprint 22).
+    if (el.morphKey === "formula") {
+      if (!content.formula && el.content.trim() !== "Type the equation or formula here") content.formula = el.content.trim().slice(0, FORMULA_MAX);
+      continue;
+    }
+    if (el.morphKey === "prompt") {
+      if (!content.prompt) content.prompt = el.content.trim().slice(0, PROMPT_MAX);
       continue;
     }
     if (el.role === "title" && !content.title) content.title = el.content.trim();
@@ -848,6 +924,8 @@ export function slideToContent(slide: Slide): SlideContent {
     imageQuery: cut(content.imageQuery, 100),
     ...(content.items && content.items.length >= 2 ? { items: content.items.slice(0, 8) } : {}),
     ...(content.code ? { code: content.code } : {}),
+    ...(content.formula ? { formula: content.formula } : {}),
+    ...(content.prompt ? { prompt: content.prompt } : {}),
     ...visuals
   };
 }

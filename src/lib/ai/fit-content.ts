@@ -3,7 +3,9 @@
  * Trims rather than rejects, and falls back to a safer layout when the chosen
  * one lacks the fields it needs.
  */
-import { bulletsToItems, CODE_MAX, isCoverLayout, isItemLayout, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { bulletsToItems, CODE_MAX, FORMULA_MAX, isCoverLayout, isItemLayout, PROMPT_MAX, TEXT_MAX, type LayoutId, type SlideContent, type SlideItem } from "@/slide-engine/layouts";
+import { formatEquationLines, formatFormula } from "@/slide-engine/formula";
+import { mapStrings } from "@/features/quality/content-checks";
 import { toLanguage } from "@/slide-engine/code";
 import { iconsFor, isIconName } from "@/slide-engine/icons";
 import { backgroundFits } from "./structure";
@@ -39,11 +41,11 @@ export function manyPoints<T extends { layoutId: string; content: AISlide["conte
 }
 
 export function fitContent(raw: AISlide["content"]): SlideContent {
-  return {
+  return withEquations({
     eyebrow: clip(raw.eyebrow, 60),
     title: clip(raw.title, 120) ?? "Untitled",
     subtitle: clip(raw.subtitle, 400),
-    bullets: clipList(pairLabels(raw.bullets), 6, TEXT_MAX.bullet),
+    bullets: clipList(pairLabels(raw.bullets)?.map(formatEquationLines), 6, TEXT_MAX.bullet),
     leftHeading: clip(raw.leftHeading, 60),
     leftBullets: clipList(raw.leftBullets, 5, TEXT_MAX.side),
     rightHeading: clip(raw.rightHeading, 60),
@@ -53,8 +55,44 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
     imageQuery: clip(raw.imageQuery, 100),
     ...fitItems(raw.items),
     ...fitVisuals(raw),
-    ...fitCode(raw.code)
-  };
+    ...fitCode(raw.code),
+    ...fitFormula(raw.formula),
+    prompt: clip(raw.prompt, PROMPT_MAX)
+  });
+}
+
+/**
+ * Equations written in any text (a diagram step, a card, a table cell) look like equations:
+ * "CaO + H2O -> Ca(OH)2" → "CaO + H₂O → Ca(OH)₂" (v4 Sprint 22). Code, photo search words
+ * and chart numbers are left exactly as written.
+ */
+function withEquations(c: SlideContent): SlideContent {
+  const { code, imageQuery, chart, ...rest } = c;
+  return { ...mapStrings(rest, formatEquationLines), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) };
+}
+
+/** "Worked example: 2Mg + O₂ → 2MgO." and "2Mg + O₂ → 2MgO" are the same line. */
+const sameLine = (t: string) => t.replace(/^worked example\s*[:\-–—]\s*/i, "").replace(/[\s.;,]+$/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** A real formula has a number, an operator or a symbol, not just words (v4 Sprint 22). */
+/**
+ * The formula box shows the equations; a plain sentence written inside it ("Copper oxide loses
+ * oxygen") is a point, shown first under the box in normal text (v4 Sprint 22, real deck).
+ */
+export function splitFormula(formula: string | undefined): { formula: string; said: string[] } {
+  const lines = (formula ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const maths = lines.filter((l) => isRealFormula(l));
+  if (!maths.length || maths.length === lines.length) return { formula: lines.join("\n"), said: [] };
+  return { formula: maths.join("\n"), said: lines.filter((l) => !isRealFormula(l)) };
+}
+
+export const isRealFormula = (f: string | undefined) => Boolean(f && /[0-9=+×÷→⇌^<>∑√∫πλΔ%]|->/.test(f) && !/^(?:type|add|write|insert)\b/i.test(f.trim()));
+
+/** The formula's lines as written (at most 4), arrows and subscripts tidied (v4 Sprint 22). */
+function fitFormula(raw: string | undefined): Pick<SlideContent, "formula"> {
+  const lines = (raw ?? "").replace(/^```\w*\n?|```$/g, "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 4);
+  const text = formatFormula(lines.join("\n")).slice(0, FORMULA_MAX);
+  return isRealFormula(text) ? { formula: text } : {};
 }
 
 /**
@@ -76,12 +114,26 @@ export function isRealCode(code: SlideContent["code"]): boolean {
  * "It is safe.") are paired back into "Label: sentence" (real-deck check, Sprint 20C).
  */
 export function pairLabels(points: string[] | undefined): string[] | undefined {
-  if (!points || points.length < 4 || points.length % 2) return points;
-  const k = points.length / 2;
-  const [labels, sentences] = [points.slice(0, k), points.slice(k)];
+  if (!points || points.length < 3) return points;
   const isLabel = (p: string) => p.split(/\s+/).length <= 5 && !/[.!?:]$/.test(p.trim());
-  if (!labels.every(isLabel) || !sentences.every((p) => !isLabel(p))) return points;
-  return labels.map((l, i) => `${l.trim()}: ${sentences[i].trim()}`);
+  // The leading run of short headings, then the sentences (v4 Sprint 22: the model also
+  // writes fewer sentences than headings, "A", "B", "C", "D" then "a…", "b…").
+  const k = points.findIndex((p) => !isLabel(p));
+  if (k < 2) return points;
+  const [labels, sentences] = [points.slice(0, k), points.slice(k)];
+  if (sentences.some(isLabel) || !runsPair(labels, sentences)) return points;
+  return labels.map((l, i) => (sentences[i] ? `${l.trim()}: ${sentences[i].trim()}` : l));
+}
+
+/**
+ * Whether headings and the sentences after them belong together: as many sentences as
+ * headings, or fewer where each sentence is about its heading (shares a word stem).
+ */
+function runsPair(labels: string[], sentences: string[]): boolean {
+  if (labels.length < 2 || !sentences.length || sentences.length > labels.length) return false;
+  if (sentences.length === labels.length) return true;
+  const stems = (t: string) => new Set((t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).map((w) => w.slice(0, 5)));
+  return sentences.every((s, i) => [...stems(labels[i])].some((w) => stems(s).has(w)));
 }
 
 export function fitCode(raw: { language?: string; text?: string } | undefined): Pick<SlideContent, "code"> {
@@ -100,13 +152,24 @@ export function fitCode(raw: { language?: string; text?: string } | undefined): 
  * alternating — are paired back into whole items (real-deck check, Sprint 20C part 2: cards
  * showed a heading with an empty box under it, next to cards with text and no heading).
  */
+const headingLike = (p: string) => p.trim().split(/\s+/).length <= 5 && !/[.!?:,;]$/.test(p.trim());
+
 export function pairItems<T extends { label?: string; text?: string; value?: string; icon?: string }>(items: T[]): T[] {
   const labelOnly = (it: T) => Boolean(it.label?.trim()) && !it.text?.trim();
   const textOnly = (it: T) => Boolean(it.text?.trim()) && !it.label?.trim();
   const n = items.length;
-  if (n >= 4 && n % 2 === 0) {
-    const k = n / 2;
-    if (items.slice(0, k).every(labelOnly) && items.slice(k).every(textOnly)) return items.slice(0, k).map((it, i) => ({ ...it, text: items[k + i].text, icon: it.icon ?? items[k + i].icon }));
+  // Headings first, then their texts (as many, or fewer, v4 Sprint 22).
+  const k = items.findIndex((it) => !labelOnly(it));
+  if (k >= 2 && items.slice(k).every(textOnly) && runsPair(items.slice(0, k).map((it) => it.label!), items.slice(k).map((it) => it.text!)))
+    return items.slice(0, k).map((it, i) => (items[k + i] ? { ...it, text: items[k + i].text, icon: it.icon ?? items[k + i].icon } : it));
+  // Every item written as a bare text, headings first: the same pairing on their words.
+  if (n >= 3 && items.every(textOnly)) {
+    const texts = items.map((it) => it.text!.trim());
+    const paired = pairLabels(texts)!;
+    if (paired !== texts) return paired.map((p, i) => {
+      const cut = p.indexOf(": ");
+      return cut > 0 && !texts.includes(p) ? ({ ...items[i], label: p.slice(0, cut), text: p.slice(cut + 2) }) : ({ ...items[i], text: undefined, label: p });
+    });
   }
   // Alternating, or a few split items among whole ones: a heading followed by a text joins it.
   const out: T[] = [];
@@ -116,13 +179,30 @@ export function pairItems<T extends { label?: string; text?: string; value?: str
     if (labelOnly(it) && next && textOnly(next)) {
       out.push({ ...it, text: next.text, icon: it.icon ?? next.icon });
       i++;
+    } else if (textOnly(it) && headingLike(it.text!) && next && textOnly(next) && !headingLike(next.text!)) {
+      // A short bare text then a sentence: a heading the model wrote as text (real deck).
+      out.push({ ...it, label: it.text!.trim(), text: next.text, icon: it.icon ?? next.icon });
+      i++;
     } else out.push(it);
   }
   return out;
 }
 
+/**
+ * The same item written twice or more (the model repeated "Reactants and Products" four times
+ * in a real deck) is shown once: repeating it adds no content (v4 Sprint 22).
+ */
+function onceEach<T extends { label?: string; text?: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((it) => {
+    const key = `${it.label ?? ""}|${it.text ?? ""}`.toLowerCase().replace(/\s+/g, " ").trim();
+    if (key === "|" || !seen.has(key)) return seen.add(key), true;
+    return false;
+  });
+}
+
 function fitItems(raw: AISlide["content"]["items"]): Pick<SlideContent, "items"> {
-  const items = pairItems(raw ?? []).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16), icon: isIconName(it.icon?.trim().toLowerCase()) ? it.icon!.trim().toLowerCase() : undefined }))
+  const items = pairItems(onceEach(raw ?? [])).map((it) => ({ label: clip(it.label, 60), text: clip(it.text, TEXT_MAX.item), value: clip(it.value, 16), icon: isIconName(it.icon?.trim().toLowerCase()) ? it.icon!.trim().toLowerCase() : undefined }))
     .filter((it) => it.label || it.text).slice(0, 8)
     .map((it) => Object.fromEntries(Object.entries(it).filter(([, v]) => v)) as SlideItem);
   return items.length >= 2 ? { items } : {};
@@ -309,6 +389,17 @@ export function fitLayout(layoutId: LayoutId, content: SlideContent, index: numb
       return content.imageQuery && content.bullets?.length
         ? { layoutId, content: { ...content, bullets: content.bullets.slice(0, 6) } }
         : { layoutId: "bullets", content };
+    case "example": {
+      // A worked example needs a real formula; without one the points stay a list (v4 Sprint 22).
+      const points = content.bullets ?? (content.items?.length ? content.items.map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? "")).slice(0, 6) : undefined);
+      if (!isRealFormula(content.formula)) return fitLayout(content.items?.length ? "cards" : "bullets", { ...content, formula: undefined }, index, sourceText);
+      // A point that only repeats the formula is the formula itself, already shown large; a point
+      // that starts "Worked example:" and says more keeps its words without the label.
+      const parts = splitFormula(content.formula);
+      const shown = new Set(parts.formula.split("\n").map(sameLine));
+      const own = [...parts.said, ...(points ?? [])].filter((b) => !shown.has(sameLine(b))).map((b) => b.replace(/^worked example\s*[:\-–—]\s*/i, "")).filter(Boolean);
+      return { layoutId, content: { ...plain(content), formula: parts.formula, imageQuery: undefined, code: undefined, bullets: own.length ? own.slice(0, 6) : undefined, items: undefined } };
+    }
     case "code":
       // A code slide needs real code; its points may come as items.
       if (!isRealCode(content.code)) return fitLayout(content.items?.length ? "cards" : "bullets", { ...content, code: undefined }, index, sourceText);
@@ -358,4 +449,14 @@ export function overLimitText(raw: { bullets?: string[]; leftBullets?: string[];
     ...list(raw.bullets, 6, TEXT_MAX.bullet), ...list(raw.leftBullets, 5, TEXT_MAX.side), ...list(raw.rightBullets, 5, TEXT_MAX.side),
     ...(raw.items ?? []).flatMap((it, i) => (i >= 8 ? [[it.label, it.text].filter(Boolean).join(": ")] : long(it.text, TEXT_MAX.item).map((t) => (it.label ? `${it.label}: ${t}` : t))))
   ].filter(Boolean);
+}
+
+/**
+ * A closing slide ("Thank you", "Questions?") the model wrote where the outline has a lesson
+ * or content slide: that topic would be lost (v4 Sprint 22, real deck: "Combination and
+ * Decomposition" came back as "Thank you").
+ */
+export function strayClosing(title: string | undefined, plan: { kind?: string; title: string }, index: number, total: number): boolean {
+  const closing = /^\s*(thank\s*you|thanks|questions?\b|any questions|q\s*&\s*a)/i;
+  return index > 0 && index < total - 1 && plan.kind !== "thank-you" && closing.test(title ?? "") && !closing.test(plan.title);
 }

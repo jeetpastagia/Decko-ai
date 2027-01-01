@@ -21,7 +21,8 @@ describe("sample slides shown to the model (v4 Sprint 20C)", () => {
       const section = exampleSection(kind);
       expect(section).toContain("Never copy their topic");
       const parsed = AISlides.parse(JSON.parse(section.split("\n").slice(1).join("\n")));
-      expect(parsed.slides).toHaveLength(2);
+      // Teaching shows a third: a worked example with an audience prompt (v4 Sprint 22).
+      expect(parsed.slides).toHaveLength(kind === "teaching" ? 3 : 2);
       for (const s of parsed.slides) {
         const fitted = fitLayout(s.layoutId, fitContent(s.content), 2);
         // The layout it shows is the one Decko keeps, and the slide is full, fits, and reads well.

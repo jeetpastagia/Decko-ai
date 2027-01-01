@@ -23,7 +23,9 @@ function alternatives(p: Planned): LayoutId[] {
   const items = itemsOf(p.content);
   const n = items.length;
   // Numbered cards also work with text only (no label); labelled points look best.
-  const canCards = n >= 2 && n <= 6;
+  // Headings without text next to text without a heading would be empty cards (Sprint 22).
+  const mixed = items.some((it) => it.label && !it.text) && items.some((it) => it.text);
+  const canCards = n >= 2 && n <= 6 && !mixed;
   const canAgenda = n >= 2 && n <= 8;
   const canColumns = n >= 2 && n <= 4 && labelled(items);
   switch (p.layoutId) {

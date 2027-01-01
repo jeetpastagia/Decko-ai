@@ -41,6 +41,22 @@ const TEACHING = [
     },
     speakerNotes: "Every vaccine follows these steps, in this order. Each phase involves more people than the last, which is how rare side effects become visible before approval. Phase 3 is the decisive one: half the volunteers get the vaccine, half a placebo, and only the comparison shows whether it works. Even after approval, safety monitoring continues. With that process in mind, let's look at why some vaccines need boosters.",
     sources: []
+  },
+  {
+    layoutId: "example",
+    content: {
+      eyebrow: "Using the law",
+      title: "Working Out Current with Ohm's Law",
+      formula: "V = I × R\nI = V ÷ R = 12 V ÷ 4 Ω = 3 A",
+      bullets: [
+        "Write down what you know: the battery gives 12 volts and the bulb's resistance is 4 ohms.",
+        "Rearrange V = I × R to make current the subject: divide both sides by R.",
+        "Substitute the values and keep the units: 12 V divided by 4 Ω gives a current of 3 amperes."
+      ],
+      prompt: "Try it: what current flows if the same bulb is connected to a 6 V battery?"
+    },
+    speakerNotes: "Let's use the law on a real circuit. A 12-volt battery lights a bulb with a resistance of 4 ohms. Before we touch the numbers, we rearrange the formula so current is on its own: I equals V divided by R. Then we substitute, and we keep the units at every step, because units are where most marks are lost. Twelve divided by four gives three amperes. Now try the question at the bottom with the same bulb on a smaller battery, and we'll check it together.",
+    sources: []
   }
 ];
 

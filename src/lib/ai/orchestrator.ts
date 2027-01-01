@@ -13,7 +13,9 @@ import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
 import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
 import { buildSlide, isCoverLayout, isPhotoLayout, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
-import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, visualFor } from "./visuals";
+import { honestChartNotes } from "./chart-notes";
+import { capPromptStrips, isTeachingDeck, limitPrompts, numberSections, restoreNumbers, routeFormula, withChemistry } from "./teaching";
+import { agendaFromTitles, coverFor, ensureTimeline, ensureVisual, separateDiagrams, visualFor } from "./visuals";
 import { newId } from "@/slide-engine/ids";
 import { normalizePresentation } from "@/slide-engine/schema/normalize";
 import { getTemplate, templateStructure } from "@/features/templates/catalog";
@@ -37,7 +39,7 @@ import { documentSources, type ResearchSource } from "@/features/research/source
 import { buildSourcesSlides } from "@/features/research/slide";
 import { buildEvidence, checkFacts, slideFacts, unverifiedFacts } from "@/features/research/facts";
 import type { SourceReference } from "@/slide-engine/schema";
-import { clip, fillThin, fitContent, fitLayout, fitPosition, manyPoints, overLimitText, tidyEyebrow } from "./fit-content";
+import { clip, fillThin, fitContent, fitLayout, fitPosition, manyPoints, overLimitText, strayClosing, tidyEyebrow } from "./fit-content";
 
 import { frameAspect, isCover, lookRequest, orientationFor, photoQueries, photoScore, previewUrl, rankPhotos, isAbstractSlide, type ImageData, type PhotoCandidate, type PhotoFinder } from "./photo-pick";
 export type { PhotoFinder } from "./photo-pick";
@@ -204,10 +206,11 @@ const cleanSearch = (q?: string) => {
  * Slides that list or sum up others (agenda, recap, conclusion) never get a stock
  * photo: there is nothing concrete to show (v4 Sprint 20A).
  */
-export function choosePhotoSlides<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[]): T[] {
+export function choosePhotoSlides<T extends { layoutId: LayoutId; content: SlideContent }>(planned: T[], every = 4): T[] {
   const total = planned.length;
   const content = Math.max(0, total - 2);
-  const target = total >= 4 ? Math.max(1, Math.round(content / 4)) : 0;
+  // Teaching decks: about one in three (pictures help learners; Sprint 22). Others: one in four.
+  const target = total >= 4 ? Math.max(1, Math.round(content / every)) : 0;
   const out = planned.map((p, i) => (i > 0 && isPhotoLayout(p.layoutId) && !isCoverLayout(p.layoutId) && isAbstractSlide(p.content) ? { ...p, ...withoutPhoto(p.content, p.layoutId) } : p));
   const isPhoto = (i: number) => out[i]?.layoutId === "photo";
   let count = out.filter((p) => p.layoutId === "photo").length;
@@ -220,6 +223,20 @@ export function choosePhotoSlides<T extends { layoutId: LayoutId; content: Slide
     if (ok && !isPhoto(i - 1) && !isPhoto(i + 1)) {
       out[i] = { ...p, layoutId: "photo" };
       count++;
+    }
+  }
+  // Teaching decks (every 3) still short of pictures: a card or list slide of 2–4 complete
+  // points shows them beside a photo, every point kept as "label: text" (Sprint 22).
+  if (every <= 3) {
+    for (const i of order) {
+      if (count >= target) break;
+      const p = out[i];
+      const items = p.content.items ?? [];
+      const ok = (p.layoutId === "cards" || p.layoutId === "agenda") && p.content.imageQuery && !isAbstractSlide(p.content) && items.length >= 2 && items.length <= 4 && items.every((it) => it.label && it.text);
+      if (ok && !isPhoto(i - 1) && !isPhoto(i + 1)) {
+        out[i] = { ...p, layoutId: "photo", content: { ...p.content, items: undefined, bullets: items.map((it) => `${it.label}: ${it.text}`) } };
+        count++;
+      }
     }
   }
   return out;
@@ -511,7 +528,12 @@ export async function generateDeckWithReport(
   const planned = results.flatMap(({ positions, slides: aiSlides }) =>
     positions.map((index, i) => {
       const plan = outline.slides[index];
-      const given = aiSlides[i] ?? { layoutId: "bullets" as const, content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
+      const fromPlan: AISlide = { layoutId: "bullets", content: { title: plan.title, bullets: plan.keyPoints }, speakerNotes: plan.purpose };
+      // A "Thank you" the model wrote in place of a lesson slide would lose that topic: the
+      // approved outline's slide is used instead (real chemistry deck, v4 Sprint 22).
+      const stray = aiSlides[i] && strayClosing(aiSlides[i].content.title, plan, index, total);
+      if (stray) console.info("[ai] task=stray_closing replaced=1");
+      const given = (!stray && aiSlides[i]) || fromPlan;
       // "the the" and other doubled words never reach a slide (v4 Sprint 19A).
       // 7–8 points become a numbered list rather than losing any (Sprint 20B).
       const cleaned = manyPoints(mapStrings(given, fixDoubledWords));
@@ -529,9 +551,14 @@ export async function generateDeckWithReport(
       return { ...fitted, speakerNotes: notes.slice(0, 4000), cites: index === 0 || plan.kind === "thank-you" ? [] : (raw.sources ?? []) };
     })
   );
+  // Teaching decks (Sprint 22): formulas shown as worked examples, a few audience prompts,
+  // and every number the user typed kept on a slide.
+  const teaching = isTeachingDeck(outline.plan);
+  const taught = restoreNumbers(limitPrompts(planned.map(routeFormula).map((p) => (teaching ? withChemistry(p) : p)), teaching), outline, request.topic);
+  if (taught.restored) console.info(`[ai] task=numbers restored=${taught.restored}`);
   // Charts the user gave numbers for are drawn with exactly those numbers.
-  const charted = applyChartRequests(planned, charts);
-  const photoPlan = findPhotos ? choosePhotoSlides(charted) : charted;
+  const charted = applyChartRequests(taught.slides, charts);
+  const photoPlan = findPhotos ? choosePhotoSlides(charted, teaching ? 3 : 4) : charted;
   // A template's own order of layouts is kept; otherwise code sets the deck's rhythm (Sprint 18)
   // and picks visuals from the content's shape, a cover and an agenda (Sprint 19B).
   const withPhotos = template ? photoPlan : designDeck(photoPlan, outline, Boolean(findPhotos));
@@ -551,8 +578,18 @@ export async function generateDeckWithReport(
     return buildSlide(layoutId, tidyEyebrow(layoutId, content), () => newId("el"), { speakerNotes: p.speakerNotes, sources: citedSources(p.cites, outline.sources, accessedAt) }, photo ? { photo } : undefined);
   });
   for (const slide of slides) slide.id = newId("sl");
+  // "Think about it" strips on at most one slide in three, where they found room (Sprint 22).
+  if (teaching) capPromptStrips(slides);
   // Claim tracking (Sprint 20B): every fact is looked for in the research, files, prompt and outline.
   trackFacts(slides, outline, request.topic, accessedAt);
+  // Honest chart notes (Sprint 22): a chart never names a source that isn't really there.
+  const notes = honestChartNotes(slides, {
+    prompt: request.topic,
+    files: outline.brief,
+    research: outline.research?.brief,
+    sourceNames: (outline.sources ?? []).flatMap((s) => [s.title, s.publisher ?? "", s.url ? hostOf(s.url) : ""])
+  });
+  if (notes) console.info(`[ai] task=chart_notes changed=${notes}`);
   // A researched deck ends with its sources, before the thank-you slide if there is one.
   if (outline.sources?.length) {
     const listed = buildSourcesSlides(outline.sources.map((s) => toReference(s, accessedAt)), () => newId("el"));
@@ -618,7 +655,9 @@ export function designDeck<T extends { layoutId: LayoutId; content: SlideContent
   const titles = outline.slides.map((s) => s.title);
   const lastIsThanks = outline.slides.at(-1)?.kind === "thank-you";
   const shaped = planned.map((p, i) => (i === 0 || i === planned.length - 1 ? p : visualFor(p)));
-  const out = ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks))));
+  const designed = separateDiagrams(ensureVisual(ensureTimeline(planStructure(agendaFromTitles(shaped, titles, lastIsThanks)))), planned);
+  // Teaching decks number their sections: "01 · Observe" (Sprint 22).
+  const out = isTeachingDeck(outline.plan) ? numberSections(designed) : designed;
   const cover = out[0];
   if (photos && cover?.layoutId === "title" && cover.content.imageQuery) {
     out[0] = { ...cover, layoutId: coverFor(outline.plan?.deckType) };
@@ -945,3 +984,5 @@ export async function redesignDeck(provider: DeckoAIProvider, input: RedesignReq
   if (!valid.success) throw new AIError("AI_BAD_RESPONSE", "The redesigned deck failed validation. Please try again.", true);
   return { deck: valid.data, report };
 }
+
+const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
