@@ -516,6 +516,16 @@ The reviewer scored the third Decko deck ("History of the Internet", made after 
 - **First-deck metric:** how many people get a first deck, in how many tries, and which error stopped the others. Counts and error codes only, never content.
 - **Owner action:** run `supabase/migrations/0010_feedback_and_first_deck.sql` in the Supabase SQL editor.
 
+### v4 Sprint 22 — teaching decks, review fixes, v4.0 release (2026-12-31 to 2027-01-02, branches `feat/s22-release`, `feat/s22-review-fixes`, `chore/v4-release`, ADR-053)
+- **15-prompt real-Gemini check** (normal and held-out prompts) against the v4 gates: all passed after the fixes below (median about 26 s a deck). Fixed on the way: invented chart sources, the same layout twice in a row after the design step, Gemini 503 errors (longer waits + fallback model), a user number lost from a slide.
+- **Teaching decks** after the first blind comparison (8.1 vs 9.2): worked-example slides with real equations (2Mg + O₂ → 2MgO), numbered sections, a few class questions, summary coverage check.
+- **Second blind review fixes** (6.5 vs 7.5): no cut sentences, equations balanced and written with subscripts, duplicate topics merged, no half-empty cards, stray "Thank you" slides rebuilt, formula box always fits.
+- **Release:** version 4.0.0; `version-released/v4/` with release notes, README, captions, Instagram post, Reel and LinkedIn photo made from real screens (the showcase deck is a real chemistry deck made with free Gemini).
+- **After merging:** tag `v4.0`.
+
+### Next: v4.1 "Design variety" (planned)
+Decks look alike across prompts. Plan: theme chosen per deck type and topic; two to three arrangements per layout; varied slide frames (title bands, side titles, full-colour slides); section dividers and accent shapes per theme; a check that no two slides share the same arrangement. Rule-based, works for every topic; words never change (owner's full-content rule).
+
 ### v4 Sprint 19C — quality pipeline, readable text, timelines (2026-12-27, branch `feat/s19c-quality`, ADR-045)
 - **Render → Inspect → Repair → Validate** before every AI deck is delivered: each slide is built and inspected (overflow, broken words, body text under ~16 pt); a slide that does not fit switches to a roomier layout; slides that still fail go to one AI call that shortens them (at most one per deck); anything left moves into the speaker notes — nothing is cut silently. Regenerate and Copilot slides get the code repairs. The Check tab shows broken words, small body text, short / long / repeating notes and years out of order; the export dialog already sends you to Review issues first.
 - **Readable text:** body text never below about 16 pt, card labels 15; no word ever breaks mid-word (the size follows the longest word); card number badges readable; one-row cards leave room under the last line.

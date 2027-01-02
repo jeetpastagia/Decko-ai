@@ -1,0 +1,1540 @@
+{
+ "schemaVersion": 1,
+ "id": "deck_955bcd6018b145a7",
+ "title": "Chemical Reactions and Equations",
+ "aspectRatio": "16:9",
+ "themeId": "midnight-violet",
+ "locale": "en",
+ "slides": [
+  {
+   "id": "sl_3fec39a184f24d87",
+   "layoutId": "cover-photo",
+   "elements": [
+    {
+     "id": "el_98dba85f90c243f3",
+     "x": 0,
+     "y": 0,
+     "width": 100,
+     "height": 100,
+     "type": "image",
+     "assetId": "muL9OfBk0mg",
+     "altText": "test tubes with colorful chemical reactions in science lab",
+     "fit": "cover",
+     "photo": {
+      "provider": "unsplash",
+      "id": "muL9OfBk0mg",
+      "url": "https://images.unsplash.com/photo-1791783436999-7a6f4fe69c54?ixid=M3wxMTY5MTIzfDB8MXxzZWFyY2h8N3x8Y29sb3JmdWwlMjBjaGVtaWNhbCUyMHRlc3QlMjB0dWJlcyUyMHJhY2slMjBsYWJvcmF0b3J5fGVufDF8MHx8fDE3OTg4NzI2NzB8MA&ixlib=rb-4.1.0",
+      "author": "Brecht Corbeel",
+      "authorUrl": "https://unsplash.com/@brechtcorbeel",
+      "color": "#0c2626"
+     }
+    },
+    {
+     "id": "el_095552ef4ee34aa2",
+     "x": 0,
+     "y": 0,
+     "width": 100,
+     "height": 100,
+     "type": "shape",
+     "shape": "rectangle",
+     "fillToken": "text",
+     "customFill": "#0B0A14",
+     "opacity": 0.62
+    },
+    {
+     "id": "el_93ec1514e8a24c1a",
+     "x": 8,
+     "y": 33.53,
+     "width": 64,
+     "height": 5,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "CLASS 10 SCIENCE",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 15,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "customColor": "#FFFFFF",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35,
+      "letterSpacing": 0.14
+     }
+    },
+    {
+     "id": "el_b8849d1ac2544b5e",
+     "x": 8,
+     "y": 40.03,
+     "width": 7,
+     "height": 1.2,
+     "morphKey": "accent-bar",
+     "type": "shape",
+     "shape": "rectangle",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_c99f849f41f44af0",
+     "x": 8,
+     "y": 43.43,
+     "width": 64,
+     "height": 27.07,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Chemical Reactions and Equations",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 64,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "customColor": "#FFFFFF",
+      "align": "left",
+      "verticalAlign": "bottom",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_5df296268bad4373",
+     "x": 8,
+     "y": 73,
+     "width": 64,
+     "height": 13,
+     "type": "text",
+     "content": "Discover how substances transform into new materials and how to spot them in experiments.",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 24,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "customColor": "#E9E7F2",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35
+     }
+    }
+   ],
+   "speakerNotes": "Welcome everyone to our class on chemical reactions. Today we are going to explore how substances transform and how we can spot those changes in the laboratory. By the end of this session, you will be able to identify, write, and balance chemical equations with confidence. Let's begin by looking at the signs of a chemical change.",
+   "sources": []
+  },
+  {
+   "id": "sl_101e68a451a94303",
+   "layoutId": "cards",
+   "elements": [
+    {
+     "id": "el_d4b6c2c391a04d2b",
+     "x": 6,
+     "y": 5.5,
+     "width": 70,
+     "height": 5,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "01 · EVIDENCE OF REACTIONS",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35,
+      "letterSpacing": 0.12
+     }
+    },
+    {
+     "id": "el_af6fd2b37a0a431b",
+     "x": 6,
+     "y": 10,
+     "width": 88,
+     "height": 12,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Writing Word to Chemical Equations",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 36,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_c928aa3e71e64d98",
+     "x": 6,
+     "y": 27,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_766c9eb8187346f9",
+     "x": 8,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_3d85eafc74414af5",
+     "x": 8,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "1",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_a87f230a82174708",
+     "x": 12.6,
+     "y": 29.2,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Word Equations",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_0846b5bdc3f54d3c",
+     "x": 8,
+     "y": 38.8,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Word equations state reactants on the left and products on the right connected by an arrow.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    },
+    {
+     "id": "el_f4f1b236fea646ed",
+     "x": 51.1,
+     "y": 27,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_c516e4ecd31645b0",
+     "x": 53.1,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_02b16f65732e49b6",
+     "x": 53.1,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "2",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_51d48de1a5c64778",
+     "x": 57.7,
+     "y": 29.2,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Chemical Formulas",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_2dced8df48044925",
+     "x": 53.1,
+     "y": 38.8,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Chemical equations replace words with standard chemical symbols and formulas for clarity.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    },
+    {
+     "id": "el_5d1b1d1d44944713",
+     "x": 6,
+     "y": 61.3,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_b6ff057992a34444",
+     "x": 8,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_4f91987fedd54200",
+     "x": 8,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "3",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_f0c7f6780eb44705",
+     "x": 12.6,
+     "y": 63.5,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Physical States",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_cb80997015234693",
+     "x": 8,
+     "y": 73.1,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Physical states are denoted by symbols like s for solid, l for liquid, g for gas, and aq for aqueous.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    },
+    {
+     "id": "el_56cbda9711cf4cd5",
+     "x": 51.1,
+     "y": 61.3,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_034316cb9eb24a7a",
+     "x": 53.1,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_415a85a5eb58425e",
+     "x": 53.1,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "4",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_688f614b77484cd5",
+     "x": 57.7,
+     "y": 63.5,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Magnesium Example",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_3611fbbd5a224d84",
+     "x": 53.1,
+     "y": 73.1,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Magnesium ribbon burning in oxygen is written concisely as Mg plus O₂ yielding MgO.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    }
+   ],
+   "speakerNotes": "Transitioning from word equations to chemical formulas makes our scientific notes much more efficient. We use standard symbols for elements and include state symbols in brackets to show whether a substance is solid, liquid, gas, or dissolved in water. For instance, burning magnesium ribbon in oxygen is written as Mg plus O2 yielding MgO. Next, we will look at how to balance such equations using a worked example.\nAsk the audience: Think about it: why do we use chemical symbols instead of full words in equations?",
+   "sources": []
+  },
+  {
+   "id": "sl_a74cf52eacc64908",
+   "layoutId": "example",
+   "elements": [
+    {
+     "id": "s31",
+     "type": "text",
+     "content": "02 · MASS CONSERVATION",
+     "role": "label",
+     "x": 6,
+     "y": 5.5,
+     "width": 70,
+     "height": 5,
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35,
+      "letterSpacing": 0.12
+     },
+     "morphKey": "eyebrow"
+    },
+    {
+     "id": "s32",
+     "type": "text",
+     "content": "Balancing Chemical Equations",
+     "role": "title",
+     "x": 6,
+     "y": 10,
+     "width": 88,
+     "height": 12,
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 36,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.1
+     },
+     "morphKey": "title"
+    },
+    {
+     "id": "s33",
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "x": 6,
+     "y": 27,
+     "width": 88,
+     "height": 26,
+     "fillToken": "surface"
+    },
+    {
+     "id": "s34",
+     "type": "shape",
+     "shape": "rectangle",
+     "x": 6,
+     "y": 27,
+     "width": 0.9,
+     "height": 26,
+     "fillToken": "accent"
+    },
+    {
+     "id": "s35",
+     "type": "text",
+     "content": "Mg + O₂ → MgO\n2Mg + O₂ → 2MgO",
+     "role": "body",
+     "x": 10,
+     "y": 28.5,
+     "width": 80,
+     "height": 23,
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 40,
+      "fontWeight": 600,
+      "colorToken": "text",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1.35
+     },
+     "morphKey": "formula"
+    },
+    {
+     "id": "s36",
+     "type": "text",
+     "content": "Worked example: balance Mg + O₂ → MgO to ensure atom counts match on both sides.\nThe law of conservation of mass states that matter can neither be created nor destroyed in a chemical reaction.\nCount the number of atoms of each element on both the reactant and product sides.\nUse coefficients in front of formulas to balance atoms, never change the subscript numbers inside formulas.",
+     "role": "body",
+     "x": 6,
+     "y": 57,
+     "width": 88,
+     "height": 35,
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 19,
+      "fontWeight": 400,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4,
+      "listStyle": "number"
+     }
+    }
+   ],
+   "speakerNotes": "Let's work through balancing the reaction of magnesium and oxygen. The law of conservation of mass tells us that atoms cannot be created or destroyed, so the number of atoms for each element must be equal on both sides. We count the atoms, place coefficients in front of the formulas, and never change the internal subscripts. Notice how adding a coefficient of two balances the oxygen atoms perfectly.\nAsk the audience: Try it: count the magnesium and oxygen atoms on both sides of the balanced equation above.",
+   "sources": []
+  },
+  {
+   "id": "sl_cdf49585eec84967",
+   "layoutId": "diagram",
+   "elements": [
+    {
+     "id": "el_ab33ad1e9f884f14",
+     "x": 6,
+     "y": 5.5,
+     "width": 70,
+     "height": 5,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "03 · REACTION TYPES",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35,
+      "letterSpacing": 0.12
+     }
+    },
+    {
+     "id": "el_4dca7782b2564be4",
+     "x": 6,
+     "y": 10,
+     "width": 88,
+     "height": 12,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Combination and Decomposition Reactions",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 36,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_b759802ce4c7408f",
+     "x": 6,
+     "y": 27,
+     "width": 88,
+     "height": 65,
+     "type": "diagram",
+     "diagramType": "comparison",
+     "nodes": [
+      {
+       "id": "el_6901bb2374044fd8",
+       "label": "Combination Reactions",
+       "detail": "Two or more reactants combine together to form a single new product.\nQuicklime reacts vigorously with water to form slaked lime while releasing heat.\nThe overall process results in a more complex chemical structure than the starting materials."
+      },
+      {
+       "id": "el_23e7ebbc35f14dd7",
+       "label": "Decomposition Reactions",
+       "detail": "A single reactant breaks down into two or more simpler products.\nThese reactions require an energy input in the form of heat, light, or electricity.\nHeating limestone is a classic example that produces calcium oxide and carbon dioxide."
+      }
+     ],
+     "edges": []
+    }
+   ],
+   "speakerNotes": "Now let's compare two opposite types of reactions. Combination reactions bring substances together to form a single product, often releasing heat, such as quicklime reacting with water. On the other hand, decomposition reactions break a single reactant down into simpler parts, which always requires an energy source like heat or electricity. Understanding these contrasting pathways helps us predict the outcome of various chemical mixtures.\nAsk the audience: Look for clues: do combination reactions release energy or absorb it?",
+   "sources": []
+  },
+  {
+   "id": "sl_90b9baa0ca694fb6",
+   "layoutId": "two-column",
+   "elements": [
+    {
+     "id": "el_4fb01276864d48ab",
+     "x": 6,
+     "y": 5.5,
+     "width": 70,
+     "height": 5,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "03 · REACTION TYPES",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35,
+      "letterSpacing": 0.12
+     }
+    },
+    {
+     "id": "el_264ab713478d401f",
+     "x": 6,
+     "y": 10,
+     "width": 88,
+     "height": 12,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Displacement and Double Displacement",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 36,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_09604e0c7ee04056",
+     "x": 6,
+     "y": 27,
+     "width": 43,
+     "height": 61.21,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_fd3f1fbaa4fa4373",
+     "x": 6,
+     "y": 27,
+     "width": 43,
+     "height": 10,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "rectangle",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_ff8bb24c97c34275",
+     "x": 8.5,
+     "y": 27.8,
+     "width": 38,
+     "height": 8.4,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Single Displacement",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 22,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_ed57336a74ab4421",
+     "x": 8.5,
+     "y": 40,
+     "width": 38,
+     "height": 45.21,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Displacement reactions happen when a more reactive element displaces a less reactive element from its salt solution.\nAn iron nail placed in copper sulfate solution turns the blue solution light green as iron displaces copper.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 19,
+      "fontWeight": 400,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.45,
+      "listStyle": "bullet"
+     }
+    },
+    {
+     "id": "el_21b10913c43c49b5",
+     "x": 51,
+     "y": 27,
+     "width": 43,
+     "height": 61.21,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_0e374d9a274e4687",
+     "x": 51,
+     "y": 27,
+     "width": 43,
+     "height": 10,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "rectangle",
+     "fillToken": "accent2"
+    },
+    {
+     "id": "el_47a8b683911a4e3f",
+     "x": 53.5,
+     "y": 27.8,
+     "width": 38,
+     "height": 8.4,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Double Displacement",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 22,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_a50e52e7a9a9483a",
+     "x": 53.5,
+     "y": 40,
+     "width": 38,
+     "height": 45.21,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Double displacement reactions involve an exchange of ions between two reactants, frequently forming a solid precipitate.\nPrecipitation reactions produce an insoluble solid that separates immediately from the surrounding liquid solution.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 19,
+      "fontWeight": 400,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.45,
+      "listStyle": "bullet"
+     }
+    }
+   ],
+   "speakerNotes": "Let us examine how reactants trade places in different ways. In a single displacement reaction, a more reactive metal pushes out a less reactive one from a solution, such as iron displacing copper. In double displacement, two compounds exchange their ions to form entirely new products, often creating an insoluble precipitate like barium sulfate. Keeping reactivity series in mind helps predict whether a reaction will take place. Next, we will look at oxidation and reduction processes.\nAsk the audience: Think about it: why does an iron nail acquire a reddish-brown coating when dipped in copper sulfate?",
+   "sources": []
+  },
+  {
+   "id": "sl_821e1fda0c094061",
+   "layoutId": "cards",
+   "elements": [
+    {
+     "id": "el_550788929e284bb0",
+     "x": 6,
+     "y": 5.5,
+     "width": 70,
+     "height": 5,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "04 · ELECTRON TRANSFER",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35,
+      "letterSpacing": 0.12
+     }
+    },
+    {
+     "id": "el_30bdf6d80f264a4f",
+     "x": 6,
+     "y": 10,
+     "width": 88,
+     "height": 12,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Oxidation and Reduction Processes",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 36,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_905bd7618c6f46df",
+     "x": 6,
+     "y": 27,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_e561cf0946ad49e9",
+     "x": 8,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_7a0df8b8efe04159",
+     "x": 8,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "1",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_c33d85fb0f064ece",
+     "x": 12.6,
+     "y": 29.2,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Oxidation Defined",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_1e9252ac0c384b71",
+     "x": 8,
+     "y": 38.8,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 3,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Oxidation is specifically defined as the addition of oxygen or the removal of hydrogen from a given substance.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    },
+    {
+     "id": "el_7c8e5d2432934a44",
+     "x": 51.1,
+     "y": 27,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_920219bf7ec74ece",
+     "x": 53.1,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_146a74adf04b4642",
+     "x": 53.1,
+     "y": 30.56,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "2",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_1a686843310749cb",
+     "x": 57.7,
+     "y": 29.2,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Reduction Defined",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_0d70f4d59ade4d8d",
+     "x": 53.1,
+     "y": 38.8,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 4,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Reduction is defined as the addition of hydrogen or the removal of oxygen from a reacting substance.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    },
+    {
+     "id": "el_5bf79b4375404f2b",
+     "x": 6,
+     "y": 61.3,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_31d61abb205e4116",
+     "x": 8,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_df83f89bedba4ea8",
+     "x": 8,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "3",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_f640360503fb4622",
+     "x": 12.6,
+     "y": 63.5,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Simultaneous Redox",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_da82367c7c744783",
+     "x": 8,
+     "y": 73.1,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 1,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Redox reactions occur when oxidation and reduction happen simultaneously within the exact same chemical process.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    },
+    {
+     "id": "el_37abc6d09792465e",
+     "x": 51.1,
+     "y": 61.3,
+     "width": 42.9,
+     "height": 30.7,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "roundedRectangle",
+     "fillToken": "surface"
+    },
+    {
+     "id": "el_a87f829c360149f0",
+     "x": 53.1,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "shape",
+     "shape": "ellipse",
+     "fillToken": "accent"
+    },
+    {
+     "id": "el_7895ca2f24244abb",
+     "x": 53.1,
+     "y": 64.86,
+     "width": 3.2,
+     "height": 5.69,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "4",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 15,
+      "fontWeight": 800,
+      "colorToken": "onAccent",
+      "align": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1
+     }
+    },
+    {
+     "id": "el_482b52c419d84751",
+     "x": 57.7,
+     "y": 63.5,
+     "width": 34.3,
+     "height": 8.4,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Copper Oxide Example",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 19,
+      "fontWeight": 700,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_dad9d42a43ac471c",
+     "x": 53.1,
+     "y": 73.1,
+     "width": 38.9,
+     "height": 16.7,
+     "build": {
+      "step": 2,
+      "effect": "fade"
+     },
+     "type": "text",
+     "content": "Heating copper oxide with hydrogen gas reduces copper oxide to copper while oxidizing hydrogen to form water.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4
+     }
+    }
+   ],
+   "speakerNotes": "Oxidation and reduction always occur together as a matched pair known as redox. Whenever one substance loses oxygen or gains hydrogen, another substance must gain that oxygen or lose hydrogen. This electron transfer underpins countless industrial and biological processes, from cellular respiration to metallurgy. Notice how the copper oxide loses its oxygen to become pure copper while the hydrogen gas gets oxidized into water. Now let us explore how oxidation affects our everyday items outside the laboratory.\nAsk the audience: Try it: in the reaction of copper oxide with hydrogen, identify which species gains oxygen.",
+   "sources": []
+  },
+  {
+   "id": "sl_81b05144377845cc",
+   "layoutId": "photo",
+   "elements": [
+    {
+     "id": "el_fd4adb4587114699",
+     "x": 8,
+     "y": 10,
+     "width": 70,
+     "height": 6,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "05 · EVERYDAY CHEMISTRY",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35
+     }
+    },
+    {
+     "id": "el_e834570f58394b7f",
+     "x": 6,
+     "y": 16,
+     "width": 46,
+     "height": 22,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Effects of Oxidation in Daily Life",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 40,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "bottom",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_40cb36a8f4ef4a36",
+     "x": 6,
+     "y": 42,
+     "width": 46,
+     "height": 50,
+     "type": "text",
+     "content": "Corrosion occurs when metals are attacked by moisture, acids, or atmospheric air, leading to structural degradation like rust on iron.\nRancidity happens when fats and oils in food get oxidized over time, producing an unpleasant foul smell and altered taste.\nWe can prevent food rancidity effectively by adding chemical antioxidants, using airtight containers, or flushing packaging bags with nitrogen gas.",
+     "role": "body",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 17,
+      "fontWeight": 400,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.4,
+      "listStyle": "bullet"
+     }
+    },
+    {
+     "id": "el_a4ff2d3fb6594a1f",
+     "x": 57,
+     "y": 0,
+     "width": 43,
+     "height": 100,
+     "type": "image",
+     "assetId": "6DnHCgjdsNw",
+     "altText": "rusted iron chain outdoors in sunlight",
+     "fit": "cover",
+     "photo": {
+      "provider": "unsplash",
+      "id": "6DnHCgjdsNw",
+      "url": "https://images.unsplash.com/photo-1580661904179-699be0722570?ixid=M3wxMTY5MTIzfDB8MXxzZWFyY2h8NHx8cnVzdGVkJTIwaXJvbiUyMGNoYWluJTIwb3V0ZG9vcnMlMjBpbiUyMHN1bmxpZ2h0fGVufDF8MXx8fDE3OTg4NzI2NjN8MA&ixlib=rb-4.1.0",
+      "author": "Kamil Mehmood",
+      "authorUrl": "https://unsplash.com/@kamil_mehmood777",
+      "color": "#262626"
+     }
+    }
+   ],
+   "speakerNotes": "Oxidation is not just a laboratory concept; we witness its effects daily in rusted bridges and stale food. Iron corrosion weakens vehicles and architecture, costing billions annually unless protected by paint or galvanization. Similarly, fats in food react with oxygen to turn rancid, ruining flavor and safety. Food manufacturers combat this by replacing oxygen with inert nitrogen gas inside sealed packets. Let us conclude our session with a summary and time for questions.\nAsk the audience: Look for clues: why are crisp packets flushed with nitrogen gas instead of normal air?",
+   "sources": []
+  },
+  {
+   "id": "sl_453daf10a6c045ac",
+   "layoutId": "closing",
+   "elements": [
+    {
+     "id": "el_8d5455fa03664a4a",
+     "x": 8,
+     "y": 20,
+     "width": 70,
+     "height": 6,
+     "morphKey": "eyebrow",
+     "type": "text",
+     "content": "QUESTIONS?",
+     "role": "label",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 14,
+      "fontWeight": 700,
+      "colorToken": "accent",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35
+     }
+    },
+    {
+     "id": "el_0287a9f60fb5404e",
+     "x": 8,
+     "y": 28,
+     "width": 84,
+     "height": 30,
+     "morphKey": "title",
+     "type": "text",
+     "content": "Thank you",
+     "role": "title",
+     "style": {
+      "fontFamilyToken": "heading",
+      "fontSize": 60,
+      "fontWeight": 800,
+      "colorToken": "text",
+      "align": "left",
+      "verticalAlign": "middle",
+      "lineHeight": 1.1
+     }
+    },
+    {
+     "id": "el_f50fb18c11e0412d",
+     "x": 8,
+     "y": 61,
+     "width": 76,
+     "height": 14,
+     "type": "text",
+     "content": "Please feel free to ask any questions about chemical equations or reaction types.",
+     "role": "subtitle",
+     "style": {
+      "fontFamilyToken": "body",
+      "fontSize": 24,
+      "fontWeight": 400,
+      "colorToken": "muted",
+      "align": "left",
+      "verticalAlign": "top",
+      "lineHeight": 1.35
+     }
+    },
+    {
+     "id": "el_39432ade879d43d1",
+     "x": 8,
+     "y": 78,
+     "width": 84,
+     "height": 1,
+     "morphKey": "accent-bar",
+     "type": "shape",
+     "shape": "rectangle",
+     "fillToken": "accent"
+    }
+   ],
+   "speakerNotes": "Thank you for joining today's exploration of chemical reactions and equations. We have covered displacement, redox processes, and everyday oxidation effects like corrosion and rancidity. I am now opening the floor to answer any questions you might have on balancing equations or classifying reaction mechanisms.",
+   "sources": []
+  }
+ ],
+ "motion": {
+  "style": "smooth",
+  "plannedBy": "director"
+ },
+ "origin": "ai",
+ "createdAt": "2027-01-02T06:51:12.405Z",
+ "updatedAt": "2027-01-02T06:51:12.405Z"
+}
