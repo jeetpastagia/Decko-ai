@@ -178,3 +178,30 @@ export function orderBySlidePlan(slides: OutlineSlide[], plan: { position: numbe
   const order = slides.map((_, pos) => (!movable(pos) ? pos : placed.get(pos) ?? rest.shift()!));
   return { slides: order.map((j) => slides[j]), moved: [...placed].filter(([pos, j]) => pos !== j).length };
 }
+
+/** A title's topic words: no brackets, punctuation or small words ("Oxidation and Reduction (Redox)" → oxidation reduction). */
+const topicWords = (title: string) => new Set(title.toLowerCase().replace(/\([^)]*\)/g, " ").match(/\p{L}{3,}/gu)?.filter((w) => !["and", "the", "for", "with", "from", "into", "its", "their"].includes(w)) ?? []);
+const sameTopic = (a: string, b: string) => {
+  const [x, y] = [topicWords(a), topicWords(b)];
+  return x.size > 0 && x.size === y.size && [...x].every((w) => y.has(w));
+};
+
+/**
+ * Two outline slides on the same topic ("Oxidation and Reduction", then "Oxidation and
+ * Reduction (Redox)") repeat each other (reviewer, Sprint 22: "duplicate content"). They
+ * become one slide with both slides' points, when those fit one slide (6 points) and the
+ * deck keeps at least `min` slides; otherwise both stay, nothing is cut.
+ */
+export function mergeRepeatedTopics(slides: OutlineSlide[], min: number): { slides: OutlineSlide[]; merged: number } {
+  const out: OutlineSlide[] = [];
+  let merged = 0;
+  for (const slide of slides) {
+    const twin = slide.kind ? -1 : out.findIndex((s) => !s.kind && sameTopic(s.title, slide.title));
+    const points = twin >= 0 ? [...new Map([...out[twin].keyPoints, ...slide.keyPoints].map((k) => [k.toLowerCase().trim(), k])).values()] : [];
+    if (twin >= 0 && points.length <= 6 && slides.length - merged - 1 >= min) {
+      out[twin] = { ...out[twin], keyPoints: points };
+      merged++;
+    } else out.push(slide);
+  }
+  return { slides: out, merged };
+}

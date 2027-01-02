@@ -8,7 +8,7 @@ import { DEFAULT_STYLE } from "@/features/motion/engine";
 import { z } from "zod";
 import { readPromptRules } from "@/features/generation/prompt-rules";
 import { planStructure } from "./structure";
-import { applyChartRequests, cleanPlan, lockHeadings, orderBySlidePlan, slidesForHeadings } from "./prompt-plan";
+import { applyChartRequests, cleanPlan, lockHeadings, mergeRepeatedTopics, orderBySlidePlan, slidesForHeadings } from "./prompt-plan";
 import { fixDoubledWords, mapStrings } from "@/features/quality/content-checks";
 import { AIOutline, AISlide, AISlides, MAX_OUTLINE_SLIDES, Outline, outlineRange, type GenerationRequest, type OutlineSlide, type RegenerateSlideRequest } from "@/features/generation/schemas";
 import { describeAttachments, type Attachment } from "@/features/attachments/schema";
@@ -364,7 +364,11 @@ export async function generateOutline(provider: DeckoAIProvider, request: Genera
   // A slide-by-slide plan in the prompt fixes the order (v4 Sprint 21): planned slides go where the user said.
   const planned = rules.slidePlan && !rules.headings ? orderBySlidePlan(headed, rules.slidePlan) : { slides: headed, moved: 0 };
   if (planned.moved) console.info(`[ai] task=outline slide_plan=${rules.slidePlan!.length} moved=${planned.moved}`);
-  const locked = planned.slides;
+  // The same topic twice is one slide with both slides' points (Sprint 22), unless the user fixed the slides.
+  const fixedSlides = Boolean(rules.slides || rules.headings || rules.slidePlan || template);
+  const once = fixedSlides ? { slides: planned.slides, merged: 0 } : mergeRepeatedTopics(planned.slides, range.min);
+  if (once.merged) console.info(`[ai] task=outline repeated_topics_merged=${once.merged}`);
+  const locked = once.slides;
   // A long talk opens with an agenda (v4 Sprint 19C): added by code when the model left it out.
   const slides = rules.slides || rules.headings || rules.slidePlan || template ? locked : withAgenda(locked, range.max, request.language);
   const plan = cleanPlan(raw.plan);
@@ -554,7 +558,10 @@ export async function generateDeckWithReport(
   // Teaching decks (Sprint 22): formulas shown as worked examples, a few audience prompts,
   // and every number the user typed kept on a slide.
   const teaching = isTeachingDeck(outline.plan);
-  const taught = restoreNumbers(limitPrompts(planned.map(routeFormula).map((p) => (teaching ? withChemistry(p) : p)), teaching), outline, request.topic);
+  const chem = planned.map(routeFormula).map((p) => (teaching ? withChemistry(p) : p));
+  const balanced = chem.reduce((n, p) => n + ((p as { balanced?: number }).balanced ?? 0), 0);
+  if (balanced) console.info(`[ai] task=equations balanced=${balanced}`);
+  const taught = restoreNumbers(limitPrompts(chem, teaching), outline, request.topic);
   if (taught.restored) console.info(`[ai] task=numbers restored=${taught.restored}`);
   // Charts the user gave numbers for are drawn with exactly those numbers.
   const charted = applyChartRequests(taught.slides, charts);

@@ -15,7 +15,7 @@ import type { Slide } from "@/slide-engine/schema";
 import { bulletsToItems, isItemLayout, PROMPT_MAX, TEXT_MAX, type LayoutId, type SlideContent } from "@/slide-engine/layouts";
 import { isAgendaSlide } from "./visuals";
 import { splitFormula } from "./fit-content";
-import { formatChemicalWords, formatEquationLines } from "@/slide-engine/formula";
+import { balanceEquations, formatChemicalWords, formatEquationLines } from "@/slide-engine/formula";
 import { mapStrings } from "@/features/quality/content-checks";
 
 type Planned = { layoutId: LayoutId; content: SlideContent; speakerNotes?: string };
@@ -41,10 +41,24 @@ export function routeFormula<T extends Planned>(p: T): T {
  * and equation lines are formatted again: points added back from the outline came after
  * the first formatting ("CaO + H2O -> Ca(OH)2" in a real deck).
  */
-export function withChemistry<T extends Planned>(p: T): T {
+export function withChemistry<T extends Planned>(p: T): T & { balanced?: number } {
   const { code, imageQuery, chart, ...rest } = p.content;
-  return { ...p, content: { ...mapStrings(rest, (t) => formatChemicalWords(formatEquationLines(t))), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) } };
+  // A slide that teaches balancing shows the unbalanced start on purpose; elsewhere an
+  // equation that doesn't balance is a mistake and gets the smallest right coefficients.
+  const teachesBalancing = TEACHES_BALANCING.test(JSON.stringify(rest));
+  let balanced = 0;
+  const fix = (t: string) => {
+    const text = formatChemicalWords(formatEquationLines(t));
+    if (teachesBalancing) return text;
+    const out = balanceEquations(text);
+    balanced += out.fixed;
+    return out.text;
+  };
+  const content = { ...mapStrings(rest, fix), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) };
+  return { ...p, content, ...(balanced ? { balanced } : {}) };
 }
+
+const TEACHES_BALANCING = /skeletal|unbalanced|not (?:yet )?balanced|balanc(?:e|es|ing)\b|conservation of mass/i;
 
 /**
  * Audience prompts only in teaching decks and never on the first or last slide. Every other

@@ -66,9 +66,17 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
  * "CaO + H2O -> Ca(OH)2" → "CaO + H₂O → Ca(OH)₂" (v4 Sprint 22). Code, photo search words
  * and chart numbers are left exactly as written.
  */
+/**
+ * A word fragment glued after a sentence's full stop ("…the oxygen atoms.ing.", a real deck)
+ * is a model slip, not content: it is removed. Web addresses and "e.g." are left alone.
+ */
+export function dropGluedFragment(text: string): string {
+  return text.replace(/(\p{L}{3,}[.!?])(\p{Ll}{1,4})\.(?=\s|$)/gu, (whole: string, end: string, frag: string) => (/^(?:com|org|net|edu|gov|io|in|ai|co|uk|me|app|dev)$/.test(frag) ? whole : end));
+}
+
 function withEquations(c: SlideContent): SlideContent {
   const { code, imageQuery, chart, ...rest } = c;
-  return { ...mapStrings(rest, formatEquationLines), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) };
+  return { ...mapStrings(rest, (t) => formatEquationLines(dropGluedFragment(t))), ...(code ? { code } : {}), ...(imageQuery ? { imageQuery } : {}), ...(chart ? { chart } : {}) };
 }
 
 /** "Worked example: 2Mg + O₂ → 2MgO." and "2Mg + O₂ → 2MgO" are the same line. */
@@ -268,6 +276,27 @@ const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
  * written as a point — is refilled from the approved outline's key points for that slide
  * (v4 Sprint 20A). Never removes anything the slide already says.
  */
+const stemsOf = (t: string) => new Set((t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).map((w) => w.slice(0, 5)));
+
+/** Each point joins the heading-only item it shares the most words with; the others stay points. */
+export function underHeadings(items: SlideItem[], points: string[]): { items: SlideItem[]; rest: string[] } {
+  const out = items.map((it) => ({ ...it }));
+  const rest: string[] = [];
+  for (const point of points) {
+    const words = stemsOf(point);
+    let best = -1;
+    let score = 0;
+    out.forEach((it, i) => {
+      if (!it.label || it.text) return;
+      const shared = [...stemsOf(it.label)].filter((w) => words.has(w)).length;
+      if (shared > score) [best, score] = [i, shared];
+    });
+    if (best >= 0) out[best] = { ...out[best], text: point.slice(0, TEXT_MAX.item) };
+    else rest.push(point);
+  }
+  return { items: out, rest };
+}
+
 export function fillThin(p: { layoutId: LayoutId; content: SlideContent }, keyPoints: string[] = [], minWords = 15): { layoutId: LayoutId; content: SlideContent } {
   // A diagram of bare step names (empty space under every step) gets the outline's points as
   // its explanations, when there is one point per step (Sprint 20C part 2).
@@ -286,7 +315,13 @@ export function fillThin(p: { layoutId: LayoutId; content: SlideContent }, keyPo
   if (!extra.length) return p;
   if (isItemLayout(p.layoutId) && c.items?.length) {
     const kept = c.items.filter((it) => !INSTRUCTION.test([it.label, it.text].filter(Boolean).join(" ")));
-    return { layoutId: p.layoutId, content: { ...c, items: [...kept, ...bulletsToItems(extra)].slice(0, 8) } };
+    // A point about a heading-only card goes under that heading, not into a card of its own
+    // (reviewer, Sprint 22: "Change in State" with an empty box, its sentence two cards later).
+    const { items, rest } = underHeadings(kept, extra);
+    const all = [...items, ...bulletsToItems(rest)].slice(0, 8);
+    // Headings next to texts would still leave empty boxes: a numbered list shows both.
+    const mixed = all.some((it) => it.label && !it.text) && all.some((it) => it.text);
+    return { layoutId: mixed && p.layoutId === "cards" ? "agenda" : p.layoutId, content: { ...c, items: all } };
   }
   if (c.leftBullets?.length || c.rightBullets?.length) return p;
   return { layoutId: p.layoutId, content: { ...c, items: undefined, bullets: [...real, ...extra].slice(0, 6).map((b) => b.slice(0, TEXT_MAX.bullet)) } };
