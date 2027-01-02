@@ -71,7 +71,11 @@ export function fitContent(raw: AISlide["content"]): SlideContent {
  * is a model slip, not content: it is removed. Web addresses and "e.g." are left alone.
  */
 export function dropGluedFragment(text: string): string {
-  return text.replace(/(\p{L}{3,}[.!?])(\p{Ll}{1,4})\.(?=\s|$)/gu, (whole: string, end: string, frag: string) => (/^(?:com|org|net|edu|gov|io|in|ai|co|uk|me|app|dev)$/.test(frag) ? whole : end));
+  return text
+    .replace(/(\p{L}{3,}[.!?])(\p{Ll}{1,4})\.(?=\s|$)/gu, (whole: string, end: string, frag: string) => (/^(?:com|org|net|edu|gov|io|in|ai|co|uk|me|app|dev)$/.test(frag) ? whole : end))
+    // "( electrolytic)" → "(electrolytic)".
+    .replace(/\(\s+(?=\p{L})/gu, "(")
+    .replace(/(?<=\p{L}|[.])\s+\)/gu, ")");
 }
 
 function withEquations(c: SlideContent): SlideContent {
@@ -127,10 +131,30 @@ export function pairLabels(points: string[] | undefined): string[] | undefined {
   // The leading run of short headings, then the sentences (v4 Sprint 22: the model also
   // writes fewer sentences than headings, "A", "B", "C", "D" then "a…", "b…").
   const k = points.findIndex((p) => !isLabel(p));
-  if (k < 2) return points;
+  if (k < 2) return joinHeadings(points, isLabel);
   const [labels, sentences] = [points.slice(0, k), points.slice(k)];
   if (sentences.some(isLabel) || !runsPair(labels, sentences)) return points;
   return labels.map((l, i) => (sentences[i] ? `${l.trim()}: ${sentences[i].trim()}` : l));
+}
+
+/**
+ * A heading written as its own point among full points ("Preservation Methods", then
+ * "Antioxidants and airtight containers…") joins the point after it, in Title Case only,
+ * so ordinary short points stay as they are (reviewer, Sprint 22).
+ */
+function joinHeadings(points: string[], isLabel: (p: string) => boolean): string[] {
+  const titled = (p: string) => (p.match(/\p{L}{4,}/gu) ?? []).every((w) => /^\p{Lu}/u.test(w)) && /^\p{Lu}/u.test(p.trim());
+  const out: string[] = [];
+  let joined = 0;
+  for (let i = 0; i < points.length; i++) {
+    const next = points[i + 1];
+    if (isLabel(points[i]) && titled(points[i]) && next && !isLabel(next)) {
+      out.push(`${points[i].trim()}: ${next.trim()}`);
+      joined++;
+      i++;
+    } else out.push(points[i]);
+  }
+  return joined ? out : points;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { atomsOf, balanceEquations, formatChemicalWords, isBalanced } from "@/slide-engine/formula";
-import { dropGluedFragment, fillThin, underHeadings } from "@/lib/ai/fit-content";
+import { dropGluedFragment, fillThin, pairLabels, underHeadings } from "@/lib/ai/fit-content";
 import { withChemistry } from "@/lib/ai/teaching";
 import { ensureVisual } from "@/lib/ai/visuals";
 import { mergeRepeatedTopics } from "@/lib/ai/prompt-plan";
@@ -38,6 +38,7 @@ describe("second blind review (Sprint 22)", () => {
   it("removes a word fragment glued after a full stop, never a web address", () => {
     expect(dropGluedFragment("Look at the oxygen atoms.ing.")).toBe("Look at the oxygen atoms.");
     expect(dropGluedFragment("Visit decko.com. Or e.g. this.")).toBe("Visit decko.com. Or e.g. this.");
+    expect(dropGluedFragment("heat, light (photolytic), or electricity ( electrolytic ).")).toBe("heat, light (photolytic), or electricity (electrolytic).");
   });
 
   it("puts outline points under the heading-only cards they belong to", () => {
@@ -70,5 +71,12 @@ describe("second blind review (Sprint 22)", () => {
     expect(out.slides[1].keyPoints).toEqual(["Gain of oxygen.", "Loss of oxygen.", "Loss of electrons."]);
     expect(mergeRepeatedTopics([s("A", []), s("Oxidation", ["1", "2", "3", "4"]), s("Oxidation", ["5", "6", "7"])], 1).merged).toBe(0);
     expect(mergeRepeatedTopics([s("Oxidation", ["1"]), s("Oxidation and Reduction", ["2"])], 1).merged).toBe(0);
+  });
+
+  it("joins a Title Case heading written as its own point to the point after it", () => {
+    const pts = ["Metal Corrosion: Corrosion attacks metals.", "Food Rancidity: Fats and oils oxidise.", "Preservation Methods", "Antioxidants and airtight containers slow oxidation."];
+    expect(pairLabels(pts)).toEqual(["Metal Corrosion: Corrosion attacks metals.", "Food Rancidity: Fats and oils oxidise.", "Preservation Methods: Antioxidants and airtight containers slow oxidation."]);
+    const plain = ["First point is a full sentence.", "short note", "Another full sentence here."];
+    expect(pairLabels(plain)).toBe(plain);
   });
 });
