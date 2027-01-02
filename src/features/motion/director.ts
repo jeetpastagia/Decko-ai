@@ -10,6 +10,8 @@ import { listLines } from "./engine";
 import { elementsOn, isItemLayout, itemContainers } from "@/slide-engine/layouts";
 import { syncBuildsToNotes } from "./notes-sync";
 
+const CONTENT_KEYS = new Set(["formula", "prompt", "prompt-rule"]);
+
 /** Stable keys so the same kind of element glides from slide to slide. */
 function morphKeyFor(el: SlideElement, layoutId: string): string | undefined {
   if (el.type === "text") {
@@ -74,8 +76,11 @@ export function directSlide(slide: Slide, style: MotionStyle): Slide {
     elements: slide.elements.map((el) => {
       const next = { ...el };
       delete next.build;
+      // Keys that say what an element holds (a worked example's formula, an audience prompt)
+      // are content, not motion: layout switches and rewrites read them back (Sprint 22).
+      const content = el.morphKey && CONTENT_KEYS.has(el.morphKey) ? el.morphKey : undefined;
       delete next.morphKey;
-      const key = style === "off" ? undefined : morphKeyFor(el, slide.layoutId);
+      const key = content ?? (style === "off" ? undefined : morphKeyFor(el, slide.layoutId));
       if (key) next.morphKey = key;
       const build = builds.get(el.id);
       if (build) next.build = build;

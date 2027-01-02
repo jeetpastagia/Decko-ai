@@ -759,14 +759,16 @@ export const layouts: Record<LayoutId, LayoutDefinition> = {
       const points = (c.bullets ?? itemsOf(c, 4).map((it) => (it.label && it.text ? `${it.label}: ${it.text}` : it.label ?? it.text ?? ""))).map(formatEquationLines);
       const longest = Math.max(...lines.map((l) => l.length));
       // As large as fits one line per row of the panel: 40 for a short reaction, down to 22.
-      const size = Math.max(22, Math.min(40, Math.floor(1400 / Math.max(20, longest))));
-      const panelH = Math.min(34, Math.max(16, lines.length * size * 0.19 + 8));
+      // …and small enough that all lines fit the tallest panel (31% of the slide at 1.35 line height).
+      const size = Math.max(22, Math.min(40, Math.floor(1400 / Math.max(20, longest)), Math.floor(129 / lines.length)));
+      // Tall enough for every line at 1.35 line height (two 40-pt lines ran 6% past a real deck's box, Sprint 22).
+      const panelH = Math.min(34, Math.max(16, lines.length * size * 0.25 + 6));
       const top = BODY_TOP + 1;
       return [
         ...pageHeader(id, c),
         card(id, { x: 6, y: top, width: 88, height: panelH }),
         shape(id, "rectangle", { x: 6, y: top, width: 0.9, height: panelH }, "accent"),
-        { ...text(id, lines.join("\n"), { x: 10, y: top + 2.5, width: 80, height: panelH - 5 }, "body", { fontSize: size, fontWeight: 600, align: "center", verticalAlign: "middle", lineHeight: 1.35 }), morphKey: "formula" },
+        { ...text(id, lines.join("\n"), { x: 10, y: top + 1.5, width: 80, height: panelH - 3 }, "body", { fontSize: size, fontWeight: 600, align: "center", verticalAlign: "middle", lineHeight: 1.35 }), morphKey: "formula" },
         ...(points.length ? [fitted(id, points.join("\n"), { x: 6, y: top + panelH + 4, width: 88, height: 92 - (top + panelH + 4) }, "body", { fontSize: 21, listStyle: "number", lineHeight: 1.4 }, BODY_MIN)] : [])
       ];
     }
@@ -816,7 +818,8 @@ function promptStrip(layoutId: LayoutId, elements: SlideElement[], prompt: strin
   const used = (e: SlideElement) => {
     if (e.type !== "text" || e.style.verticalAlign !== "top" || e.role === "title") return e.height;
     const list = Boolean(e.style.listStyle && e.style.listStyle !== "none");
-    return Math.min(e.height, estimateTextHeight(e.content, { width: e.width }, e.style.fontSize, { lineHeight: e.style.lineHeight ?? 1.35, list }) + 2);
+    // 10% spare: the estimate can be a little short on wrapped numbered points (Sprint 22).
+    return Math.min(e.height, estimateTextHeight(e.content, { width: e.width }, e.style.fontSize, { lineHeight: e.style.lineHeight ?? 1.35, list }) * 1.1 + 2);
   };
   const bottom = Math.max(0, ...elements.filter((e) => e.type !== "image").map((e) => e.y + used(e)));
   const h = textHeight(prompt.length, 18, 84, 1.35) + 1.5;

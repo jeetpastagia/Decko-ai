@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { atomsOf, balanceEquations, formatChemicalWords, isBalanced } from "@/slide-engine/formula";
 import { dropGluedFragment, fillThin, pairLabels, underHeadings } from "@/lib/ai/fit-content";
-import { withChemistry } from "@/lib/ai/teaching";
+import { capPromptStrips, withChemistry } from "@/lib/ai/teaching";
+import { buildSlide } from "@/slide-engine/layouts";
+import { sequentialIds } from "@/slide-engine/ids";
 import { ensureVisual } from "@/lib/ai/visuals";
+import { directSlide } from "@/features/motion/director";
+import { slideToContent } from "@/slide-engine/layouts";
 import { mergeRepeatedTopics } from "@/lib/ai/prompt-plan";
 import type { LayoutId, SlideContent } from "@/slide-engine/layouts";
 
@@ -78,5 +82,37 @@ describe("second blind review (Sprint 22)", () => {
     expect(pairLabels(pts)).toEqual(["Metal Corrosion: Corrosion attacks metals.", "Food Rancidity: Fats and oils oxidise.", "Preservation Methods: Antioxidants and airtight containers slow oxidation."]);
     const plain = ["First point is a full sentence.", "short note", "Another full sentence here."];
     expect(pairLabels(plain)).toBe(plain);
+  });
+
+  it("gives text boxes their room back when a prompt strip moves to the notes", () => {
+    const ids = sequentialIds("t");
+    const mk = (title: string) => buildSlide("example", { title, formula: "Mg + O2 -> MgO\n2Mg + O2 -> 2MgO", bullets: ["Count the atoms of each element on both sides.", "Use coefficients, never change subscripts."], prompt: "Try it: count the atoms on both sides." } as SlideContent, ids);
+    const slides = [mk("a"), mk("b"), mk("c"), mk("d")];
+    expect(slides.every((x) => x.elements.some((e) => e.morphKey === "prompt"))).toBe(true);
+    const before = slides[2].elements.filter((e) => e.type === "text" && e.role === "body").map((e) => e.height);
+    capPromptStrips(slides);
+    const stripGone = !slides[2].elements.some((e) => e.morphKey === "prompt");
+    expect(stripGone).toBe(true);
+    const after = slides[2].elements.filter((e) => e.type === "text" && e.role === "body").map((e) => e.height);
+    expect(Math.max(...after)).toBeGreaterThan(Math.max(...before));
+  });
+
+  it("sizes the formula box so every equation line fits", () => {
+    for (const formula of ["Mg + O2 -> MgO", "Mg + O2 -> MgO\n2Mg + O2 -> 2MgO", "A\nB\nC\nD", "2H2 + O2 -> 2H2O\nCH4 + 2O2 -> CO2 + 2H2O\nN2 + 3H2 -> 2NH3"]) {
+      const slide = buildSlide("example", { title: "T", formula, bullets: ["One point."] } as SlideContent, sequentialIds("f"));
+      const box = slide.elements.find((e) => e.morphKey === "formula");
+      if (!box || box.type !== "text") throw new Error("no formula box");
+      const lines = box.content.split("\n").length;
+      expect(lines * box.style.fontSize * 1.35 / 5.625).toBeLessThanOrEqual(box.height);
+    }
+  });
+
+  it("keeps the formula and prompt tags through motion planning, so the slide reads back whole", () => {
+    const slide = buildSlide("example", { title: "T", formula: "2H2 + O2 -> 2H2O", bullets: ["Count atoms."], prompt: "Try it: balance N2 + H2 -> NH3." } as SlideContent, sequentialIds("m"));
+    for (const style of ["off", "subtle", "cinematic"] as const) {
+      const back = slideToContent(directSlide(slide, style));
+      expect(back.formula).toBe("2H₂ + O₂ → 2H₂O");
+      expect(back.prompt).toContain("Try it");
+    }
   });
 });

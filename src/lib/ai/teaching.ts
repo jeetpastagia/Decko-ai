@@ -93,6 +93,10 @@ export function capPromptStrips(slides: Slide[]): number {
       return;
     }
     slide.elements = slide.elements.filter((e) => e.morphKey !== "prompt" && e.morphKey !== "prompt-rule");
+    // Text boxes made shorter to leave the strip room get that room back.
+    const room = strip.y + strip.height;
+    const below = (e: (typeof slide.elements)[number]) => slide.elements.some((o) => o !== e && o.y >= e.y + e.height - 0.5 && o.y < strip.y && o.x < e.x + e.width && o.x + o.width > e.x);
+    for (const e of slide.elements) if (e.type === "text" && e.role !== "title" && e.y < strip.y && e.y + e.height <= strip.y + 0.5 && !below(e)) e.height = Math.max(e.height, room - e.y);
     slide.speakerNotes = [slide.speakerNotes, `Ask the audience: ${strip.content}`].filter(Boolean).join("\n").slice(0, 4000);
   });
   return kept;
