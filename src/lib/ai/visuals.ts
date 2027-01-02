@@ -29,8 +29,10 @@ function itemsOf(p: Planned): SlideItem[] {
   const c = p.content;
   if (p.layoutId === "two-column" && c.leftHeading && c.rightHeading) {
     return [
-      { label: c.leftHeading, text: (c.leftBullets ?? []).join("; ").slice(0, 220) },
-      { label: c.rightHeading, text: (c.rightBullets ?? []).join("; ").slice(0, 220) }
+      // Every point of each side, whole (a 220-character cut once ended a side on "Unreactive
+      // metals li", reviewer, Sprint 22); sides too long for a diagram box stay two columns.
+      { label: c.leftHeading, text: (c.leftBullets ?? []).join("\n") },
+      { label: c.rightHeading, text: (c.rightBullets ?? []).join("\n") }
     ];
   }
   return c.items?.length ? c.items : bulletsToItems(c.bullets);
@@ -60,7 +62,11 @@ function keepInNotes<T extends Planned>(p: T, lines: string[]): T {
   return { ...p, speakerNotes: [notes, ...kept].filter(Boolean).join("\n") };
 }
 
+/** Whether every point fits a diagram box whole (no diagram ever cuts a point). */
+const fitsBoxes = (items: SlideItem[]) => items.every((it) => (it.text ?? "").length <= TEXT_MAX.diagramDetail && (it.label ?? "").length <= 80);
+
 function asDiagram<T extends Planned>(p: T, type: "timeline" | "process" | "comparison", items: SlideItem[]): T {
+  if (!fitsBoxes(items)) return p;
   // Every point keeps its whole text on the slide (v4 Sprint 20A): the name in the shape,
   // the explanation as its caption; a timeline point also shows its date.
   const nodes = items.map((it) => {
